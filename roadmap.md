@@ -69,6 +69,17 @@ board below, so check the board when they differ.
 | NEK6 | Phone storage, USB and POSIX userland | ⬜ open | 2026-11-28 | KM1–4. Migrate and restore both volumes, transfer a file above 4 GiB and exercise native fork, exec and job control | [kernel/modernization](kernel/modernization.md) |
 | NEK7 | Supported release | ⬜ open | 2026-11-28 | KM0–6. Independent review of release manifests, board-specific results, soaks, power, trust and recovery | [kernel/modernization](kernel/modernization.md) |
 
+### Builds
+
+| Stage | What | State | Updated | Next / evidence | Doc |
+|---|---|---|---|---|---|
+| BLD0 | Record the existing build | ⬜ open | 2026-11-29 | Freeze matched inputs, capture cold and warm inventories and enumerate consumers | [builds/migration](builds/migration.md) |
+| BLD1 | Install neo and build a standalone kernel | ⬜ open | 2026-11-29 | Boot a QEMU kernel-only image from an extracted source tree on every advertised host | [builds/migration](builds/migration.md) |
+| BLD2 | Reproduce the full Classic image | ⬜ open | 2026-11-29 | Match E32 and ROM inventories and run fshell with clean, warm and prebuilt inputs | [builds/migration](builds/migration.md) |
+| BLD3 | Release kernel source and the QEMU image | ⬜ open | 2026-11-29 | Rebuild the tagged archive twice, check guest results and verify published artifact identity | [builds/migration](builds/migration.md) |
+| BLD4 | Migrate downstream projects | ⬜ open | 2026-11-29 | Pin the builder and recipes in consuming jobs and exercise the cold fallback | [builds/migration](builds/migration.md) |
+| BLD5 | Archive the original build repo | ⬜ open | 2026-11-29 | Complete two matched release-candidate cycles, reproduce a named build and rehearse rollback | [builds/migration](builds/migration.md) |
+
 ### User side
 
 | Stage | What | State | Updated | Next / evidence | Doc |

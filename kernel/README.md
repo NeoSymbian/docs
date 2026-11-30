@@ -45,6 +45,9 @@ The baseport's own [README](https://github.com/NeoSymbian/kernel/blob/main/basep
 board layout. Builds: `neo kernel qemu|bonito` and `neo nkernsa qemu` from a `build` checkout; after a kernel commit,
 re-pin `build/sources.lock`.
 
+The [Neo Builder plan](../builds/README.md) covers the installed command that will build this checkout.
+The [kernel release procedure](../builds/kernel-releases.md) defines how an exported source archive earns a verified QEMU image.
+
 ## Stages
 
 These are the original Track K milestones. Roadmap M2 maps to steps M4.2–M4.7 in the
