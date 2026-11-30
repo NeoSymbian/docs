@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # NeoStore: apps for NeoSymbian (NEOSTORE, NEOINST, the store server)
 
-Part of [Apps](README.md) · Status: plan · Updated: 2026-11-18
+Part of [Apps](README.md) · Status: active · Updated: 2026-11-30
 
-Written 2026-11-18. This is the proposal for a new repo, `NeoSymbian/store`. NeoStore brings two kinds of app to the
-phone and installs them there, with no ROM build:
+The design was written on 2026-11-18 for [NeoSymbian/store](https://github.com/NeoSymbian/store). The server is live.
+The phone design calls for installing two kinds of app without a ROM build:
 - **classic S60 apps** (`.sis`, `.sisx`), which run in Old apps ([../user-side/legacy.md](../user-side/legacy.md));
 - **new NeoSymbian apps**: Rust neoui apps in a new package format, `.npk`.
 
@@ -14,7 +14,7 @@ It has three parts:
 - **the phone app** `NEOSTORE.EXE`;
 - **a trusted installer server** `NEOINST.EXE`, which installs both formats.
 
-Nothing here is built yet.
+The [status below](#status-2026-11-30) records what has shipped and what still needs implementation.
 
 **The design** is on the canvas's Store page (https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#page-af8ae2719594):
 - 33 phone boards (`store-*`), drawn in Gestures, plus a Buttons row;
@@ -100,7 +100,8 @@ For the implementation (2026-11-18):
 
 ## The repo
 
-The layout of `phone` and `files` (a host workspace and a Symbian workspace), plus the Go server.
+The Go server lives in `server/`. The layout below includes future server modules and the planned host and Symbian
+workspaces, following `phone` and `files`.
 
 ```
 store/
@@ -133,7 +134,7 @@ neoui's `symbian/Cargo.toml`. Nightly as in neoui. Go as in `server/go.mod`.
 which link Slint.
 
 **CI:**
-- server: `go vet`, `gofmt -l`, `go test ./...` (testcontainers Postgres + MinIO);
+- server (implemented): `go vet`, `gofmt -l`, `go build`, `go test ./...` (Testcontainers PostgreSQL + MinIO);
 - host crates: `cargo fmt/clippy/test` and the snapshots; fuzz targets for `npk` and `sis`;
 - device: `cargo arm`;
 - neoui's `virt-taps` workflow clones store (as it clones files) and taps through it on QEMU `virt`, with a local
@@ -310,7 +311,7 @@ sha256  = "51c0…7a2e"
 
 ### The server
 
-**Storage (NS02):**
+**Storage design (NS02):**
 - **Postgres** holds the rows; the schema is on [`spec-api`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-b65de07881be). The tables:
   - `developers`;
   - `apps` (slug, key, uid, platform `neo | s60`, kind `app | game`, category, licence, source, icon, banner, status,
@@ -322,7 +323,9 @@ sha256  = "51c0…7a2e"
 - **MinIO** holds packages, icons, banners and screenshots in one bucket, keyed by sha256.
 - **Migrations** are numbered `.sql` files embedded in the binary, applied by `neostore migrate`.
 
-**The phone API** (JSON, plain HTTP under NS11):
+**The phone API** (JSON, plain HTTP under NS11). The table includes later phases. The
+[server README](https://github.com/NeoSymbian/store/blob/main/server/README.md#read-api) documents the shipped routes
+and signature encoding. Update checks, ratings and reviews are still planned.
 
 | Method | Path | What |
 |---|---|---|
@@ -333,10 +336,10 @@ sha256  = "51c0…7a2e"
 | GET | `/v1/featured`, `/v1/categories`, `/v1/search?q=` | Banners and rows, the vocabulary, search (Postgres full text) |
 | POST | `/v1/updates` | Body: installed `(uid, code)` pairs. Returns the available updates. |
 | GET | `/dl/{sha256}` | The package, proxied from MinIO, with Range |
-| GET | `/img/{sha256}?w=&fmt=png\|argb` | Images pre-sized for the phone. `argb` is raw pixels, so the phone needs no PNG or JPEG decoder for icons. |
+| GET | `/img/{sha256}?w=&fmt=png\|argb` | Images pre-sized for the phone. `argb` is raw pixels, so the phone needs no PNG or JPEG decoder for icons. HTTPS-only on Atlas. |
 
-**The web console** (NS04, NS10) is HTML from `html/template`. It uses a GitHub OAuth session cookie and CSRF tokens
-on every form. The pages:
+**The planned web console** (NS04, NS10) uses `html/template`, a GitHub OAuth session cookie and CSRF tokens on every
+form. The design includes the pages below.
 - **Sign in:** [`web-signin`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-fa9c40f7be3a).
 - **My apps:** [`web-dev-apps`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-d86869e10001).
 - **The listing editor:** title, short and full description, category, kind, licence, source, the icon (512 px),
@@ -350,15 +353,13 @@ on every form. The pages:
 Approve countersigns the package (`META/STORE` for `.npk`; a detached record for SIS) and republishes the signed
 index. Listing changes go through the same queue.
 
-**Deploy:** a k3s app on atlas (the `atlas-k3s` skill). It is named `nsstore`: namespace `prod-nsstore`, data in
-`/DATA/prod/nsstore`. `neostore` is already taken by the N8 store (`prod-neostore`).
-- The image is built in an `atlas-build` workspace and imported with `k3s ctr images import`; there is no registry
-  yet.
-- `atlas prod app nsstore --postgres --s3` gives it its own Postgres database and role and its own MinIO bucket
-  and key on `prod-infra`. Add the database to `prod-backup`'s list.
-- It listens on a free loopback hostPort. `atlas publish add store.neosymbian.org <port>` routes the tunnel to it.
-  ST1 first checks that the `neosymbian.org` zone is on Cloudflare (the tunnel's hosts are in `notallow.cc` today;
-  the website `neosite` is on Vercel). As for the N8 store, "Always Use HTTPS" stays off for `/v1` and `/dl`.
+**Production deployment.** `prod-nsstore-api` runs in the `prod-nsstore` namespace on Atlas k3s. It uses a dedicated
+database and private bucket on the existing `prod-infra` PostgreSQL and MinIO services. Production omits Redis.
+The Cloudflare tunnel routes `store.neosymbian.org` to Atlas loopback `127.0.0.1:8195`. Both HTTP and HTTPS serve
+`/v1/` and `/dl/`. Artwork under `/img/` uses HTTPS.
+
+The initial rollout was a direct k3s deployment. GitHub Actions runs the server checks. Automated deployment and
+confirmation of `nsstore` database backup coverage remain open.
 
 ### The phone
 
@@ -486,24 +487,40 @@ Each phase ends with host tests, and for the phone, the QEMU `virt` CI (neoui's 
 
 **Order:**
 - ST0 first.
-- ST1 → ST2 is the server line, which can start at once.
+- ST1 → ST2 is the server line. ST2's SIS console can start against the live server implementation while the other
+  classic releases are deferred. `.npk` verification and countersigning need ST3.
 - ST3 → ST4 → ST5 is the `.npk` line.
 - ST6 needs ST5's NEOINST.
 - ST7 needs ST1 and ST5. ST8 needs ST7. ST9, ST10 and ST11 come last.
 - The prototype ([`prototype`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-4bcd5e160a59)) walks Discover → app → consent → download → installed → rate, and the
   Updates tab.
 
-## Status (2026-11-18)
+## Status (2026-11-30)
 
 The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on the canvas. The N8 NeoStore
-(`store.notallow.cc`) runs separately (NS01). Nothing below is built; the repo isn't created yet.
+(`store.notallow.cc`) runs separately (NS01).
+
+- **Shipped.** The Go API, PostgreSQL migrations, MinIO storage and operator SIS import are running on Atlas.
+  Formatting, vet, build and PostgreSQL/MinIO integration tests passed on `eb4f144`.
+  [Store CI run](https://github.com/NeoSymbian/store/actions/runs/46437480834)
+- **Verified release.** NeoDebug 0.1.1 is listed. The public index signature and detached SIS approval verified
+  against the Store public key. Two HTTP `206` responses using `If-Range` reassembled to the original SIS
+  SHA-256 `d5a90db4801600b6f8073cb396620b4d198d13453948be6de500c49afbc40643`.
+  [Public index](https://store.neosymbian.org/v1/index) · [NeoDebug listing](https://store.neosymbian.org/v1/apps/neodebug)
+- **Deferred classic releases.** ST1 remains active at one of three. NeoTube 0.4.0 needs service configuration
+  clearance and provenance for one historical NeoKit input. NeoMusic 0.4.5 needs OAuth client reuse authorization
+  and provenance for four historical NeoKit inputs. The original binaries remain unpublished. When this work
+  resumes, record clearance for each exact binary, then verify its public signature, approval and resumed download.
+- **Open implementation.** The developer and admin console, `.npk` support, phone app, installers, updates and
+  ratings are still planned. The public NeoDebug verification covers delivery of the SIS. Installing it on-device
+  is part of the later SIS installer work in ST6.
 
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
 | ST0 | Spikes: PlatSec on C:, HTTP, SIS enums | open | — | first; answers go into this doc |
-| ST1 | The Go server on atlas | open | — | can start at once; needs the `neosymbian.org` zone check |
-| ST2 | The developer and admin console | open | — | after ST1 |
+| ST1 | The Go server on Atlas | active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. |
+| ST2 | The developer and admin console | open | 2026-11-30 | SIS workflow next. `.npk` support needs ST3. |
 | ST3 | The `.npk` format and `npk-pack` | open | — | starts the `.npk` line |
 | ST4 | The app registry in neoui | open | — | after ST3; opcodes reserved in protocol.md |
 | ST5 | NEOINST for `.npk` | open | — | after ST4 |

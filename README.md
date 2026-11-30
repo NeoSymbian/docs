@@ -25,7 +25,7 @@ and long bring-up logs are in the area's `history/` folder.
 | [storage/](storage/README.md) | Drives, flash layout, F32 plugins, ROFS, A/B updates, installing a big Z: (FS1–FS7) |
 | [hardware/](hardware/README.md) | Every driver (kernel C++ and neohw Rust): modem, Wi-Fi, audio, Bluetooth, battery, GNSS; devices and ports (fajita); run records |
 | [neoui-shell/](neoui-shell/README.md) | The Rust UI server: the protocol (the only owner of protocol versions), the kit, navigation, the keyboard, the top panel, Settings, smooth UI |
-| [apps/](apps/README.md) | The apps, each in its own repo: Phone/Contacts/Messages, Files, Clock/Calendar, the browser, the planned store |
+| [apps/](apps/README.md) | Phone/Contacts/Messages, Files, Clock/Calendar, the browser, and NeoStore's live server and planned phone app |
 | [developer-tools/](developer-tools/README.md) | The path from the Mac to the phone: the USB debug console, fshell over ACM, acceptance records |
 | [reference/](reference/symbian-sources.md) | Facts about the 2010 sources: the source survey and licences, the phone/contacts packages |
 | [history/](history/README.md) | Project history: retired repositories (with restore bundles), the old roadmap, the old paths |
@@ -81,6 +81,7 @@ original projects.
 | [neoui](https://github.com/NeoSymbian/neoui) | The Rust UI server and its apps |
 | [neohw](https://github.com/NeoSymbian/neohw) | The user side of the hardware in Rust (was `telephony`, with `neolink` merged in): the modem, audio, Wi-Fi and IP daemons and their crates |
 | [phone](https://github.com/NeoSymbian/phone), [files](https://github.com/NeoSymbian/files), [datetime](https://github.com/NeoSymbian/datetime), [browser](https://github.com/NeoSymbian/browser) | The apps ([apps/](apps/README.md)) |
+| [store](https://github.com/NeoSymbian/store) | The NeoStore catalogue server on Atlas and the future console, phone app and installer ([Store spec](apps/store.md)) |
 | [neoqemu](https://github.com/NeoSymbian/neoqemu) | QEMU for the AArch64 kernel's `virt` runs: upstream QEMU plus our fixes, `run-qemu.sh` and `ui-qemu.py`. Replaced symbian-qemu (2026-11-25, [retired](history/retired-repos.md)) |
 | `oss.*` | The SymbianSource packages the build pins (`build/sources.lock`), forked as they are |
 
