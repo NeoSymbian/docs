@@ -9,6 +9,7 @@ Part of [Kernel](README.md) · Status: done · Updated: 2026-11-17
 - Paths are as of 2026-11-06 (`port/arm64/{ekern,mm}`, `board/`, `boot/`, `platform/`). The port has since moved into
   Symbian's own layout in the kernel repo; the [README](README.md#where-the-port-lives) maps it.
 - All of the backend below is done. The open shortcuts at the end are tracked in the [issue register](issues.md).
+- For the proposed successor to this ILP32 backend, see the [memory and ABI design](design/memory-and-abi.md).
 
 Produced by `port/arm64/tools/ekern-census.sh` with `LINK=1` (2026-11-06, HEAD after 2689b0a):
 - **Compile:** all 94 ekern + flexible memory-model translation units compile from unmodified 2010 kernelhwsrv source.

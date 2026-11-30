@@ -409,6 +409,10 @@ components (as the 2010 build); the SWP emulation checks access and then accesse
 
 ## Parked: a 64-bit user side
 
+This study considered AArch64 **ILP32** programs. The Neo EPOC release instead specifies native **LP64**
+ELF64 and a separate Classic E32 ABI. The original investigation is retained below.
+[Current dual-ABI design](../kernel/design/memory-and-abi.md)
+
 Investigated 2026-11-21 (owner's question): AArch64 user code next to the old AArch32 apps.
 
 - **Possible.** The CPUs pick AArch32 or AArch64 per thread on each return to EL0, so one process is one ISA. With

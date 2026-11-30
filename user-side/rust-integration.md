@@ -247,7 +247,7 @@ touch (H4) worked, and R9 and R10 were measured and checked there. No separate r
   - Decide before any release: Slint's commercial licence, or a permissive renderer (our own, or
     `embedded-graphics`) behind the same `neoui-render` API.
 - **Dev tools request 3** ("Share E: over USB", [above](#dev-tools-and-boot-ok-kernel-calls-for-neoui-requests-from-the-kernel-stream-2026-11-08)):
-  waits for [FS6](../storage/filesystem.md#fs6-usb-mass-storage), which is researched but not started.
+  belongs to the parked [FS6 raw-disk option](../storage/filesystem.md#fs6-usb-mass-storage). The Neo EPOC release uses the [connection chooser](../developer-tools/usb-modes.md) for file and photo transfer and authorized debugging.
 
 ## How this maps to the roadmap
 

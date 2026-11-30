@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Files: the file manager (NEOFILES v2)
 
-Part of [Apps](../README.md) · Status: active · Updated: 2026-11-26
+Part of [Apps](../README.md) · Status: active · Updated: 2026-11-28
 
 Written 2026-11-17. This is the implementation proposal for the Files app: a new `NeoSymbian/files` repo, every screen
 of the design canvas's Files page, the platform work it needs, and the phases FA0–FA13. Since FA0 the app lives in
@@ -10,6 +10,14 @@ of the design canvas's Files page, the platform work it needs, and the phases FA
 **The design:** the canvas's Files page, https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#page-766d8f9d8c3a
 (60 `files2-*` boards, decisions F01–F11, published 2026-11-17). Each phase below links to its boards. The prototype is
 [`prototype`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#play-ca89c8d335ba). The canvas is private: the links open for the owner and for whoever it is shared with.
+
+## Phone storage
+
+**Neo EPOC release requirement, 2026-11-28.** Files and the system Open/Save picker open Phone storage with Documents, Downloads, Pictures, Music and Videos. Show genuinely external media separately when attached. The optional Advanced volumes view preserves access to real volume names, filesystem, available space and read-only/offline state. Classic apps retain their drive pickers and paths. Use the [known-folder contract](../../storage/filesystem.md#known-folders-in-f32) for all new entry points.
+
+Today the app calls `show_drives` on launch, and the shared picker starts at `C:\Data\`. Update both. Match existing directory spellings and keep saved raw paths, Recent entries, bookmarks and existing `C:\Data` files reachable even on a device whose new default points to `E:`. Preserve file-handle handoff for capable clients and resolved Classic paths for path-based clients. The Files model keeps per-volume trash and reports space for the actual destination. [Files startup](https://github.com/NeoSymbian/files/blob/5817c61b489ac52daaf39e855491200a65e69f82/symbian/app/src/lib.rs#L443) · [Shared picker](https://github.com/NeoSymbian/files/blob/5817c61b489ac52daaf39e855491200a65e69f82/symbian/app/src/fa8.rs#L31)
+
+Acceptance uses the same document across all views. Create `E:\Downloads\report.txt` in a Classic app, open and edit it in Files, choose it through the picker and read the result from the shell. Verify an existing saved path under `C:\Data` and a handle-based share. Test missing media during Save, full media during copy, protected folders, a C:-only board, and temporary storage on a RAM-only boot. Phone storage should ship independently of the ext4 conversion.
 
 ## Decisions
 
@@ -149,12 +157,12 @@ What Files needs that doesn't exist, who owns the fix, and the phase that needs 
 | Audio out | done: NeoAudio in AUDIOD.EXE ([../../hardware/audio.md](../../hardware/audio.md) A0–A8): S16LE streams at 8–96 kHz, mixed to mono; FA9's player is a client | events (no end-of-stream or call notice: the player polls INFO), a media session for the shade (M1b) | neohw, neoui | FA9 |
 | FP/NEON for apps | done: the kernel saves Q0–Q15 per thread (WB1, 2026-11-17); all Rust builds for ARMv8 AArch32 with NEON (`cargo arm`, [US4](../../user-side/user-side-smp.md), 2026-11-25; FA9's `cargo arm7` is gone) | — | e32-rs, neoui, build | FA9–FA12 |
 | Video | the FA12 player: pure-Rust decoders on the A75s, conversion on its own thread (2026-11-26) | A/V after key frames, VP9 720p and 1080p (FA12b, [video-sync.md](video-sync.md)) | files | FA12 |
-| Share E: over USB, Eject | FS6 researched, not started | E: removable (`a64_medblk.cpp`), a DWC3 PSL, mass storage in the ROM, USB power on cold boot, dismount in e32 | kernel, build, e32-rs | FA13 |
+| Share personal files and pictures over USB | [USB connection modes](../../developer-tools/usb-modes.md) | F32 public-folder scope, MTP/PTP service, installed cold-boot USB | kernel, user-side USB service, neoui | FA13 |
 | Send via Bluetooth | — | OBEX, hardware/bluetooth.md B5 | neohw | FA13 |
 | Send by MMS | SMS only | MMS, hardware/modem.md C10 | neohw, phone | FA13 |
 | Install .sis / .sisx / .npk | unpacked at build time (`legacy/tools/sis.py`) | NEOINST on the device, store.md ST6 + ST10 (was SWI, legacy.md L4) | store, legacy | FA13 |
 | Install .jar | no Java runtime | a runtime | — (not planned) | — |
-| Files over 4 GB | FAT32 | exFAT ([../../storage/filesystem.md](../../storage/filesystem.md), Later) | kernel | — |
+| Files larger than 4 GiB | Current FAT32 limits each file | ext4 on both reference internal volumes plus RFile64 throughout | kernel, e32-rs, files | Neo EPOC |
 | Trusted certificates | not built | a certificate store ([browser WB6](../browser/wb6-services.md)) | browser, build | FA7 (view only) |
 
 ## Phases
@@ -176,7 +184,7 @@ Each phase ends with a gate: host tests and board snapshots in the files repo, t
 | **FA10** documents I | EPUB (zip + XHTML, reflow, chapters, position), docx / odt / rtf reflowed, xlsx as a read-only grid (`xmlparser`) | files | a 300-page EPUB pages smoothly; the docx with Armenian text from the board renders | [`view-epub`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-a7f9e4db02c8), [`view-docx`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-eb23122f75d9), [`view-xlsx`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-636480de5643) |
 | **FA11** documents II | PDF: parse (`hayro-syntax`), our renderer (paths, text with embedded fonts, images), pages, thumbnails | files | the boarding pass from the board renders; a 100-page PDF scrolls | [`view-pdf`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-7c18c7fd6f77) |
 | **FA12** video | the NEON build (smooth-ui S4; ARMv8 since US4) first; then a decoder for MP4/3GP (H.264 baseline) and WebM (VP8), with the audio service | kernel, files | a 720p clip plays on the Pixel | [`view-video`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-0a854b5f4d99) |
-| **FA13** outside Files | Share E: over USB and Eject (FS6); Send via Bluetooth (B5); MMS (C10); install .sis on the device (L4); heic, mkv, 7z, rar, pptx | kernel, build, neohw, legacy | each in its own repo's stages; Files only wires the buttons | [`share`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-3db79c4164d1), [`view-app`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-093a96e8c80a), [`spec-types`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-addb580badcb) |
+| **FA13** outside Files | Public folders over USB (MTP/PTP); Send via Bluetooth (B5); MMS (C10); install .sis on the device (L4); heic, mkv, 7z, rar, pptx | kernel, build, neohw, legacy | each in its own repo's stages; Files only wires the buttons | [`share`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-3db79c4164d1), [`view-app`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-093a96e8c80a), [`spec-types`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-addb580badcb) |
 
 The replacement map (old boards → new) is [`spec-replace`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-79a68f1005f5).
 
@@ -204,7 +212,7 @@ about 1 month, FA3–FA8 about 2–3 months, FA9–FA12 several months each, mos
 | FA11 | PDF viewer (hayro fork) | done | 2026-11-25 | files#14, docs#64; Pixel-tested except pinch |
 | FA12 | Video player: H.264, VP8, VP9 | active | 2026-11-26 | neoui#52, files#16; 720p30 plays on the Pixel; V5, V6, release layout open |
 | FA12b | A/V sync and speed fixes | open | 2026-11-26 | seven steps in video-sync.md (FA12b plan); step 1 verifies files `fb90512` on the Pixel |
-| FA13 | Outside Files: USB, Bluetooth, MMS, .sis | open | — | each in its owner's stages (FS6, B5, C10, ST10) |
+| FA13 | Outside Files: USB, Bluetooth, MMS, .sis | open | 2026-11-28 | USB chooser, B5, C10 and ST10 in their owning areas |
 <!-- /stages -->
 
 What each finished phase was checked with (commits, Pixel numbers) and the decisions taken while building FA1–FA11
@@ -256,7 +264,7 @@ What each finished phase was checked with (commits, Pixel numbers) and the decis
 ## Not doing
 
 - **Java (.jar, .jad):** no runtime is planned; Files shows the package details only.
-- **Files over 4 GB:** FAT32 can't hold them; exFAT is in [../../storage/filesystem.md](../../storage/filesystem.md)'s Later list.
-- **MTP:** E: is shared as mass storage (FS6), not MTP ([../../developer-tools/debug-access.md](../../developer-tools/debug-access.md)).
+- **Large files on FAT32:** Neo EPOC provides files larger than 4 GiB on [internal ext4 volumes](../../storage/filesystem.md#neo-epoc-storage).
+- **USB sharing:** [File and photo transfer](../../developer-tools/usb-modes.md) use F32 public folders. FS6 raw export remains parked.
 - **Copying the 2010 file manager:** its source (`oss.FCL.sf.app.files`, EPL, deleted, see
   [../../history/retired-repos.md](../../history/retired-repos.md)) is prior art for wording only; no code is copied.

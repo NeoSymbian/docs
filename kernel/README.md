@@ -1,12 +1,26 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Kernel
 
-Part of [the docs](../README.md) · Status: active · Updated: 2026-11-27
+Part of [the docs](../README.md) · Status: active · Updated: 2026-11-28
 
-The 2010 SMP EKA2 kernel (kernelhwsrv `201043_12`), ported to AArch64 with 32-bit pointers (ILP32), on the Pixel 3a
-XL and QEMU `virt`. The 2010 user side runs unchanged above it at AArch32 EL0. This area covers the port itself, the
-kernel issue register and the modernization gates a supported release needs. Kernel code is C++ only: Rust has no
-ILP32 target.
+**Running today.** The port of the 2010 SMP EKA2 kernel (kernelhwsrv `201043_12`) runs AArch64 code with
+32-bit pointers (ILP32). Its C++ and assembly kernel hosts AArch32 Symbian programs. Rust already runs in
+user space. The project has no qualified freestanding Rust build for the ILP32 kernel.
+
+**Neo EPOC release target.** Evolve EKA2 into an LP64 kernel that runs native ELF64 and unchanged Classic E32
+programs together. Users get one Phone storage location, large-file support, selectable USB modes and a native
+POSIX shell. Each kernel Rust replacement goes through its own qualification.
+Start with the [architecture](architecture.md), [interactive folder comparison](structure.html) and
+[implementation milestones](modernization.md#neo-epoc-delivery).
+
+| Target | Recorded baseline | Neo EPOC acceptance |
+|---|---|---|
+| QEMU `virt` | Full ILP32 kernel and Classic user side | Required for dual ABI, high-memory and repeatable failure tests |
+| Pixel 3a XL (bonito) | Full ILP32 kernel and applications on the phone | Required for installed storage, USB, power and dual-ABI acceptance |
+| Pixel 3a (sargo) | Community board configuration | Report hardware results separately |
+| OnePlus 6T (fajita) | SDM845 port with device-specific bring-up evidence | Report hardware results separately |
+
+See the [device inventory](../hardware/devices/README.md) and [fajita run records](../hardware/devices/fajita.md).
 
 ## Where the port lives
 
@@ -33,14 +47,15 @@ re-pin `build/sources.lock`.
 
 ## Stages
 
-These are roadmap Track K. Roadmap M2 is the work [ekern-backend.md](ekern-backend.md) numbers M4.2–M4.7; roadmap M4
-is performance. The supported-release gates are a separate track, owned by [modernization.md](modernization.md).
+These are the original Track K milestones. Roadmap M2 maps to steps M4.2–M4.7 in the
+[ekern backend](ekern-backend.md). Roadmap M4 covers performance. NEK0–NEK7 track the Neo EPOC upgrade,
+with acceptance criteria in KM0–KM6. [Delivery and acceptance](modernization.md)
 
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
 | M1 | nkernsa clean on the phone | done | 2026-11-06 | Pixel: whole suite failures 0x0, skmpar too; rare QEMU-only failures are KRN-018 |
-| M2 | Full kernel (ekern) on QEMU and the phone | done | 2026-11-06 | ekern-backend M4.2–M4.7: 8 CPUs, user mode, 2010 user side; e32test groups wait for KM0 |
+| M2 | Full kernel (ekern) on QEMU and the phone | done | 2026-11-06 | ekern-backend M4.2–M4.7: 8 CPUs, user mode, 2010 user side; NEK0 qualifies e32test groups |
 | M3 | The 2010 user side boots | done | 2026-11-06 | eshell on the phone screen (7f63ec2), then neoui as the shell (366f63d) |
 | M4 | Performance | active | 2026-11-26 | done: big.LITTLE balancing, DTB RAM map, CPU boost HAL (kernel#44); open: tickless idle, governor, 64-bit TPhysAddr |
 <!-- /stages -->
@@ -49,6 +64,10 @@ is performance. The supported-release gates are a separate track, owned by [mode
 
 | Doc | What | Status |
 |---|---|---|
+| [architecture.md](architecture.md) and [structure.html](structure.html) | Current-to-target layout, component ownership and driver integration | design |
+| [design/memory-and-abi.md](design/memory-and-abi.md) | High physical RAM, kernel LP64, Classic and native programs | design |
+| [design/rust.md](design/rust.md) | Kernel toolchain qualification and staged C++ replacement | design |
+| [design/posix.md](design/posix.md) | Native process model, shell and compatibility profile | design |
 | [port-map.md](port-map.md) | The 2026-11-05 map of EKA2's arch code to AArch64 ILP32, from the x86-64 and ARMv8 templates | reference |
 | [ekern-backend.md](ekern-backend.md) | The full kernel's arch backend, step by step (M4.2–M4.7) | done |
 | [issues.md](issues.md) | The kernel issue register, KRN-001 onwards: findings, closure rules, acceptance | active |

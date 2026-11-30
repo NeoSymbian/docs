@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Settings data: what the boards show and who produces it
 
-Part of [neoui shell](README.md) · Status: active · Updated: 2026-11-27
+Part of [neoui shell](README.md) · Status: active · Updated: 2026-11-28
 
 **Status: plan 2026-11-26; D1–D11 and D18 built 2026-11-27 (the Settings run, table below), D12–D17 and D19 show honest "Not yet (Dxx)" rows until their hardware stages.** The owner decided that NEOSET matches the design canvas's `set2-*` boards and that every value a board shows is real ([settings.md](settings.md#board-parity-owner-2026-11-26)). This file is the data side: the stages D1–D19, each with its producer, protocol, gate and feasibility. It was written by Codex (xhigh, read-only, from the `origin/main` trees named below); the order the owner approved is in settings.md. The visual side (V0–V3) is in settings.md too.
 
@@ -17,7 +17,7 @@ Codex inspected the local `origin/main` trees, including `docs b1e2d91`, `neoui 
 |---|---|---|---|---|
 | D1 | Shared row values, search, both roots | done | 2026-11-27 | neoui#61: one row model; left: dynamic instances, scroll to a hit |
 | D2 | Wi-Fi details, console overlay, slot | done | 2026-11-27 | neoui#61: WIFID link record, HAL 0x4e02/03, active slot |
-| D3 | Drive totals, per-drive kinds, C: free | done | 2026-11-27 | neoui#61; left: the per-drive kinds page, shell work (finishing plan W1), not FS6 (that is USB sharing, D17) |
+| D3 | Drive totals, per-drive kinds, C: free | done | 2026-11-27 | neoui#61; left: the per-drive kinds page, shell work (finishing plan W1), USB modes are tracked under D17 |
 | D4 | App identity, size by owner, Clear data | done | 2026-11-27 | neoui#61 (INFO 8, OWNER_REPORT, INFO 13); owners in other apps left |
 | D5 | Screen-on time since full charge | done | 2026-11-27 | neoui#61: charge-cycle recorder, INFO 9 |
 | D6 | Profile feedback, previews, your own ringtones | done | 2026-11-27 | neoui#61, neohw#21 (modem-ipc 2.8, NeoAudio 1.1); WAV import not run on the phone |
@@ -31,7 +31,7 @@ Codex inspected the local `origin/main` trees, including `docs b1e2d91`, `neoui 
 | D14 | Bluetooth discovery, pairing, profiles | open | 2026-11-27 | "Not yet" row; waits for B0–B8 |
 | D15 | Lock policy, device PIN, double-tap wake | open | 2026-11-27 | "Not yet" row; TP8/TP9 are shell software (finishing plan W2); only double-tap wake needs the kernel |
 | D16 | Attributed battery estimates | open | 2026-11-27 | "Not yet" row; after D5 and radio instrumentation |
-| D17 | Eject E: and share over USB | open | 2026-11-27 | "Not yet" row; waits for FS6 |
+| D17 | USB connection chooser | open | 2026-11-28 | requires installed cold-boot USB and file/photo transfer services |
 | D18 | Check for OS updates | active | 2026-11-27 | status row built ("Update service unavailable"); a signed feed is open |
 | D19 | Network reset extensions, Erase C: | open | 2026-11-27 | "Not yet" row; after D13/D14, then recovery (SE7) |
 <!-- /stages -->
@@ -215,11 +215,11 @@ Calibrate a bonito-specific energy model against independently measured energy a
 
 **Gate:** Short-lived processes, concurrent workloads, reboot gaps and attribution conservation on host. On Pixel validate against held-out workloads and an independent power measurement with a stated error bound. **Recommendation:** Build the counters and screen-time row. Keep SE3a’s observed discharge, coverage and measured durations until calibration passes. Exact per-app energy is unavailable from the present PM660 interface.
 
-### D17 — Eject E: and share over USB · L · D3, then SE6/FS6
+<a id="d17--eject-e-and-share-over-usb--l--d3-then-se6fs6"></a>
 
-E: is internal mass memory. Implement Eject as an acknowledged logical dismount with a remount path. For Share, use a Settings-only `SETTINGS_ACTION` subkind and `INFO_VOLUME_STATE`. SYSSTART owns confirmation, busy checks, flush/dismount, debug suspension, host ownership, remount and debug restoration. `usb.share` is a request with sharing off at boot. FS6 needs the DWC3 PSL, `usbc`/`usbcc`, `smassstorage`/`MSFS.FSY`, ROM components and correct E: removable reporting. Export only E:. [FS6 implementation and blocker](https://github.com/NeoSymbian/docs/blob/b1e2d91/filesystem.md#fs6-usb-mass-storage)
+### D17 — USB connection chooser
 
-**Gate:** Busy files, host eject, unplug, failed export and debug restoration. Copy a file through the PC, verify its hash after remount and verify C: remained usable. A fastboot RAM-boot pass is provisional. Installed-phone delivery also requires the documented normal-boot USB power fix.
+Settings and the cable notification open a shared chooser. Use the acknowledged mode and session identity reported by the user-side USB service. D3’s per-volume details belong in Advanced storage. The public location shows available space on the destination volume. For modes, authorization, disconnect behavior and the installed bonito acceptance tests, see [USB connection modes](../developer-tools/usb-modes.md). The earlier raw export proposal remains under [FS6](../storage/filesystem.md#fs6-usb-mass-storage).
 
 ### D18 — Check for OS updates · S for status, M for a real check · SE6, after D2
 
@@ -241,7 +241,7 @@ The active slot and build are available. There is no configured OS update server
 | `set2-mobile` | D11 SIM protection status · D13 RAT, APNs, policy and usage |
 | `set2-sim-lock` | D11 |
 | `set2-wifi-details`, `set2-wifi-hidden` | D2 details · D12 directed join |
-| `set2-storage`, `set2-storage-drive` | D3 reads and breakdown · D17 dismount/share |
+| `set2-storage`, `set2-storage-drive` | D3 reads and breakdown · D17 USB mode chooser |
 | `set2-bluetooth`, `set2-bt-pair`, `set2-bt-device` | D14 |
 | `set2-wallpaper`, `set2-fontsize`, `set2-language` | D7 |
 | `set2-lock`, `set2-lock-pin` | D9 notification policy · D15 lock, PIN and wake |

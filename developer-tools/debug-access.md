@@ -13,6 +13,8 @@ There is no TCP/IP, no SSH and no comms framework (c32) in the first stages.
 **This is the only access route (owner, 2026-11-10).** The USB SSH work was dropped; its useful parts came back
 through the roadmap's T1–T11.
 
+[USB connection modes](usb-modes.md) owns the Neo EPOC release policy, including per-connection authorization and installed cold-boot acceptance. The monitor and T1–T11 decisions below describe the development configuration.
+
 ## What exists today
 
 As written for the design (2026-11-09), before the user-side channel below was built.
@@ -49,7 +51,7 @@ Symbian had all of this, and the sources are in the SymbianSource repos (EPL):
 | **TRK**, text-shell build (`oss.FCL.sftools.dev.devicedbgsrvs`, `dbgagents/trkagent/`) | files, process start and lists, the debugger; Mac client Qt 4.8 `tools/runonphone` (LGPL) | the c32 serial stack (c32, c32root, c32exe, c32start, commsdat, ecuart or ecacm) and `TrkDriver.ldd` (`eka2driver/`, ARM-specific; TRK refuses to start without it) | later |
 | OST TraceCore + `dbgtrccomm` (`oss.FCL.sf.os.osrndtools` `tracesrv/`) | Symbian's "logcat": traces over USB | c32 and a USB ACM CSY | later |
 | coredumpserver (`devicedbgsrvs/dbgsrv/coredumpserver`) | crash dumps to a file | run-mode debug (`rm_debug`, ARM-specific) | later |
-| MTP (`oss.FCL.sf.mw.remoteconn`) | a file browser on the Mac | the Symbian USB stack (usbman, usbc) | not planned |
+| MTP (`oss.FCL.sf.mw.remoteconn`) | a file browser on the Mac | the Symbian USB stack (usbman, usbc) | outside T1–T11; required for Neo EPOC file transfer |
 
 The key fact: **fshell with `vt100busdevcons` and `ymodem` gives a shell and file transfer with only a serial
 driver**. fshell's own `core/group/comm.script` starts it this way on boards like the NaviEngine:

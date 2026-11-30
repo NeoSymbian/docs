@@ -8,6 +8,7 @@ Written 2026-11-05 from clones that sat next to this repo in the NeoSymbian work
 Phorepoc `adaptation-x86-64`, `adaptation-a64` and `core`. The Phorepoc clones were deleted on 2026-11-06
 ([history/retired-repos.md](../history/retired-repos.md)). This is the pre-port research; where the port ended up is in
 the [kernel README](README.md#where-the-port-lives). Line counts come from `wc -l`; "asm" is the number of `asm(` lines.
+The [Neo EPOC architecture](architecture.md) owns future directory moves and the LP64 transition.
 Lines marked **GUESS** were not verified. Action legend:
 - **new**: write for AArch64;
 - **adapt**: copy with marked deltas;

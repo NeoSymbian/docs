@@ -1,0 +1,497 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neo EPOC — Kernel repository layout</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --body: #101719;
+    --surface: #172124;
+    --line: #334044;
+    --text: #f2efe7;
+    --muted: #b2bebc;
+    --current: #e9be83;
+    --proposal: #b8e691;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--body); color: var(--text); }
+  button, input { font: inherit; }
+  button, input, a, summary { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid #f5f1da; outline-offset: 3px; }
+  a { color: inherit; text-underline-offset: 4px; }
+  main { max-width: 1510px; margin: auto; padding: 40px clamp(20px, 5vw, 74px) 48px; }
+  .masthead { margin-bottom: 29px; }
+  .project { display: flex; align-items: center; gap: 10px; color: var(--proposal); font: 600 13px var(--mono); letter-spacing: .08em; }
+  .project::before { content: ""; width: 9px; height: 9px; border: 1px solid currentColor; box-shadow: 3px 3px 0 currentColor; margin: 0 3px 3px 0; }
+  h1 { margin: 13px 0 6px; font-size: clamp(33px, 4.5vw, 62px); font-weight: 630; line-height: 1.02; letter-spacing: -.058em; }
+  .masthead p { margin: 12px 0 0; color: var(--muted); font-size: 16px; }
+  .toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 15px; flex-wrap: wrap; }
+  .search { flex: 1 1 250px; display: flex; align-items: center; gap: 10px; max-width: 390px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; background: #131d20; }
+  .search::before { content: ""; width: 10px; height: 10px; border: 1px solid var(--muted); border-radius: 50%; flex: 0 0 auto; }
+  .search:focus-within { outline: 2px solid var(--proposal); outline-offset: 2px; }
+  .search input { width: 100%; padding: 1px 0; color: var(--text); background: transparent; border: 0; outline: none; font-family: var(--mono); font-size: 13px; }
+  .search input::placeholder { color: #aab7b4; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .actions button { color: var(--text); background: var(--surface); border: 1px solid var(--line); padding: 7px 11px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  .actions button:hover { background: #2b3a3d; }
+  .filter-status { color: var(--muted); font-size: 13px; }
+  .panels { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: stretch; }
+  .panel { --accent: var(--current); position: relative; min-width: 0; border: 1px solid var(--line); border-top: 2px solid var(--accent); border-radius: 10px; background: var(--surface); overflow: clip; }
+  .panel.proposal { --accent: var(--proposal); }
+  .panel-head { min-height: 174px; padding: 17px 20px 14px; background: #1a2528; border-bottom: 1px solid var(--line); }
+  .panel h2 { margin: 0; font-size: clamp(21px, 2vw, 27px); line-height: 1.1; letter-spacing: -.045em; color: var(--accent); font-weight: 650; }
+  .panel .baseline { color: var(--muted); margin: 7px 0 12px; font: 12px/1.5 var(--mono); }
+  .panel ul { margin: 0; padding-left: 17px; color: var(--text); font-size: 13px; }
+  .panel li::marker { color: var(--accent); }
+  .panel li + li { margin-top: 3px; }
+  .tree { min-height: 324px; padding: 11px 12px 17px; background: #141e20; }
+  details[hidden], .leaf[hidden] { display: none; }
+  summary { list-style: none; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  .row { display: flex; align-items: baseline; gap: 7px; min-height: 26px; padding: 3px 6px; border-radius: 5px; font: 13px/19px var(--mono); overflow-wrap: anywhere; }
+  summary.row:hover { background: #223033; }
+  summary.row::before { content: "▸"; color: var(--accent); flex: 0 0 10px; }
+  details[open] > summary.row::before { content: "▾"; }
+  .leaf::before { content: "·"; color: #8a9a98; flex: 0 0 10px; }
+  .name { color: var(--text); min-width: 0; }
+  .leaf .name { color: #c1cecc; }
+  .root > summary .name, .mapped .name { color: var(--accent); font-weight: 650; }
+  .note { color: var(--muted); font: 11px/1.4 system-ui, sans-serif; }
+  .children { border-left: 1px solid #3a484a; margin-left: 10px; padding-left: clamp(4px, .7vw, 10px); }
+  .row.selected { background: #304041; box-shadow: inset 2px 0 var(--accent); }
+  .empty { color: var(--muted); margin: 10px 7px; font-size: 13px; }
+  .compare { margin-top: 34px; }
+  .compare h2 { margin: 0 0 10px; font-size: 24px; font-weight: 630; letter-spacing: -.035em; }
+  table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--line); text-align: left; table-layout: fixed; }
+  th, td { padding: 11px 10px 11px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; letter-spacing: .045em; color: var(--muted); }
+  td { font-size: 13px; }
+  th:first-child, th:nth-child(2) { width: 33%; }
+  .jump { padding: 0; border: 0; background: transparent; color: var(--current); font: 12px/1.5 var(--mono); text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
+  td:nth-child(2) .jump { color: var(--proposal); }
+  .migration { margin: 20px 0 0; max-width: 83ch; color: var(--muted); font-size: 14px; }
+  footer { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  footer a { margin-right: 14px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 760px) {
+    main { padding-top: 28px; }
+    .panels { grid-template-columns: 1fr; }
+    .panel-head { min-height: 0; }
+    .tree { min-height: 0; }
+    .toolbar { gap: 8px; }
+    .search { max-width: none; }
+    th, td { padding-right: 8px; }
+    th:first-child, th:nth-child(2) { width: 31%; }
+    .note { font-size: 11px; }
+  }
+  @media (max-width: 420px) {
+    main { padding-inline: 14px; }
+    .row { font-size: 12px; }
+    .row { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 1px 7px; }
+    .note { grid-column: 2; }
+    .jump, td { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <div class="project">NEO EPOC</div>
+    <h1>Kernel repository layout</h1>
+    <p>Browse every tracked directory in the pinned EKA2 tree and its planned owner. The target tree includes new components, moved subtrees, and paths retained pending audit.</p>
+  </header>
+
+  <div class="toolbar">
+    <label class="search">
+      <span class="visually-hidden">Filter paths in both trees</span>
+      <input id="filter" type="search" placeholder="Filter paths, for example mmu or sargo" autocomplete="off">
+    </label>
+    <div class="actions">
+      <button id="expand" type="button">Expand all</button>
+      <button id="collapse" type="button">Collapse all</button>
+      <button id="reset" type="button">Reset view</button>
+    </div>
+    <span class="filter-status" id="filter-status" role="status"></span>
+  </div>
+
+  <div class="panels">
+    <section class="panel current" aria-labelledby="current-title">
+      <header class="panel-head">
+        <h2 id="current-title">Current EKA2 tree</h2>
+        <p class="baseline" id="current-baseline"></p>
+        <ul>
+          <li>Inherited EKA2 paths stay easy to compare with upstream.</li>
+          <li>Platform code fits existing ASSP and variant conventions.</li>
+          <li>Today’s build and ROM packaging use these paths directly.</li>
+        </ul>
+      </header>
+      <div class="tree" id="current-tree"></div>
+    </section>
+
+    <section class="panel proposal" aria-labelledby="proposal-title">
+      <header class="panel-head">
+        <h2 id="proposal-title">Proposed Neo EPOC tree</h2>
+        <p class="baseline">Target layout · includes retained source directories</p>
+        <ul>
+          <li>Board policy, SoC resources, and drivers have separate owners.</li>
+          <li>F32, its client library, and the lifecycle service have named homes.</li>
+          <li>CPU and compatibility code are easier to find for native 64-bit work.</li>
+        </ul>
+      </header>
+      <div class="tree" id="proposal-tree"></div>
+    </section>
+  </div>
+
+  <section class="compare" aria-labelledby="compare-title">
+    <h2 id="compare-title">Where the code goes</h2>
+    <table>
+      <thead><tr><th scope="col">Current</th><th scope="col">Proposed</th><th scope="col">Benefit</th></tr></thead>
+      <tbody>
+        <tr><td><button class="jump" data-panel="current" data-path="baseport/arm64/sargo_variant">baseport/arm64/*_variant</button></td><td><button class="jump" data-panel="proposal" data-path="boards">boards/</button></td><td>Flat board names and explicit shared Pixel code.</td></tr>
+        <tr><td><button class="jump" data-panel="current" data-path="baseport/arm64/sdm845_assp">baseport/arm64/*_assp</button></td><td><button class="jump" data-panel="proposal" data-path="platform/qcom">platform/qcom/</button> + <button class="jump" data-panel="proposal" data-path="drivers">drivers/</button></td><td>Share one SMMU and one DWC3 core across SoCs. SoC code supplies resources and setup. Boards own storage and boot policy.</td></tr>
+        <tr><td><button class="jump" data-panel="current" data-path="kernel/eka/kernel/arm64">kernel/eka/*/arm64</button></td><td><button class="jump" data-panel="proposal" data-path="arch/arm64">arch/arm64/</button></td><td>Boot, CPU, MMU, and AArch32 compatibility code are grouped by architecture.</td></tr>
+        <tr><td><button class="jump" data-panel="current" data-path="kernel/eka/euser">kernel/eka/euser/</button></td><td><button class="jump" data-panel="proposal" data-path="runtime/classic">runtime/classic/</button></td><td>Preserve binary compatibility while native programs acquire their own startup runtime.</td></tr>
+        <tr><td><button class="jump" data-panel="current" data-path="userlibandfileserver/fileserver">userlibandfileserver/fileserver/</button></td><td><button class="jump" data-panel="proposal" data-path="services/files">services/files/</button></td><td>Keep request handling, clients, image loading, and namespace resolution under one file-service owner.</td></tr>
+        <tr><td><button class="jump" data-panel="current" data-path="userlibandfileserver/fileserver/sfat32">userlibandfileserver/fileserver/sfat32/</button></td><td><button class="jump" data-panel="proposal" data-path="services/files/filesystems">services/files/filesystems/</button></td><td>Preserve the mounted filesystem interface across FAT and ext4.</td></tr>
+        <tr><td><button class="jump" data-panel="current" data-path="userlibandfileserver/domainmgr">userlibandfileserver/domainmgr/</button></td><td><button class="jump" data-panel="proposal" data-path="services/domain-manager">services/domain-manager/</button></td><td>Lifecycle transitions have an owner independent of file access.</td></tr>
+        <tr><td><button class="jump" data-panel="current" data-path="userlibandfileserver/fileserver/etshell">userlibandfileserver/fileserver/etshell/</button></td><td><button class="jump" data-panel="proposal" data-path="user/shells/eshell">user/shells/eshell/</button></td><td>Locate the Classic shell by its function.</td></tr>
+      </tbody>
+    </table>
+    <p class="migration">Capture the board build inputs, make source selection explicit, and derive object names from source paths. Then move each component once, directly to its target path. Check source selection, link maps, ROM exports, and boot behavior before changing the component's behavior.</p>
+  </section>
+
+  <footer>
+    <a href="architecture.md">Architecture and migration rules</a>
+    <a href="https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/baseport/arm64/README.md#L119-L155">Earlier baseport proposal and debts</a>
+    <a href="https://github.com/NeoSymbian/kernel/tree/563d7a77bf298e921421d9deb1a693c71cc6b438">Pinned source tree</a>
+  </footer>
+</main>
+<script id="current-snapshot" type="application/json">{"commit":"563d7a77","dirs":["baseport","baseport/arm64","baseport/arm64/bonito_variant","baseport/arm64/bonito_variant/probes","baseport/arm64/bonito_variant/specific","baseport/arm64/common","baseport/arm64/common/inc","baseport/arm64/common/specific","baseport/arm64/common/user","baseport/arm64/common/user/hal","baseport/arm64/common/user/keymap","baseport/arm64/fajita_variant","baseport/arm64/fajita_variant/specific","baseport/arm64/qemu_variant","baseport/arm64/qemu_variant/specific","baseport/arm64/sargo_variant","baseport/arm64/sargo_variant/specific","baseport/arm64/sdm670_assp","baseport/arm64/sdm845_assp","baseport/arm64/tools","baseport/arm64/virt_assp","brdbootldr","brdbootldr/ubootldr","brdbootldr/ubootldr/inc","brdbootldr/ubootldr/ubootldrldd","bsptemplate","bsptemplate/asspandvariant","bsptemplate/asspandvariant/template_assp","bsptemplate/asspandvariant/template_assp/bmarm","bsptemplate/asspandvariant/template_assp/eabi","bsptemplate/asspandvariant/template_assp/iic","bsptemplate/asspandvariant/template_assp/traces_usbcc","bsptemplate/asspandvariant/template_variant","bsptemplate/asspandvariant/template_variant/bmarm","bsptemplate/asspandvariant/template_variant/bootstrap","bsptemplate/asspandvariant/template_variant/eabi","bsptemplate/asspandvariant/template_variant/hal","bsptemplate/asspandvariant/template_variant/inc","bsptemplate/asspandvariant/template_variant/replacement_utils","bsptemplate/asspandvariant/template_variant/rom","bsptemplate/asspandvariant/template_variant/specific","bsptemplate/asspandvariant/template_variant/test","halservices","halservices/hal","halservices/hal/bmarm","halservices/hal/bwins","halservices/hal/bx86","halservices/hal/eabi","halservices/hal/inc","halservices/hal/rom","halservices/hal/src","halservices/hal/tsrc","kernel","kernel/eka","kernel/eka/bmarm","kernel/eka/bwins","kernel/eka/bx86","kernel/eka/bx86gcc","kernel/eka/common","kernel/eka/common/arm","kernel/eka/common/arm64","kernel/eka/common/win32","kernel/eka/common/x86","kernel/eka/compsupp","kernel/eka/compsupp/aehabi","kernel/eka/compsupp/eabi","kernel/eka/compsupp/gcce","kernel/eka/compsupp/rvct","kernel/eka/compsupp/rvct/call_via_rx","kernel/eka/compsupp/symaehabi","kernel/eka/compsupp/symcpp","kernel/eka/debug","kernel/eka/debug/ost","kernel/eka/debug/ost/group","kernel/eka/debug/ost/inc","kernel/eka/debug/ost/src","kernel/eka/debug/trkdummyapp","kernel/eka/debug/trkdummyapp/group","kernel/eka/debug/trkdummyapp/rom","kernel/eka/debug/trkdummyapp/src","kernel/eka/debug/utrace","kernel/eka/debug/utrace/group","kernel/eka/debug/utrace/inc","kernel/eka/debug/utrace/src","kernel/eka/drivers","kernel/eka/drivers/adc","kernel/eka/drivers/bsp","kernel/eka/drivers/crashflash","kernel/eka/drivers/debug","kernel/eka/drivers/debug/common","kernel/eka/drivers/debug/group","kernel/eka/drivers/debug/smdebug","kernel/eka/drivers/display","kernel/eka/drivers/dma","kernel/eka/drivers/eabi","kernel/eka/drivers/ecomm","kernel/eka/drivers/ecomm/arm","kernel/eka/drivers/edisp","kernel/eka/drivers/edisp/emul","kernel/eka/drivers/edisp/emul/win32","kernel/eka/drivers/edisp/epoc","kernel/eka/drivers/edisp/epoc/generic","kernel/eka/drivers/edisp/epoc/vga","kernel/eka/drivers/ethernet","kernel/eka/drivers/hcr","kernel/eka/drivers/iic","kernel/eka/drivers/locmedia","kernel/eka/drivers/locmedia/traces","kernel/eka/drivers/medata","kernel/eka/drivers/media","kernel/eka/drivers/medint","kernel/eka/drivers/medlfs","kernel/eka/drivers/medmmc","kernel/eka/drivers/medmmc/bmarm","kernel/eka/drivers/medmmc/bwins","kernel/eka/drivers/medmmc/bx86","kernel/eka/drivers/medmmc/eabi","kernel/eka/drivers/medmmc/traces","kernel/eka/drivers/paging","kernel/eka/drivers/paging/emulated","kernel/eka/drivers/pbus","kernel/eka/drivers/pbus/mmc","kernel/eka/drivers/pbus/mmc/sdcard","kernel/eka/drivers/pbus/mmc/sdcard/bmarm","kernel/eka/drivers/pbus/mmc/sdcard/bmarm/sdcard3c","kernel/eka/drivers/pbus/mmc/sdcard/bmarm/sdcard3c/sdio","kernel/eka/drivers/pbus/mmc/sdcard/bwins","kernel/eka/drivers/pbus/mmc/sdcard/bwins/sdcard3c","kernel/eka/drivers/pbus/mmc/sdcard/bwins/sdcard3c/sdio","kernel/eka/drivers/pbus/mmc/sdcard/bx86","kernel/eka/drivers/pbus/mmc/sdcard/bx86/sdcard3c","kernel/eka/drivers/pbus/mmc/sdcard/bx86/sdcard3c/sdio","kernel/eka/drivers/pbus/mmc/sdcard/eabi","kernel/eka/drivers/pbus/mmc/sdcard/eabi/sdcard3c","kernel/eka/drivers/pbus/mmc/sdcard/eabi/sdcard3c/sdio","kernel/eka/drivers/pbus/mmc/sdcard/sdcard3c","kernel/eka/drivers/pbus/mmc/sdcard/sdcard3c/sdio","kernel/eka/drivers/pbus/mmc/traces","kernel/eka/drivers/pbus/pccard","kernel/eka/drivers/pbus/pccard/epoc","kernel/eka/drivers/pbus/pccard/epoc/arm","kernel/eka/drivers/pipe","kernel/eka/drivers/power","kernel/eka/drivers/power/binary","kernel/eka/drivers/power/smppower","kernel/eka/drivers/power/smppower/sample_idlehandler","kernel/eka/drivers/resmanus","kernel/eka/drivers/resourceman","kernel/eka/drivers/rpmb","kernel/eka/drivers/rpmb/traces","kernel/eka/drivers/sdapc","kernel/eka/drivers/sdapc/traces","kernel/eka/drivers/soundsc","kernel/eka/drivers/trace","kernel/eka/drivers/trace/arm","kernel/eka/drivers/usbc","kernel/eka/drivers/usbc/traces","kernel/eka/drivers/usbcc","kernel/eka/drivers/usbcsc","kernel/eka/drivers/usbcsc/traces","kernel/eka/drivers/usbho","kernel/eka/drivers/usbho/usbdescriptors","kernel/eka/drivers/usbho/usbdi_utils","kernel/eka/drivers/xyin","kernel/eka/eabi","kernel/eka/euser","kernel/eka/euser/cbase","kernel/eka/euser/epoc","kernel/eka/euser/epoc/arm","kernel/eka/euser/epoc/win32","kernel/eka/euser/epoc/x86","kernel/eka/euser/maths","kernel/eka/euser/unicode","kernel/eka/euser/unicode/perl","kernel/eka/euser/v7_0","kernel/eka/ewsrv","kernel/eka/extension","kernel/eka/include","kernel/eka/include/drivers","kernel/eka/include/drivers/smppower","kernel/eka/include/drivers/smppower/sample_idlehandler","kernel/eka/include/kernel","kernel/eka/include/kernel/arm","kernel/eka/include/kernel/arm64","kernel/eka/include/kernel/win32","kernel/eka/include/kernel/x86","kernel/eka/include/memmodel","kernel/eka/include/memmodel/emul","kernel/eka/include/memmodel/emul/win32","kernel/eka/include/memmodel/epoc","kernel/eka/include/memmodel/epoc/direct","kernel/eka/include/memmodel/epoc/direct/arm","kernel/eka/include/memmodel/epoc/direct/x86","kernel/eka/include/memmodel/epoc/flexible","kernel/eka/include/memmodel/epoc/flexible/arm","kernel/eka/include/memmodel/epoc/flexible/arm64","kernel/eka/include/memmodel/epoc/flexible/x86","kernel/eka/include/memmodel/epoc/mmubase","kernel/eka/include/memmodel/epoc/moving","kernel/eka/include/memmodel/epoc/moving/arm","kernel/eka/include/memmodel/epoc/multiple","kernel/eka/include/memmodel/epoc/multiple/arm","kernel/eka/include/memmodel/epoc/multiple/x86","kernel/eka/include/nkern","kernel/eka/include/nkern/arm","kernel/eka/include/nkern/arm64","kernel/eka/include/nkern/win32","kernel/eka/include/nkern/x86","kernel/eka/include/nkernsmp","kernel/eka/include/nkernsmp/arm","kernel/eka/include/nkernsmp/arm64","kernel/eka/include/nkernsmp/x86","kernel/eka/kernel","kernel/eka/kernel/arm","kernel/eka/kernel/arm64","kernel/eka/kernel/win32","kernel/eka/kernel/x86","kernel/eka/kernel/zlib","kernel/eka/klib","kernel/eka/klib/arm","kernel/eka/klib/x86","kernel/eka/memmodel","kernel/eka/memmodel/emul","kernel/eka/memmodel/emul/win32","kernel/eka/memmodel/epoc","kernel/eka/memmodel/epoc/direct","kernel/eka/memmodel/epoc/direct/arm","kernel/eka/memmodel/epoc/direct/x86","kernel/eka/memmodel/epoc/flexible","kernel/eka/memmodel/epoc/flexible/arm","kernel/eka/memmodel/epoc/flexible/arm64","kernel/eka/memmodel/epoc/flexible/mmu","kernel/eka/memmodel/epoc/flexible/mmu/arm","kernel/eka/memmodel/epoc/flexible/mmu/arm64","kernel/eka/memmodel/epoc/flexible/mmu/x86","kernel/eka/memmodel/epoc/flexible/x86","kernel/eka/memmodel/epoc/mmubase","kernel/eka/memmodel/epoc/moving","kernel/eka/memmodel/epoc/moving/arm","kernel/eka/memmodel/epoc/multiple","kernel/eka/memmodel/epoc/multiple/arm","kernel/eka/memmodel/epoc/multiple/x86","kernel/eka/nkern","kernel/eka/nkern/arm","kernel/eka/nkern/win32","kernel/eka/nkern/x86","kernel/eka/nkernsmp","kernel/eka/nkernsmp/arm","kernel/eka/nkernsmp/arm64","kernel/eka/nkernsmp/x86","kernel/eka/personality","kernel/eka/personality/example","kernel/eka/rombuild","kernelhwsrv_info","kernelhwsrv_info/doc_pub","kernelhwsrv_info/kernelhwsrv_metadata","kerneltest","kerneltest/e32test","kerneltest/e32test/active","kerneltest/e32test/arm64","kerneltest/e32test/bench","kerneltest/e32test/benchmark","kerneltest/e32test/bmarm","kerneltest/e32test/buffer","kerneltest/e32test/bwins","kerneltest/e32test/bx86","kerneltest/e32test/cppexceptions","kerneltest/e32test/datetime","kerneltest/e32test/debug","kerneltest/e32test/defrag","kerneltest/e32test/defrag/perf","kerneltest/e32test/demandpaging","kerneltest/e32test/device","kerneltest/e32test/digitiser","kerneltest/e32test/dispchan","kerneltest/e32test/dll","kerneltest/e32test/dll/oe","kerneltest/e32test/dll/oe/bwins","kerneltest/e32test/dll/oe/eabi","kerneltest/e32test/dll/oe/eabi/udeb","kerneltest/e32test/dll/oe/eabi/urel","kerneltest/e32test/dll/oe/group","kerneltest/e32test/dma","kerneltest/e32test/dmav2","kerneltest/e32test/domainmgr","kerneltest/e32test/eabi","kerneltest/e32test/earlyextension","kerneltest/e32test/emi","kerneltest/e32test/emul","kerneltest/e32test/ethernet","kerneltest/e32test/ethernet/macset","kerneltest/e32test/ethernet/pump","kerneltest/e32test/examples","kerneltest/e32test/examples/camera1","kerneltest/e32test/examples/convert1","kerneltest/e32test/examples/defrag","kerneltest/e32test/examples/driver1","kerneltest/e32test/examples/exdriver","kerneltest/e32test/examples/exdriver/exdriver_chnk","kerneltest/e32test/examples/exdriver/exdriver_chnk/group","kerneltest/e32test/examples/exdriver/exdriver_chnk/inc","kerneltest/e32test/examples/exdriver/exdriver_chnk/src","kerneltest/e32test/examples/exdriver/exdriver_dma","kerneltest/e32test/examples/exdriver/exdriver_dma/group","kerneltest/e32test/examples/exdriver/exdriver_dma/inc","kerneltest/e32test/examples/exdriver/exdriver_dma/src","kerneltest/e32test/examples/exdriver/exdriver_int","kerneltest/e32test/examples/exdriver/exdriver_int/group","kerneltest/e32test/examples/exdriver/exdriver_int/inc","kerneltest/e32test/examples/exdriver/exdriver_int/src","kerneltest/e32test/examples/exdriver/exdriver_pio","kerneltest/e32test/examples/exdriver/exdriver_pio/group","kerneltest/e32test/examples/exdriver/exdriver_pio/inc","kerneltest/e32test/examples/exdriver/exdriver_pio/src","kerneltest/e32test/examples/exdriver/exdriver_sync","kerneltest/e32test/examples/exdriver/exdriver_sync/group","kerneltest/e32test/examples/exdriver/exdriver_sync/inc","kerneltest/e32test/examples/exdriver/exdriver_sync/src","kerneltest/e32test/group","kerneltest/e32test/hcr","kerneltest/e32test/heap","kerneltest/e32test/iic","kerneltest/e32test/iic/iic_psl","kerneltest/e32test/lffs","kerneltest/e32test/locale","kerneltest/e32test/locl","kerneltest/e32test/math","kerneltest/e32test/mediaext","kerneltest/e32test/misc","kerneltest/e32test/mmu","kerneltest/e32test/mqueue","kerneltest/e32test/multimedia","kerneltest/e32test/nkern","kerneltest/e32test/nkernsa","kerneltest/e32test/nkernsa/arm","kerneltest/e32test/nkernsa/arm64","kerneltest/e32test/nkernsa/x86","kerneltest/e32test/notifier","kerneltest/e32test/pccd","kerneltest/e32test/personality","kerneltest/e32test/personality/example","kerneltest/e32test/pipe","kerneltest/e32test/power","kerneltest/e32test/prime","kerneltest/e32test/property","kerneltest/e32test/random","kerneltest/e32test/realtime","kerneltest/e32test/resmanus","kerneltest/e32test/resourceman","kerneltest/e32test/resourceman/acctst","kerneltest/e32test/resourceman/resourceman_psl","kerneltest/e32test/rm_debug","kerneltest/e32test/rm_debug/group","kerneltest/e32test/rm_debug/trk_blocking","kerneltest/e32test/rpmb","kerneltest/e32test/rpmb/driver","kerneltest/e32test/secure","kerneltest/e32test/smp_demo","kerneltest/e32test/smpsoak","kerneltest/e32test/smr","kerneltest/e32test/smr/h4","kerneltest/e32test/smr/ne1","kerneltest/e32test/smr/ne1/flex","kerneltest/e32test/smr/rombuild","kerneltest/e32test/stack","kerneltest/e32test/system","kerneltest/e32test/thread","kerneltest/e32test/timestamp","kerneltest/e32test/traces_t_usb","kerneltest/e32test/traces_t_usb_device","kerneltest/e32test/traces_t_usb_scdevice","kerneltest/e32test/traces_t_usb_transfersrv","kerneltest/e32test/traces_t_usb_transfersrvclient","kerneltest/e32test/traces_t_usbapi","kerneltest/e32test/traces_t_usbcsc","kerneltest/e32test/usb","kerneltest/e32test/usb/t_usb_device","kerneltest/e32test/usb/t_usb_device/configs","kerneltest/e32test/usb/t_usb_device/include","kerneltest/e32test/usb/t_usb_device/src","kerneltest/e32test/usb/t_usb_win","kerneltest/e32test/usb/t_usb_win/bin_distribution","kerneltest/e32test/usb/t_usb_win/include","kerneltest/e32test/usb/t_usb_win/project","kerneltest/e32test/usb/t_usb_win/scripts","kerneltest/e32test/usb/t_usb_win/scripts/massstorage","kerneltest/e32test/usb/t_usb_win/src","kerneltest/e32test/usb/t_usb_win/src/res","kerneltest/e32test/usbho","kerneltest/e32test/usbho/t_otgdi","kerneltest/e32test/usbho/t_otgdi/group","kerneltest/e32test/usbho/t_otgdi/inc","kerneltest/e32test/usbho/t_otgdi/scripts","kerneltest/e32test/usbho/t_otgdi/src","kerneltest/e32test/usbho/t_otgdi/traces_t_otgdi","kerneltest/e32test/usbho/t_otgdi/traces_t_otgdi_fdfactor","kerneltest/e32test/usbho/t_usbdi","kerneltest/e32test/usbho/t_usbdi/group","kerneltest/e32test/usbho/t_usbdi/inc","kerneltest/e32test/usbho/t_usbdi/rom","kerneltest/e32test/usbho/t_usbdi/scripts","kerneltest/e32test/usbho/t_usbdi/src","kerneltest/e32test/usbho/t_usbdi/t_usbhost_usbman_src","kerneltest/e32test/usbho/t_usbdi/traces_t_usbdi","kerneltest/e32test/usbho/t_usbdi/traces_t_usbhost_usbman","kerneltest/e32test/video","kerneltest/e32test/win32","kerneltest/e32test/win32/usbrflct","kerneltest/e32test/window","kerneltest/e32test/y2k","kerneltest/e32utils","kerneltest/e32utils/analyse","kerneltest/e32utils/bmarm","kerneltest/e32utils/bwins","kerneltest/e32utils/bx86","kerneltest/e32utils/crashread","kerneltest/e32utils/d_exc","kerneltest/e32utils/demandpaging","kerneltest/e32utils/eabi","kerneltest/e32utils/group","kerneltest/e32utils/hcrscripts","kerneltest/e32utils/hcrscripts/test","kerneltest/e32utils/netcards","kerneltest/e32utils/nistsecurerng","kerneltest/e32utils/nistsecurerng/include","kerneltest/e32utils/nistsecurerng/include/utils","kerneltest/e32utils/nistsecurerng/src","kerneltest/e32utils/nistsecurerng/src/math","kerneltest/e32utils/nistsecurerng/src/utils","kerneltest/e32utils/nistsecurerng/testdata","kerneltest/e32utils/profiler","kerneltest/e32utils/setcap","kerneltest/e32utils/testusbcldd","kerneltest/e32utils/testusbcldd/group","kerneltest/e32utils/testusbcldd/inc","kerneltest/e32utils/testusbcldd/src","kerneltest/e32utils/trace","kerneltest/e32utils/usbmsapp","kerneltest/f32test","kerneltest/f32test/bench","kerneltest/f32test/bench/testscripts","kerneltest/f32test/bmarm","kerneltest/f32test/bwins","kerneltest/f32test/bx86","kerneltest/f32test/cfileman","kerneltest/f32test/cfileman/utility","kerneltest/f32test/concur","kerneltest/f32test/demandpaging","kerneltest/f32test/demandpaging/integtest","kerneltest/f32test/demandpaging/integtest/group","kerneltest/f32test/demandpaging/integtest/inc","kerneltest/f32test/demandpaging/integtest/src","kerneltest/f32test/demandpaging/loader","kerneltest/f32test/eabi","kerneltest/f32test/ext","kerneltest/f32test/fileshare","kerneltest/f32test/filesystem","kerneltest/f32test/filesystem/automounter","kerneltest/f32test/filesystem/fat","kerneltest/f32test/filesystem/fat/group","kerneltest/f32test/fileutils","kerneltest/f32test/fileutils/inc","kerneltest/f32test/fileutils/src","kerneltest/f32test/fsstress","kerneltest/f32test/group","kerneltest/f32test/loader","kerneltest/f32test/loader/pathological","kerneltest/f32test/loader/security","kerneltest/f32test/locl","kerneltest/f32test/locl/CodepageUtils","kerneltest/f32test/locl/CodepageUtils/inc","kerneltest/f32test/locl/CodepageUtils/src","kerneltest/f32test/locl/localeutils","kerneltest/f32test/locl/localeutils/elocl32_japan","kerneltest/f32test/locl/localeutils/elocl32_japan/inc","kerneltest/f32test/locl/localeutils/elocl32_japan/src","kerneltest/f32test/manager","kerneltest/f32test/math","kerneltest/f32test/outsideBMP","kerneltest/f32test/outsideBMP/src","kerneltest/f32test/plugins","kerneltest/f32test/plugins/version_1","kerneltest/f32test/plugins/version_1/virus","kerneltest/f32test/plugins/version_2","kerneltest/f32test/plugins/version_2/crypto_encryption","kerneltest/f32test/plugins/version_2/crypto_encryption/group","kerneltest/f32test/plugins/version_2/crypto_encryption/inc","kerneltest/f32test/plugins/version_2/crypto_encryption/src","kerneltest/f32test/plugins/version_2/file64bit","kerneltest/f32test/plugins/version_2/file64bit/group","kerneltest/f32test/plugins/version_2/file64bit/inc","kerneltest/f32test/plugins/version_2/file64bit/src","kerneltest/f32test/plugins/version_2/group","kerneltest/f32test/plugins/version_2/inc","kerneltest/f32test/plugins/version_2/src","kerneltest/f32test/plugins/version_2beta","kerneltest/f32test/plugins/version_2beta/encrypt","kerneltest/f32test/plugins/version_2beta/format","kerneltest/f32test/plugins/version_2beta/hex","kerneltest/f32test/plugins/version_2beta/trace","kerneltest/f32test/rofs","kerneltest/f32test/rofs/oby","kerneltest/f32test/rofs/src","kerneltest/f32test/rofs/testfiles","kerneltest/f32test/server","kerneltest/f32test/server/corruptTest","kerneltest/f32test/shostmassstorage","kerneltest/f32test/shostmassstorage/msman","kerneltest/f32test/shostmassstorage/msman/app","kerneltest/f32test/shostmassstorage/msman/client","kerneltest/f32test/shostmassstorage/msman/eabi","kerneltest/f32test/shostmassstorage/msman/inc","kerneltest/f32test/shostmassstorage/msman/server","kerneltest/f32test/shostmassstorage/msman/shared","kerneltest/f32test/shostmassstorage/msman/src","kerneltest/f32test/shostmassstorage/msman/test","kerneltest/f32test/shostmassstorage/testclient","kerneltest/f32test/shostmassstorage/testclient/usbtestclient","kerneltest/f32test/shostmassstorage/testclient/usbtestmsclient","kerneltest/f32test/shostmassstorage/testclient/usbtestmsclient/inc","kerneltest/f32test/shostmassstorage/testclient/usbtestmsclient/protocol","kerneltest/f32test/shostmassstorage/testclient/usbtestmsclient/protocol/include","kerneltest/f32test/shostmassstorage/testclient/usbtestmsclient/transport","kerneltest/f32test/shostmassstorage/testclient/usbtestmsclient/transport/include","kerneltest/f32test/smassstorage","kerneltest/f32test/smassstorage/bwins","kerneltest/f32test/smassstorage/group","kerneltest/f32test/smassstorage/inc","kerneltest/f32test/smassstorage/msdrive","kerneltest/f32test/smassstorage/scripts","kerneltest/f32test/smassstorage/scsiprot","kerneltest/f32test/smassstorage/src","kerneltest/f32test/smassstorage/t_13cases","kerneltest/f32test/smassstorage/t_13cases/inc","kerneltest/f32test/smassstorage/t_13cases/src","kerneltest/f32test/smassstorage/t_13cases/traces","kerneltest/f32test/smassstorage/traces","kerneltest/f32test/testestart","kerneltest/f32test/testfsys","kerneltest/f32test/tools","userlibandfileserver","userlibandfileserver/domainmgr","userlibandfileserver/domainmgr/bmarm","userlibandfileserver/domainmgr/bwins","userlibandfileserver/domainmgr/bx86","userlibandfileserver/domainmgr/eabi","userlibandfileserver/domainmgr/group","userlibandfileserver/domainmgr/inc","userlibandfileserver/domainmgr/src","userlibandfileserver/fileserver","userlibandfileserver/fileserver/automounter","userlibandfileserver/fileserver/automounter/misc","userlibandfileserver/fileserver/bmarm","userlibandfileserver/fileserver/bwins","userlibandfileserver/fileserver/bx86","userlibandfileserver/fileserver/eabi","userlibandfileserver/fileserver/estart","userlibandfileserver/fileserver/etshell","userlibandfileserver/fileserver/fs_utils","userlibandfileserver/fileserver/ftrace","userlibandfileserver/fileserver/group","userlibandfileserver/fileserver/inc","userlibandfileserver/fileserver/rom","userlibandfileserver/fileserver/runtests","userlibandfileserver/fileserver/scomp","userlibandfileserver/fileserver/sfat","userlibandfileserver/fileserver/sfat/inc","userlibandfileserver/fileserver/sfat32","userlibandfileserver/fileserver/sfat32/inc","userlibandfileserver/fileserver/sfile","userlibandfileserver/fileserver/sfile/traces","userlibandfileserver/fileserver/sfsrv","userlibandfileserver/fileserver/sfsrv/traces","userlibandfileserver/fileserver/shostmassstorage","userlibandfileserver/fileserver/shostmassstorage/client","userlibandfileserver/fileserver/shostmassstorage/client/traces","userlibandfileserver/fileserver/shostmassstorage/msproxy","userlibandfileserver/fileserver/shostmassstorage/msproxy/traces","userlibandfileserver/fileserver/shostmassstorage/server","userlibandfileserver/fileserver/shostmassstorage/server/controller","userlibandfileserver/fileserver/shostmassstorage/server/controller/include","userlibandfileserver/fileserver/shostmassstorage/server/protocol","userlibandfileserver/fileserver/shostmassstorage/server/protocol/include","userlibandfileserver/fileserver/shostmassstorage/server/shared","userlibandfileserver/fileserver/shostmassstorage/server/src","userlibandfileserver/fileserver/shostmassstorage/server/src/include","userlibandfileserver/fileserver/shostmassstorage/server/traces","userlibandfileserver/fileserver/shostmassstorage/server/transport","userlibandfileserver/fileserver/shostmassstorage/server/transport/include","userlibandfileserver/fileserver/shostmassstorage/shared","userlibandfileserver/fileserver/smassstorage","userlibandfileserver/fileserver/smassstorage/inc","userlibandfileserver/fileserver/smassstorage/traces","userlibandfileserver/fileserver/srofs","userlibandfileserver/fileserver/srom","userlibandfileserver/fileserver/swins"],"rootFiles":[".gitignore","CLAUDE.md","README.md","build.config.xml","package_definition.xml","package_map.xml"]}</script>
+<script>
+  "use strict";
+
+  const snapshot = JSON.parse(document.querySelector("#current-snapshot").textContent);
+  const proposedStructure = `
+kernel/eka/kernel
+kernel/eka/nkernsmp
+kernel/eka/memmodel
+kernel/eka/include
+kernel/eka/common
+kernel/eka/drivers
+arch/arm64/boot
+arch/arm64/cpu
+arch/arm64/mmu
+arch/arm64/compat32
+drivers/irqchip/gic
+drivers/storage/emmc
+drivers/storage/ufs
+drivers/storage/block
+drivers/iommu/smmu
+drivers/usb/dwc3
+drivers/usb/functions
+drivers/virtio
+drivers/serial
+drivers/input
+drivers/display
+drivers/clk
+drivers/power
+drivers/remoteproc
+platform/qcom/common
+platform/qcom/sdm670
+platform/qcom/sdm845
+boards/qemu/variant.conf
+boards/bonito/variant.conf
+boards/sargo/variant.conf
+boards/fajita/variant.conf
+boards/pixel3a-common
+runtime/classic/euser
+runtime/classic/compiler-support
+runtime/native
+runtime/hal
+services/files/client
+services/files/server
+services/files/loader/classic
+services/files/loader/native
+services/files/namespace
+services/files/startup/estart
+services/files/startup/automounter
+services/files/filesystems/rom
+services/files/filesystems/rofs
+services/files/filesystems/composite
+services/files/filesystems/fat/sfat32
+services/files/filesystems/fat/sfat
+services/files/filesystems/ext4
+services/files/usb-storage/host
+services/files/usb-storage/device
+services/domain-manager
+user/shells/eshell
+kernelhwsrv_info
+kerneltest/e32test/nkernsa
+kerneltest/e32test/arm64
+kerneltest/f32test
+kerneltest/e32utils
+tools
+CLAUDE.md
+README.md
+package_definition.xml
+package_map.xml
+build.config.xml
+`.trim().split("\n");
+  const currentNotes = {
+    "kernel/eka": "EKA2 core and inherited ports",
+    "kernel/eka/kernel/arm64": "boot, exceptions, AArch32 exec",
+    "kernel/eka/nkernsmp/arm64": "SMP, GIC, context switch, timer",
+    "kernel/eka/memmodel/epoc/flexible": "flexible VM",
+    "kernel/eka/common/arm64": "atomics and shared architecture code",
+    "baseport/arm64/common": "shared drivers, startup and HAL",
+    "baseport/arm64/bonito_variant": "Pixel 3a XL",
+    "baseport/arm64/sargo_variant": "Pixel 3a",
+    "baseport/arm64/fajita_variant": "OnePlus 6T",
+    "baseport/arm64/qemu_variant": "QEMU virt board",
+    "baseport/arm64/sdm670_assp": "Qualcomm SDM670",
+    "baseport/arm64/sdm845_assp": "Qualcomm SDM845",
+    "baseport/arm64/virt_assp": "QEMU devices",
+    "baseport/arm64/tools": "build, ROM and device tools",
+    "brdbootldr": "historical bootloaders",
+    "bsptemplate": "historical BSP templates",
+    "userlibandfileserver": "F32, file systems, domain manager",
+    "halservices": "user-side HAL",
+    "kerneltest": "kernel, nanokernel and file-server tests"
+  };
+  const proposalNotes = {
+    "kernel/eka": "EKA2 core and public headers",
+    "kernel/eka/drivers": "inherited driver implementations",
+    "arch/arm64/boot": "EL1 boot and secondary CPUs",
+    "arch/arm64/cpu": "exceptions, context switch, timer",
+    "arch/arm64/mmu": "page tables, ASIDs and TLBs",
+    "arch/arm64/compat32": "AArch32 entry and instruction fix-ups",
+    "drivers": "reusable controller behavior",
+    "drivers/irqchip": "GIC",
+    "drivers/storage": "eMMC, UFS host and common block media",
+    "platform/qcom": "SoC resources and shared Qualcomm glue",
+    "platform/qcom/sdm670": "MMIO, IRQs, clocks, resets and DMA",
+    "platform/qcom/sdm845": "MMIO, IRQs, clocks, resets and DMA",
+    "boards": "board configuration and policy",
+    "boards/bonito": "Pixel 3a XL · SDM670",
+    "boards/sargo": "Pixel 3a · SDM670",
+    "boards/fajita": "OnePlus 6T · SDM845",
+    "boards/qemu": "QEMU virt",
+    "boards/pixel3a-common": "shared Pixel hardware",
+    "runtime/classic": "Classic DLLs and compiler ABI",
+    "runtime/native": "LP64 startup and executive-call bindings",
+    "runtime/hal": "user-side hardware abstraction API",
+    "services/files/server": "EFILE.EXE and F32 request lifecycle",
+    "services/files/client": "EFSRV.DLL and Classic file API",
+    "services/files/loader": "E32 and ELF64 image loading",
+    "services/files/namespace": "Classic paths, native paths and known folders",
+    "services/files/startup": "ESTART and automounter",
+    "services/files/filesystems/ext4": "journaled internal C: and E:",
+    "services/files/usb-storage": "inherited USB mass-storage components",
+    "services/domain-manager": "system lifecycle and power transitions",
+    "user/shells/eshell": "Classic shell",
+    "kernelhwsrv_info": "package metadata",
+    "kerneltest": "kernel, nanokernel and F32 tests",
+    "tools": "build, ROM and device tools"
+  };
+
+  function buildTree(paths, files) {
+    const root = { name: "NeoSymbian/kernel/", path: "", file: false, children: new Map() };
+    for (const path of paths) {
+      let parent = root;
+      let position = "";
+      for (const part of path.split("/")) {
+        position += (position ? "/" : "") + part;
+        if (!parent.children.has(part)) {
+          parent.children.set(part, {
+            name: part, path: position, file: files.has(position), children: new Map()
+          });
+        }
+        parent = parent.children.get(part);
+      }
+    }
+    return root;
+  }
+
+  function renderTree(container, root, notes, defaults) {
+    const entries = new Map();
+    function render(node) {
+      const element = document.createElement(node.file ? "div" : "details");
+      const row = node.file ? element : document.createElement("summary");
+      row.className = node.file ? "row leaf" : "row";
+      if (notes[node.path]) row.classList.add("mapped");
+      if (!node.path) element.classList.add("root");
+      row.title = node.path || node.name;
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = node.name + (node.path && !node.file ? "/" : "");
+      row.append(name);
+      if (notes[node.path]) {
+        const note = document.createElement("span");
+        note.className = "note";
+        note.textContent = notes[node.path];
+        row.append(note);
+      }
+      entries.set(node.path, { element, row });
+      if (!node.file) {
+        const children = document.createElement("div");
+        children.className = "children";
+        const ordered = [...node.children.values()].sort((left, right) =>
+          Number(left.file) - Number(right.file) || left.name.localeCompare(right.name, "en"));
+        for (const item of ordered) children.append(render(item));
+        element.open = defaults.has(node.path);
+        element.append(row, children);
+      }
+      return element;
+    }
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "No matching paths.";
+    empty.hidden = true;
+    container.append(render(root), empty);
+    return { root, entries, defaults, empty };
+  }
+
+  // Longest source prefix wins. Mixed directories require a per-file manifest.
+  const fsRoot = "userlibandfileserver/fileserver";
+  const owners = [
+    ["kernel/eka/euser", "runtime/classic/euser"],
+    ["kernel/eka/compsupp", "runtime/classic/compiler-support"],
+    ["kernel/eka/kernel/arm64", "arch/arm64/{boot,cpu,compat32} by file"],
+    ["kernel/eka/nkernsmp/arm64", "arch/arm64/cpu and early IRQ support by file"],
+    ["kernel/eka/common/arm64", "arch/arm64/cpu"],
+    ...["kernel","nkern","nkernsmp"].map(group => ["kernel/eka/include/" + group + "/arm64",
+      "arch/arm64 internal headers by owner; preserve installed header paths"]),
+    ["kernel/eka/include/memmodel/epoc/flexible/arm64", "arch/arm64/mmu headers; preserve installed paths"],
+    ["kernel/eka/memmodel/epoc/flexible/arm64", "arch/arm64/mmu"],
+    ["kernel/eka/memmodel/epoc/flexible/mmu/arm64", "arch/arm64/mmu"],
+    ["halservices/hal", "runtime/hal"],
+    ["baseport/arm64/common/user/hal", "runtime/hal and board-specific values by file"],
+    ["baseport/arm64/common/user/keymap", "board user-side configuration"],
+    ["baseport/arm64/common", "split shared drivers, early startup and board configuration by file"],
+    ["baseport/arm64/tools", "tools"],
+    ["baseport/arm64/virt_assp", "boards/qemu and reusable drivers by file"],
+    ...["qemu","bonito","sargo","fajita"].map(board =>
+      ["baseport/arm64/" + board + "_variant", "boards/" + board + " plus reusable drivers by file"]),
+    ...["sdm670","sdm845"].map(soc =>
+      ["baseport/arm64/" + soc + "_assp", "platform/qcom/" + soc + " plus reusable drivers by file"]),
+    ["userlibandfileserver/domainmgr", "services/domain-manager"],
+    ...Object.entries({
+      sfsrv: "client", sfile: "server, loader/classic and namespace by file",
+      estart: "startup/estart", automounter: "startup/automounter",
+      srom: "filesystems/rom", srofs: "filesystems/rofs", scomp: "filesystems/composite",
+      sfat32: "filesystems/fat/sfat32", sfat: "filesystems/fat/sfat",
+      shostmassstorage: "usb-storage/host", smassstorage: "usb-storage/device"
+    }).map(([source, target]) => [fsRoot + "/" + source, "services/files/" + target]),
+    [fsRoot + "/etshell", "user/shells/eshell"],
+    ["brdbootldr", "retain in place pending reachability audit"],
+    ["bsptemplate", "retain in place pending reachability audit"]
+  ].sort(([a], [b]) => b.length - a.length);
+  const targetComponents = new Set(proposedStructure);
+  const targetPaths = new Set([...proposedStructure, ...snapshot.rootFiles]);
+  for (const path of snapshot.dirs) {
+    const match = owners.find(([prefix]) => path === prefix || path.startsWith(prefix + "/"));
+    const owner = match ? match[1] : "retain in place pending component manifest";
+    // Retained source paths remain visible in both panels. Only map descendants
+    // mechanically when the rule names one complete destination component.
+    const retained = !match || owner.startsWith("retain in place");
+    if (retained || targetComponents.has(owner)) {
+      const target = retained ? path : owner + path.slice(match[0].length);
+      targetPaths.add(target);
+      if (!proposalNotes[target]) proposalNotes[target] = retained ? owner : "from " + path;
+    }
+    currentNotes[path] = (currentNotes[path] ? currentNotes[path] + " · " : "") + owner;
+  }
+
+  const current = renderTree(document.querySelector("#current-tree"),
+    buildTree([...snapshot.dirs, ...snapshot.rootFiles], new Set(snapshot.rootFiles)), currentNotes,
+    new Set(["", "kernel", "kernel/eka", "baseport", "baseport/arm64"]));
+  const proposedFiles = new Set([...snapshot.rootFiles, ...proposedStructure.filter(path => /\.[^/]+$/.test(path))]);
+  const proposal = renderTree(document.querySelector("#proposal-tree"),
+    buildTree(targetPaths, proposedFiles), proposalNotes,
+    new Set(["", "arch", "boards", "runtime", "services", "services/files"]));
+  document.querySelector("#current-baseline").textContent =
+    snapshot.commit + " · " + snapshot.dirs.length + " tracked directories · cached build pin";
+
+  const panels = { current, proposal };
+  const filter = document.querySelector("#filter");
+  const filterStatus = document.querySelector("#filter-status");
+  let previousOpen = null;
+  let selected = null;
+
+  function setOpen(mode) {
+    for (const panel of Object.values(panels)) {
+      for (const [path, { element }] of panel.entries) {
+        if (element.tagName === "DETAILS") {
+          element.open = mode === "expand" || !path || (mode === "reset" && panel.defaults.has(path));
+        }
+      }
+    }
+  }
+
+  function filterTree(panel, query) {
+    let count = 0;
+    function visit(node) {
+      const ownMatch = Boolean(node.path) && node.path.toLowerCase().includes(query);
+      if (ownMatch) count++;
+      let hasChild = false;
+      for (const child of node.children.values()) hasChild = visit(child) || hasChild;
+      const { element } = panel.entries.get(node.path);
+      element.hidden = query !== "" && !ownMatch && !hasChild;
+      if (query && element.tagName === "DETAILS") element.open = hasChild;
+      return ownMatch || hasChild;
+    }
+    visit(panel.root);
+    panel.empty.hidden = !query || count > 0;
+    return count;
+  }
+
+  function updateFilter() {
+    const query = filter.value.trim().toLowerCase();
+    if (query && !previousOpen) {
+      previousOpen = [...document.querySelectorAll(".tree details")].map(element => [element, element.open]);
+    }
+    const currentCount = filterTree(current, query);
+    const proposedCount = filterTree(proposal, query);
+    filterStatus.textContent = query ? currentCount + " current · " + proposedCount + " proposed" : "";
+    if (!query && previousOpen) {
+      for (const [element, wasOpen] of previousOpen) element.open = wasOpen;
+      previousOpen = null;
+    }
+  }
+
+  filter.addEventListener("input", updateFilter);
+  document.querySelector("#expand").addEventListener("click", () => setOpen("expand"));
+  document.querySelector("#collapse").addEventListener("click", () => setOpen("collapse"));
+  document.querySelector("#reset").addEventListener("click", () => {
+    filter.value = "";
+    updateFilter();
+    setOpen("reset");
+    if (selected) selected.classList.remove("selected");
+    selected = null;
+  });
+
+  for (const button of document.querySelectorAll(".jump")) {
+    button.addEventListener("click", () => {
+      filter.value = "";
+      updateFilter();
+      if (selected) selected.classList.remove("selected");
+      const { element, row } = panels[button.dataset.panel].entries.get(button.dataset.path);
+      let parent = element;
+      while (parent) {
+        parent.open = true;
+        parent = parent.parentElement.closest("details");
+      }
+      selected = row;
+      row.classList.add("selected");
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+  }
+</script>
+</body>
+</html>

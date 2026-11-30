@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Kernel issue register
 
-Part of [Kernel](README.md) · Status: active · Updated: 2026-11-27
+Part of [Kernel](README.md) · Status: active · Updated: 2026-11-28
 
 Baseline: kernel 792d36ef1a9169b3fc9084fcc494b209501a7487, reviewed 2026-11-09.
 Read [assessment and scope](audits/2026-11-09/assessment.md) before interpreting these findings.
@@ -31,7 +31,7 @@ A future fix needs a commit, affected configurations, regression evidence and cl
 finding a passing older log does not close it. Do not renumber IDs. Split newly distinct defects into new IDs, and
 link duplicates.
 
-| ID | Priority | Origin | Class | Subject | Primary phase |
+| ID | Priority | Origin | Class | Subject | Primary acceptance gate |
 |---|---|---|---|---|---|
 | KRN-001 | P0 | Build/integration | Configuration | ROM capability policy | KM2 |
 | KRN-002 | P0 | Port | Configuration | Privileged USB debug monitor | KM2 |
@@ -197,6 +197,13 @@ wraparound and 2010/Rust server compatibility; measure lookup latency. A constan
 ## Persistent data and filesystem recovery
 
 ### KRN-007: Automatic formatting of corruption
+
+**2026-11-28 source finding.** An earlier write happens below ESTART. On sufficiently large media, partition
+discovery accepts FAT MBR types and can construct a new FAT layout on an unrecognized disk, write sector zero
+of the board's storage window and return success even when that write failed. Changing the ESTART flag alone
+leaves that path reachable. Require zero writes during probing in both the boot image and every eligible
+recovery/fallback image. Test an existing ext4 layout, corrupt FAT and blank media separately. Only explicit
+provisioning may create a partition table. [Pinned block driver](https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/baseport/arm64/common/specific/a64_medblk.cpp#L96-L157)
 
 Both C: and E: enable FS_FORMAT_CORRUPT. ESTART invokes FormatDrive on KErrCorrupt, covering damaged initialized
 media as well as blank media. The configuration's comment describing a fresh drive does not restrict this behavior.
@@ -387,9 +394,10 @@ ABI/boot/interrupt behavior. Do not change compiler/toolchain versions merely to
 QEMU itself fails, but with no expected line it still exits 0. The Syborg CI job below was replaced by QEMU `virt`
 runs (build's `build` workflow runs fshell on `virt`; e32-rs's `virt` workflow); the kernel still has no workflow.
 
-run-qemu.sh does not require a success marker by default. It waits for QEMU, prints the log, then returns the
-empty-expectation test result; neo qemu supplies no marker. A controlled probe replaced only the timeout launcher
-with one exiting 42: the actual script returned 0 without a marker and 1 with a missing marker. No QEMU ran.
+At the original audit revision, the runner returned the empty-expectation test result. A controlled probe
+substituted a timeout launcher exiting 42 and observed exit 0 without a marker and 1 with a missing marker.
+The current runner propagates that launcher failure. A timed-out guest can still pass without a completion
+record. [Current runner](https://github.com/NeoSymbian/neoqemu/blob/f9e2369a4bb108e430c965878ef695743afb9983/tools/run-qemu.sh#L40-L46)
 [runner](https://github.com/NeoSymbian/kernel/blob/792d36ef1a9169b3fc9084fcc494b209501a7487/baseport/arm64/tools/run-qemu.sh#L57-L59),
 [front end](https://github.com/NeoSymbian/build/blob/82be8e7a3a006bdf21325e374fa8b9b8299a12f0/neo#L44-L50).
 
@@ -429,9 +437,24 @@ are explicitly excluded or covered before use; no blanket statement that all 201
 
 ### KRN-033: Address widths and resource limits
 
-TPhysAddr remains 32-bit; the arm64 layout reserves 256 ASIDs including the kernel. These are compatibility and
-capacity limits, not evidence of a specific overflow. Physical RAM/carve-out needs must be verified before widening
-the ABI or enabling extra memory/paging.
+**Boot allocator clamp.** The active ARM64 MMU calls `Mmu::Init2FinalCommon()`. It reserves fixed
+pages until fewer than 2 GiB remain free, then clamps an overflowed signed total. This limits system-wide
+allocatable RAM independently of the 4 GiB physical-address ceiling and the 2 GiB Classic process-local
+map. NEK3 requires separate proof of more than 2 GiB allocatable across the system and successful use of
+physical frames at or above 4 GiB. Preserve the signed Classic RAM reporting layout with saturation.
+[ARM64 call site](https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/kernel/eka/memmodel/epoc/flexible/mmu/arm64/xmmu.cpp#L308-L312) ·
+[Allocator clamp](https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/kernel/eka/memmodel/epoc/flexible/mmu/mmu.cpp#L515-L539) ·
+[Accounting and acceptance](design/memory-and-abi.md)
+
+**2026-11-28 source finding.** The flexible MMU sizes frame metadata for a 32-bit physical address space.
+It also encodes a contiguous physical address in a tagged pointer. Widening the typedef on ILP32 would
+lose address bits at that conversion. Replace this representation and qualify bank-based metadata before
+admitting high frames. Write distinct patterns to two live frames with equal low 32 bits and read both back
+after reclaim pressure and DMA activity. [Metadata bound](https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/kernel/eka/memmodel/epoc/flexible/mmu/mmu.cpp#L35) ·
+[Contiguous allocation](https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/kernel/eka/memmodel/epoc/flexible/mmu/mmu.cpp#L965)
+
+TPhysAddr remains 32-bit. The ARM64 layout reserves 256 ASIDs including the kernel. Verify physical RAM
+and carve-outs before widening address types or enabling extra memory and paging.
 [physical type](https://github.com/NeoSymbian/kernel/blob/792d36ef1a9169b3fc9084fcc494b209501a7487/kernel/eka/include/kernel/kernel.h#L51-L55),
 [ASIDs](https://github.com/NeoSymbian/kernel/blob/792d36ef1a9169b3fc9084fcc494b209501a7487/kernel/eka/include/memmodel/epoc/flexible/arm64/mmboot.h#L125-L129).
 
@@ -477,16 +500,18 @@ correctness, crash-recovery and resource bounds; demand paging needs its own bac
 The [baseport debt list](https://github.com/NeoSymbian/kernel/blob/792d36ef1a9169b3fc9084fcc494b209501a7487/baseport/arm64/README.md#L105-L148)
 records weak start/monitor defaults, silent missing drivers, implicit bus order, board-owned SoC lists, basename
 object collisions, duplicate GPT parsers, SoC/board policy mixing, repeated hardware constants and omitted hooks.
-All remain planned; this audit implements none of them.
+The [Neo EPOC architecture](architecture.md) supersedes the historical tree proposal.
 
-**Fix/close:** follow that existing registry/object-name plan, then coordinated layering moves at a quiet point;
-do not reorganize drivers while changing behavior. **Acceptance:** unique object checks, expected-driver/start
-order manifest, no silent fallback, symbol/link-map comparisons and equal boot/driver behavior on QEMU and bonito.
-Each of the existing debt rows needs a disposition; a tree move alone does not close the list.
+**Fix/close:** fix source selection and object identity first. Move each component once to its final owner
+and share the duplicate Qualcomm controller code in separate changes. **Acceptance:** unique object checks,
+expected-driver/start order manifest, no silent fallback, symbol/link-map comparisons and equal boot/driver
+behavior on QEMU and bonito. Record a disposition for each debt. [Migration and rollback](architecture.md#migration-and-rollback)
 
 ### KRN-027: USB fails on normal boot
 
-**Status:** open, parked 2026-11-08; see [known issues](../known-issues.md#phone-usb-power-on-a-normal-boot-doesnt-work-yet-parked-2026-11-08).
+**Status:** open. Installed cold-boot USB gates NEK6. The original raw-disk export milestone remains parked.
+[Earlier finding](../known-issues.md#phone-usb-power-on-a-normal-boot-doesnt-work-yet-parked-2026-11-08) ·
+[USB acceptance](../developer-tools/usb-modes.md#acceptance-on-an-installed-bonito)
 
 [Known issues](../known-issues.md) records PHY registers reading zero after attempted power-up, with RPMh votes
 surviving warm reset. Debug/FS6 use works only in the reported fastboot RAM-boot state. Not reproduced here.
@@ -508,10 +533,9 @@ and QEMU, exact received bytes and no silent truncation. Development tooling sti
 **Status:** fixed 2026-11-12 (kernel `69bb4cd3`, the codec rails voted on PM660L), see
 [known issues](../history/known-issues-fixed.md#phone-the-modem-stays-on-3g-after-a-connected-call-seen-2026-11-09). Keep the acceptance below as a regression.
 
-[Known issues](../known-issues.md) and [modem.md C7](../hardware/modem.md#c7-complete-calls) record LTE return after ringing
-but not after a connected call, despite a separately reported Linux return. CDSP/PDR/ADSP teardown are investigation
-directions, not established causes. **Fix/close:** compare resource/session lifecycle and implement the causal fix.
-**Acceptance:** repeated incoming/outgoing connected/declined/cancelled calls return to the expected network,
+The original report recorded LTE return after ringing and a failure to return after a connected call.
+[Modem report](../hardware/modem.md#c7-complete-calls)
+**Regression:** repeated incoming/outgoing connected/declined/cancelled calls return to the expected network,
 including remote hangup, weak signal and modem restart; no remote-processor crash or leaked resource.
 
 ### KRN-030: Audio calibration and protection
@@ -530,9 +554,8 @@ protection faults and long calls without resource leakage. Loopback feedback alo
 **Status:** fixed 2026-11-25 (QEMU's `ppm_save` row length, fixed in NeoSymbian/neoqemu; the guest frame was right),
 see [known issues](../history/known-issues-fixed.md#syborg-an-odd-screen-width-shears-the-picture-seen-2026-11-08). Keep the acceptance below as a regression.
 
-[Known issues](../known-issues.md) reports shear at 539x1079 and correct output at 540x1080, with guest-driver stride
-and screenshot path still unverified. **Fix/close:** trace programmed stride/end-to-end capture before assigning
-cause. **Acceptance:** deterministic pixel patterns at odd/even widths, guest-visible stride, host capture and
+The original report showed shear at 539×1079 and correct output at 540×1080.
+**Regression:** deterministic pixel patterns at odd/even widths, guest-visible stride, host capture and
 rendered screenshots agree. Keep emulator display evidence separate from phone display acceptance.
 
 ### KRN-032: ABL slot retries and image mismatch

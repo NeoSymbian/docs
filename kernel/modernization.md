@@ -1,32 +1,55 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Kernel modernization roadmap
 
-Part of [Kernel](README.md) · Status: plan · Updated: 2026-11-27
+Part of [Kernel](README.md) · Status: plan · Updated: 2026-11-28
 
 Plan date: 2026-11-09. A proposed implementation program based on the
 [source assessment](audits/2026-11-09/assessment.md) and the [issue register](issues.md) (34 items then).
-Research/documentation is complete for that bounded snapshot; the fixes and runtime acceptance below are pending.
-This plan adds security, correctness and support gates to the [product roadmap](../roadmap.md), without changing its
-accepted kernel/user ABI or treating earlier feature milestones as production acceptance.
+NEK0–NEK7 track delivery of the LP64 upgrade with native and Classic processes and feed the
+[product roadmap](../roadmap.md). KM0–KM6 define acceptance criteria and retain their original links.
+Each change has one delivery owner. Its evidence can satisfy multiple criteria and be linked from each
+applicable KRN issue. The [issue register](issues.md) records fixes and remaining work.
 
-## Status
+## Neo EPOC delivery
 
-No phase has started as a program. Some register items were fixed by feature work since the plan; the register
-([issues.md](issues.md)) says which. Statuses re-checked 2026-11-27 against the kernel's history.
+The release target is QEMU virt and physical bonito. Every row below is planned. Use the local checkout
+(`kernel a83641ae`, pinned by `build fb57917`) for the working baseline and identify comparisons against
+the newer diagram snapshot (`kernel 563d7a77`, pinned by cached `build cb958a2`). Record the actual pair
+used in each run. Sargo and fajita keep independent build and device evidence.
 
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
-| KM0 | Reproducible baseline and trustworthy gates | open | 2026-11-25 | KRN-022 open: no marker still exits 0; Syborg CI gone, virt CI runs user-side tests |
-| KM1 | Preserve persistent data, honest repair | open | 2026-11-09 | KRN-007–010 open; C: and E: still FS_FORMAT_CORRUPT |
-| KM2 | Least privilege and end-to-end trust | open | 2026-11-17 | KRN-003 partly: seeded secure RNG (kernel c2b9c6e7); the rest open |
-| KM3 | Time, SMP, VM and legacy ABI | open | 2026-11-21 | done on the way: user FP/NEON (kernel#19), global-page TLB fix (kernel#36); KRN-017/018/020/033 open |
-| KM4 | Hardware lifecycle and recovery | open | 2026-11-22 | KRN-029 fixed; modem restart fixed with follow-ups (KRN-037); USB cold boot parked (KRN-027) |
-| KM5 | Measured performance, maintainable board support | open | 2026-11-25 | KRN-031 fixed (QEMU screenshot); KRN-025/026/028/035 open |
-| KM6 | Complete audits, operate a supported release | open | 2026-11-09 | KRN-023/034 open |
+| NEK0 | Reproducible baseline | open | 2026-11-28 | KM0, KRN-022. Capture Classic workload, source selection, image hashes, expected counts and negative runner controls |
+| NEK1 | Read-only disk discovery and durable I/O | open | 2026-11-28 | KM1, KRN-007–010. Extract one MBR classifier. Verify zero probe writes and device flush errors through existing F32 APIs |
+| NEK2 | Board, driver and user-service ownership | open | 2026-11-28 | KM4/5, KRN-026. Fix source and object selection, move each component once, share Qualcomm controller code and confirm boot parity |
+| NEK3 | Allocator capacity, high physical RAM and memory pressure | open | 2026-11-28 | KM2/3, KRN-014/033. Retire the boot clamp. Prove more than 2 GiB allocatable and use of frames above 4 GiB |
+| NEK4 | LP64 kernel with Classic E32 | open | 2026-11-28 | KM2/3, KRN-011/012/019/033. Boot the unchanged user ROM and exercise Frozen Bubble, X-plore and cancelled IPC |
+| NEK5 | Native ELF64 alongside Classic | open | 2026-11-28 | KM2/3. Prove image identity, shared libraries, mixed-ABI IPC, native pointers above 4 GiB and Rust linkage |
+| NEK6 | Phone storage, USB and POSIX userland | open | 2026-11-28 | KM1–4. Migrate and restore both volumes, transfer a file above 4 GiB and exercise native fork, exec and job control |
+| NEK7 | Supported release | open | 2026-11-28 | KM0–6. Independent review of release manifests, board-specific results, soaks, power, trust and recovery |
 <!-- /stages -->
 
-## Outcome and order
+**Dependencies and parallel work**
+
+- Start with NEK0. Capture per-board paths before the first move. NEK1 is the prerequisite for writable ext4
+  tests. Rehearse recovery on disposable images before making phone changes. Namespace and picker development
+  can start on the existing FAT-backed kernel. [Storage and migration](../storage/filesystem.md#neo-epoc-storage)
+- NEK2 fixes source selection and object identity, then moves each component directly to its final owner.
+  Capture build and ABI parity for each move. Share Qualcomm SMMU and DWC3 code before extending USB modes.
+  Require explicit IRQ, CPU readiness and DMA dependencies. [Repository and driver architecture](architecture.md)
+- NEK3 qualifies allocator capacity and high physical addresses independently of user pointer width. NEK4 first runs Classic on
+  LP64, then NEK5 introduces native ELF64. Compare both ABIs at service boundaries and qualify each Rust
+  replacement separately. [Memory and ABI](design/memory-and-abi.md) · [Rust](design/rust.md)
+- NEK6 joins three independently evidenced deliverables. F32 exposes the same personal files to Classic, Files
+  and native callers. Installed bonito supports charge, MTP, PTP and authorized debug. Native processes can
+  fork, exec and control foreground jobs from the phone. [USB modes](../developer-tools/usb-modes.md) ·
+  [POSIX contracts](design/posix.md)
+- For NEK7, retain raw logs, counts, board and firmware IDs, link maps, hashes, mount/migration records and
+  recovery outcomes with the candidate image. Independent review checks the specification, exact baseline,
+  incremental changes and raw results. A build-only board is identified as such in the release matrix.
+
+## Release acceptance criteria
 
 The target is a supported system whose ordinary applications cannot cross trust boundaries, whose data survives
 failures, whose time/concurrency contracts hold, and whose builds, updates and support can be reproduced. A
@@ -35,8 +58,8 @@ booting phone, working calls or a fast UI are valuable milestones; release readi
 Start with trustworthy test results and data preservation. Restore least privilege, randomness and trust
 boundaries next; run timing/concurrency/compatibility work against those foundations. Add device lifecycle and
 measured optimization afterward. Full legacy-component coverage and an operable patch/recovery process close the
-release. Small inherited fixes belong in place, marked/licensed according to the kernel rules. Broad rewrites,
-new ABI/LP64 transitions and filesystem replacement need separate designs.
+release. Small inherited fixes belong in place, marked/licensed according to the kernel rules. The NEK stages
+link the subsystem designs for the new ABI, storage migration and selective Rust replacements.
 
 ```mermaid
 flowchart LR
@@ -51,9 +74,8 @@ flowchart LR
   KM5 -. "chosen performance targets" .-> KM6
 ```
 
-The phases below are ordered change packages, not deadlines. Role owners describe responsibility, not assigned
-people. Independent read-only audit work may overlap; changes to shared interfaces and acceptance stages remain
-sequential. Concurrent implementation needs disjoint ownership or isolated worktrees.
+The dependencies below order acceptance evidence. The delivery milestones own implementation status and
+record the owner and evidence for each change. Independent source review can proceed in parallel.
 
 ## KM0: Reproducible baseline and trustworthy gates
 
@@ -89,8 +111,9 @@ link map, build/census logs, serial log, test manifest/results and image hashes 
   existing rugged FAT ordering/cache behavior.
 - [ ] Build disposable media fixtures for corrupt boot/backup sectors, FAT/FSInfo/directories, cyclic chains,
   interrupted rename/replace/create/delete and repair-time OOM/I/O faults.
-- [ ] Specify durable-write/flush behavior through F32, locmedia, the block window and eMMC. Audit arithmetic and
-  partition bounds at every layer; preserve the write allow-list.
+- [ ] Verify durable writes through F32's existing flush API, locmedia, the block window and the device cache.
+  Check arithmetic and partition bounds at every layer and preserve the write allow-list.
+  [Storage implementation and fixtures](../storage/filesystem.md#filesystem-and-recovery-implementation-order)
 
 **Exit:** required recovery never reports false success; damaged initialized media is not silently formatted;
 every malformed-media operation terminates within the manifest's CPU/I/O budget. On disposable emulator images,
@@ -142,12 +165,13 @@ remain deferred with its residual address exposure documented.
 - [ ] Reproduce/explain QEMU's protected-buffer failure with full hashes and RWTRACE. Retain its status until the
   violating implementation/test/emulator invariant is known.
 - [ ] Complete or explicitly reject unsupported context APIs. Synchronize live remote CPU register snapshots.
-- [ ] Implement and validate FP/NEON ownership/context/fault handling, including kernel SHA use, before enabling
-  user FP. Keep soft-float ABI; treat unsupported short-vector compatibility explicitly.
+- [ ] Retain the delivered Classic FP/NEON support as a regression. Validate ownership, fault handling, kernel
+  SHA use and remote context snapshots, then test native register state, including process switches between ABIs.
 - [ ] Audit SMP memory ordering, lock/context rules, DFC cancellation/death, IPC migration, process exit/unmapping,
   ASID reuse/exhaustion, pinned/shared chunks and OOM paths.
 - [ ] Publish actual memory/carve-out maps, physical/pointer conversions, process/thread/handle quotas, time-width/
-  wrap behavior and demand-paging support. Reject unsupported addresses; widening requires a coordinated ABI plan.
+  wrap behavior and demand-paging support. Verify removal of the boot-time free-RAM clamp, use of high
+  physical frames, and Classic reporting saturation. [Memory acceptance](design/memory-and-abi.md#ram-reporting-and-acceptance)
 - [ ] Add bounded peer-stop/crash records, panic-safe logs and reset fallback; test crashes during writes and locks.
   Inventory CPU errata, speculative-execution exposure, EL2 restrictions and available mitigation features.
 
@@ -162,11 +186,12 @@ with mixed SMP/IPC/VM/I/O and all skips counted. A shorter focused run is develo
 **Primary issues:** KRN-024, KRN-027, KRN-029, KRN-030, KRN-032, KRN-037.
 **Dependencies:** KM1–KM3, particularly timer, DMA, trust and crash contracts.
 
-- [ ] Make USB and every supported peripheral start without relying on ABL state; define clocks, rails, reset,
-  IRQ/DFC ownership, timeouts, teardown and failed-start retry.
+- [ ] Verify installed cold-boot USB and peripheral startup independent of ABL state. Check clocks, rails,
+  reset, IRQ/DFC ownership, timeouts, teardown and failed-start retry. [USB release tests](../developer-tools/usb-modes.md#acceptance-on-an-installed-bonito)
 - [ ] Add charger/battery/thermal policy, sleep/wake vote aggregation, key/touch wake and CPU suspend/retirement
   with explicit timer and retained-state contracts.
-- [ ] Close connected-call LTE recovery causally, and define modem/DSP/service restart and persistent-data policy.
+- [ ] Repeat the connected-call LTE regression (KRN-029). Qualify modem/DSP/service restart and the
+  persistent-data policy for the remaining KRN-037 follow-ups.
 - [ ] Add audio calibration/provenance, safe gain limits and amplifier/protection fault handling.
 - [ ] Retain FS5b slot retry, good-boot marking, fallback and mismatched-ROM rejection as regressions, without
   conflating A/B recovery with authenticated rollback prevention.
@@ -187,9 +212,9 @@ did not access or write the phone. Existing filesystem/modem write gates remain 
   file-server/cache/storage stalls, boot time, CPU placement and idle energy.
 - [ ] Prioritize application-visible p95/p99 delay and power, then test bounded asynchronous media queues, interrupt
   I/O, merging/read-ahead, tickless idle, feature-detected atomics or cache/allocator changes as indicated.
-- [ ] Close input loss with counters/backpressure and trace odd-width stride from guest programming to capture.
-- [ ] Follow all existing baseport registry/object-name/layering debts in a behavior-preserving pass, with explicit
-  driver presence/start order checks. Coordinate shared-file moves after concurrent driver work settles.
+- [ ] Close input loss with counters and backpressure. Retain odd-width QEMU capture as a regression (KRN-031).
+- [ ] Verify NEK2 source-selection and move parity, including unique objects and explicit driver presence and
+  startup order. Record which layering debts the change resolves. [Migration and rollback](architecture.md#migration-and-rollback)
 
 **Exit:** every adopted optimization has matched before/after evidence, resource bounds and a correctness/power
 regression result. Record median/tail latency, throughput, memory and energy, with clock/thermal conditions.
@@ -262,9 +287,10 @@ The current neo wrapper does not forward SMP or an expected marker to its qemu i
 counts/markers use the existing script inside the toolchain container, from the kernel checkout, for example:
 
 ```sh
-OUT=out/kernel-qemu SMP=8 sh baseport/arm64/tools/run-qemu.sh 600 'EKA2/arm64: nkernsa finished, failures:'
+OUT=out/kernel-qemu SMP=8 run-qemu.sh 600 'EKA2/arm64: nkernsa finished, failures:'
 ```
 
+The toolchain image supplies the [neoqemu runner](https://github.com/NeoSymbian/neoqemu/blob/f9e2369a4bb108e430c965878ef695743afb9983/tools/run-qemu.sh#L18-L46).
 That prefix check still does not assert a zero failure count. KM0 must provide the complete parser and negative
 controls before this becomes a gate. Full-kernel phone builds use the established
 `DTB=../private/bonito.dtb ./neo kernel bonito` path; actual RAM boot/installation and storage tests follow their
@@ -277,9 +303,11 @@ before publication without discarding private diagnostic evidence.
 
 ## First implementation batch
 
-1. Fix runner outcome validation and establish a clean, pinned test candidate (KRN-022).
-2. Add disposable failure fixtures, remove automatic formatting from ordinary persistent boot, and fix both
-   recovery error layers (KRN-007/008/009); reproduce the directory-cycle cases (KRN-010).
+1. Fix runner outcome validation and establish a clean, pinned test candidate (KRN-022). Capture the per-board
+   source and binary manifests before moving files.
+2. Extract one read-only MBR classifier with disposable fixtures and separate explicit provisioning.
+   Remove automatic formatting from ordinary persistent boot, fix both recovery error layers (KRN-007/008/009)
+   and reproduce the directory-cycle cases (KRN-010).
 3. Fix the two small inherited entropy defects before connecting collectors (KRN-004/005), then validate the
    entropy/readiness/DRBG chain (KRN-003/006).
 4. Establish capability manifests and release debug policy (KRN-001/002); resolve the alias investigation
