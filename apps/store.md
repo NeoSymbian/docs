@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # NeoStore: apps for NeoSymbian (NEOSTORE, NEOINST, the store server)
 
-Part of [Apps](README.md) · Status: active · Updated: 2026-11-30
+Part of [Apps](README.md) · Status: active · Updated: 2026-12-01
 
 The design was written on 2026-11-18 for [NeoSymbian/store](https://github.com/NeoSymbian/store). The server is live.
 The phone design calls for installing two kinds of app without a ROM build:
@@ -14,7 +14,7 @@ It has three parts:
 - **the phone app** `NEOSTORE.EXE`;
 - **a trusted installer server** `NEOINST.EXE`, which installs both formats.
 
-The [status below](#status-2026-11-30) records what has shipped and what still needs implementation.
+The [status below](#status) records what has shipped and what still needs implementation.
 
 **The design** is on the canvas's Store page (https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#page-af8ae2719594):
 - 33 phone boards (`store-*`), drawn in Gestures, plus a Buttons row;
@@ -338,7 +338,7 @@ and signature encoding. Update checks, ratings and reviews are still planned.
 | GET | `/dl/{sha256}` | The package, proxied from MinIO, with Range |
 | GET | `/img/{sha256}?w=&fmt=png\|argb` | Images pre-sized for the phone. `argb` is raw pixels, so the phone needs no PNG or JPEG decoder for icons. HTTPS-only on Atlas. |
 
-**The planned web console** (NS04, NS10) uses `html/template`, a GitHub OAuth session cookie and CSRF tokens on every
+**The web console** (NS04, NS10) uses `html/template`, a GitHub OAuth session cookie and CSRF tokens on every
 form. The design includes the pages below.
 - **Sign in:** [`web-signin`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-fa9c40f7be3a).
 - **My apps:** [`web-dev-apps`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-d86869e10001).
@@ -352,6 +352,11 @@ form. The design includes the pages below.
 
 Approve countersigns the package (`META/STORE` for `.npk`; a detached record for SIS) and republishes the signed
 index. Listing changes go through the same queue.
+
+ST2 also adds an HTTPS website at `/` for catalogue browsing, search and filters, with public details under
+`/apps/{slug}`. It uses the published catalogue and existing `/dl/` routes. Any GitHub account can submit a
+private draft under `/console/`. The owner reviews each listing and release before publication. For SIS, review
+shows requested capability changes and keeps signed system grants empty.
 
 **Production deployment.** `prod-nsstore-api` runs in the `prod-nsstore` namespace on Atlas k3s. It uses a dedicated
 database and private bucket on the existing `prod-infra` PostgreSQL and MinIO services. Production omits Redis.
@@ -474,7 +479,7 @@ Each phase ends with host tests, and for the phone, the QEMU `virt` CI (neoui's 
 |---|---|---|---|---|
 | **ST0** spikes | PlatSec on `C:\sys\bin` and capabilities at load (a test EXE); an HTTP GET over NEONET from a Rust app; the SIS enums, option bits and reg-rsc fields checked against mw.appinstall and AppArc; `neosymbian.org` zone check | kernel, build, store, docs | the answers are written into this doc | — |
 | **ST1** the server | Repo, schema and migrations, MinIO blobs, `/v1/index` (signed), `/v1/apps`, `/dl`, `/img`, `neostore admin import` (adds an app from a `.sis` with its texts and images); deploy on atlas k3s (`prod-nsstore`) at `store.neosymbian.org` | store | `go test` green against testcontainers; the index of 3 imported classic apps verifies with the store key | [`spec-api`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-b65de07881be) |
-| **ST2** the console | GitHub OAuth, developers, listing editor, release upload with manifest/SIS extraction, review queue, approve and countersign, hide reviews, audit log | store | a developer uploads, the admin approves, the index changes; CSRF and role tests | [`web-signin`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-fa9c40f7be3a), [`web-dev-apps`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-d86869e10001), [`web-dev-listing`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-95477f374bcd), [`web-dev-release`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-c1db1c79ae63), [`web-admin-queue`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e577a9a701a0), [`web-admin-review`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e483852bb49a) |
+| **ST2** the website and console | Public catalogue and downloads. GitHub OAuth, listing edits, SIS uploads, review and signed approvals, audit log. `.npk` follows ST3 and ratings moderation follows ST8. | store | Local developer submits a fixture, owner approves, signed index changes. Verify CSRF, roles and resumed bytes. On Atlas, verify real OAuth roles, public web pages and the existing signed catalogue and NeoDebug download. | [`web-signin`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-fa9c40f7be3a), [`web-dev-apps`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-d86869e10001), [`web-dev-listing`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-95477f374bcd), [`web-dev-release`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-c1db1c79ae63), [`web-admin-queue`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e577a9a701a0), [`web-admin-review`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e483852bb49a) |
 | **ST3** `.npk` | `crates/npk` (manifest, zip, signatures) + fuzzing; `npk-pack`; `caps=`/`vid=`/`npk=` in build | store, build | NEOKIT packed as `.npk` round-trips; a tampered file or manifest is refused | [`spec-npk`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-9abf29cffae0) |
 | **ST4** the app registry | `REGISTER`/`UNREGISTER` (reserved in protocol.md); the registry file; the built-in apps moved into it; the grid as a model; OPEN and `connect` for registered keys | neoui | a registered test EXE on C: shows on the grid, opens a page and connects; the ROM apps are unchanged | — |
 | **ST5** NEOINST for `.npk` | inst-ipc 1.0, verify, consent, atomic copy and rollback, the package record, uninstall, the download's shade progress | store, neoui, build | install, upgrade, uninstall of a test app on the Pixel; power cut mid-install leaves the old version | [`consent`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-118ab796bc7a), [`installing`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-8b4a1a4915c5), [`installed`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-338d889e6ca1), [`install-error`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-beaa08ab6295), [`uninstall`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-5c5159a21e52), [`shade`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-26e1d76ed174) |
@@ -495,7 +500,7 @@ Each phase ends with host tests, and for the phone, the QEMU `virt` CI (neoui's 
 - The prototype ([`prototype`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-4bcd5e160a59)) walks Discover → app → consent → download → installed → rate, and the
   Updates tab.
 
-## Status (2026-11-30)
+## Status
 
 The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on the canvas. The N8 NeoStore
 (`store.notallow.cc`) runs separately (NS01).
@@ -511,16 +516,19 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
   clearance and provenance for one historical NeoKit input. NeoMusic 0.4.5 needs OAuth client reuse authorization
   and provenance for four historical NeoKit inputs. The original binaries remain unpublished. When this work
   resumes, record clearance for each exact binary, then verify its public signature, approval and resumed download.
-- **Open implementation.** The developer and admin console, `.npk` support, phone app, installers, updates and
-  ratings are still planned. The public NeoDebug verification covers delivery of the SIS. Installing it on-device
-  is part of the later SIS installer work in ST6.
+- **ST2, 2026-12-01.** The public catalogue and GitHub publishing console passed local fixture tests with
+  PostgreSQL and MinIO. The owner approval published the signed index and detached SIS record, and the resumed
+  download matched the fixture bytes. Atlas rollout and live GitHub sign-in still need verification.
+  [Store implementation](https://github.com/NeoSymbian/store/pull/1)
+- **Later phases.** `.npk` support, the phone app, installers, updates and ratings are still planned. Installing the
+  NeoDebug SIS on-device is part of ST6.
 
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
 | ST0 | Spikes: PlatSec on C:, HTTP, SIS enums | open | — | first; answers go into this doc |
 | ST1 | The Go server on Atlas | active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. |
-| ST2 | The developer and admin console | open | 2026-11-30 | SIS workflow next. `.npk` support needs ST3. |
+| ST2 | Public catalogue and publishing console | active | 2026-12-01 | Local SIS approval and signed download verified. Atlas rollout and real OAuth checks pending. |
 | ST3 | The `.npk` format and `npk-pack` | open | — | starts the `.npk` line |
 | ST4 | The app registry in neoui | open | — | after ST3; opcodes reserved in protocol.md |
 | ST5 | NEOINST for `.npk` | open | — | after ST4 |
