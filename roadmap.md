@@ -47,7 +47,7 @@ board below, so check the board when they differ.
 | 13 | GNSS first fix | [GN3, GN5](hardware/gnss.md) | parked | Paused by the owner; GN3's phone re-test first |
 | 14 | The OnePlus 6T | [OP7+](hardware/devices/fajita.md) | open | New firmware since 2026-11-27 (OxygenOS 11, /e/OS); our kernel boots on it. OP7 (C: and E: on UFS) is the owner's call |
 | 15 | Release readiness | [KM0–KM6](kernel/modernization.md) | open | KM0: gates that fail when a test doesn't report (KRN-022) |
-| 16 | NeoStore | [ST0–ST2](apps/store.md) | open / active | ST0 platform checks remain. ST1 has one verified release and two deferred. ST2 passes locally and awaits Atlas rollout. |
+| 16 | NeoStore | [ST0–ST2](apps/store.md) | open / active | ST0 platform checks remain. ST1 has one verified release and two deferred. ST2 website live, console OAuth pending. |
 
 ## The board
 
@@ -325,7 +325,7 @@ board below, so check the board when they differ.
 | FA13 | Outside Files: USB, Bluetooth, MMS, .sis | ⬜ open | — | each in its owner's stages (FS6, B5, C10, ST10) | [apps/files/](apps/files/README.md) |
 | ST0 | Spikes: PlatSec on C:, HTTP, SIS enums | ⬜ open | — | first; answers go into this doc | [apps/store](apps/store.md) |
 | ST1 | The Go server on Atlas | 🔵 active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. | [apps/store](apps/store.md) |
-| ST2 | Public catalogue and publishing console | 🔵 active | 2026-12-01 | Local SIS approval and signed download verified. Atlas rollout and real OAuth checks pending. | [apps/store](apps/store.md) |
+| ST2 | Public catalogue and publishing console | 🔵 active | 2026-12-01 | Public website live on Atlas. Console OAuth and live role checks pending. | [apps/store](apps/store.md) |
 | ST3 | The `.npk` format and `npk-pack` | ⬜ open | — | starts the `.npk` line | [apps/store](apps/store.md) |
 | ST4 | The app registry in neoui | ⬜ open | — | after ST3; opcodes reserved in protocol.md | [apps/store](apps/store.md) |
 | ST5 | NEOINST for `.npk` | ⬜ open | — | after ST4 | [apps/store](apps/store.md) |

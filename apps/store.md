@@ -518,8 +518,10 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
   resumes, record clearance for each exact binary, then verify its public signature, approval and resumed download.
 - **ST2, 2026-12-01.** The public catalogue and GitHub publishing console passed local fixture tests with
   PostgreSQL and MinIO. The owner approval published the signed index and detached SIS record, and the resumed
-  download matched the fixture bytes. Atlas rollout and live GitHub sign-in still need verification.
-  [Store implementation](https://github.com/NeoSymbian/store/pull/1)
+  download matched the fixture bytes. Atlas runs `nsstore-api:st2-71f44cf` with the public website enabled.
+  Public browsing, filtered search, the NeoDebug detail page, signatures and download resume verified on Atlas.
+  The publishing console awaits GitHub OAuth and Cloudflare origin configuration and live role checks.
+  [Public catalogue](https://store.neosymbian.org/) · [Store implementation](https://github.com/NeoSymbian/store/pull/1)
 - **Later phases.** `.npk` support, the phone app, installers, updates and ratings are still planned. Installing the
   NeoDebug SIS on-device is part of ST6.
 
@@ -528,7 +530,7 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 |---|---|---|---|---|
 | ST0 | Spikes: PlatSec on C:, HTTP, SIS enums | open | — | first; answers go into this doc |
 | ST1 | The Go server on Atlas | active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. |
-| ST2 | Public catalogue and publishing console | active | 2026-12-01 | Local SIS approval and signed download verified. Atlas rollout and real OAuth checks pending. |
+| ST2 | Public catalogue and publishing console | active | 2026-12-01 | Public website live on Atlas. Console OAuth and live role checks pending. |
 | ST3 | The `.npk` format and `npk-pack` | open | — | starts the `.npk` line |
 | ST4 | The app registry in neoui | open | — | after ST3; opcodes reserved in protocol.md |
 | ST5 | NEOINST for `.npk` | open | — | after ST4 |
