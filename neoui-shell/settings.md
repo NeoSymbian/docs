@@ -1,11 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Settings: the Settings app (NEOSET)
 
-Part of [neoui shell](README.md) · Status: active · Updated: 2026-11-27
+Part of [neoui shell](README.md) · Status: active · Updated: 2026-12-02
 
 **Status:** SE0–SE4a and board parity V0–V2 were built and merged on 2026-11-26. The Settings run of 2026-11-27 built
-the data stages D1–D11 and D18 with TP2b and TP4 (docs#81), with D11's SIM PIN changes held back. Left: TP7, V3 (the
-canvas sync), SE5–SE7 and the hardware stages D12–D17, D19. Each stage is in the [Status](#status) block.
+the data stages D1–D11 and D18 with TP2b and TP4 (docs#81). The finishing plan's W1–W3 (merged
+2026-12-02) built the rest of SE4–SE6: Tiles and the capabilities view, the lock pages over TP8/TP9, the D11 review
+fixes. Left: the display language (LG0–LG2, W4), V3 (the canvas sync), SE7 and the hardware stages D12–D17, D19;
+owner-pending: the SIM PIN change test on a spare SIM (MODEMD's `PIN_CHANGES_ENABLED` is still `false`). Each stage is
+in the [Status](#status) block.
 
 This page is the Settings app, `NEOSET.EXE`: its design, stages and status. The settings store it reads and writes
 (`neoui-proto::settings`, `SETTING_GET`/`SET`/`WATCH`, done 2026-11-09) is in [settings-store.md](settings-store.md);
@@ -540,12 +543,12 @@ snapshot in neoui `snapshots/`, 2026-11-27): `bt-device`, `bt-pair`, `lock`, `lo
 | SE2 | Sound profiles, tones, your sounds | done | 2026-11-27 | neoui#45 #46, neohw#19; WAV import built as D6 (neoui#61) |
 | SE2c-2 | Ringtones longer than 2 s | parked | 2026-11-26 | needs a kernel audio-buffer change; the owner's call |
 | SE3 | Battery, input, storage, font size, wallpaper | done | 2026-11-27 | neoui#47 #48; font size and colours as D7 (neoui#61); pictures wait (D7) |
-| SE4 | Stop, Clear data, resets, notification pages | active | 2026-11-27 | SE4a neoui#49 neohw#20; TP4 + D9 neoui#61; left: TP7, the capabilities view |
-| SE5 | Language, SIM PIN, panel, navigation rows | active | 2026-11-27 | G3–G5 rows (D10), SIM lock page read-only (D11); left: display language (LG0–LG2), PIN changes |
-| LG0 | Prove Slint `@tr` in our `no_std` build | open | 2026-11-27 | O2; bundled translations and a runtime switch through `neoui_kit::compile` |
+| SE4 | Stop, Clear data, resets, notification pages | done | 2026-12-02 | SE4a neoui#49 neohw#20; TP4 + D9 neoui#61; TP7 Tiles rows and the capabilities view neoui#64 `bf9f947` |
+| SE5 | Language, SIM PIN, panel, navigation rows | done | 2026-12-02 | G3–G5 rows (D10); panel rows neoui#64; SIM PIN fixes neoui#70 `f624ade`, neohw#23 `aedd0e1`, e32-rs#20 `b52b2c9`, kernel#49 `d4b867f`; the language continues as LG0–LG2; PIN changes wait for the owner's spare-SIM test |
+| LG0 | Prove Slint `@tr` in our `no_std` build | active | 2026-12-02 | O2; bundled translations and a runtime switch through `neoui_kit::compile` |
 | LG1 | `ui.language` and the string catalogue | open | 2026-11-27 | O2; SYSSTART, NEOSET and kit strings; a Rust catalogue (~600 strings) |
 | LG2 | Armenian and Russian | open | 2026-11-27 | O2; hy + ru; the Display language row goes live; NeoSans glyph check |
-| SE6 | Hardware pages and lock | open | 2026-11-27 | update status row only (D18); waits for TP8/TP9, B3, C10, FS6 |
+| SE6 | Hardware pages and lock | done | 2026-12-02 | lock pages with TP8/TP9 neoui#70 `f624ade`; Not-yet pages for the blocked boards neoui#64 `bf9f947`; the hardware itself stays D12–D17 |
 | SE7 | Erase C: through recovery | open | — | waits for recovery support (D19) |
 | V0 | Board check tool | done | 2026-11-26 | neoui#53, docs#74 |
 | V1 | Kit parts A1–A9 | done | 2026-11-26 | neoui#54 |
@@ -590,6 +593,13 @@ The data stages D1–D19 have their own block in [settings-data.md](settings-dat
   - **Not run on the phone:** call/SMS-driven cards and banners (no network at the test spot), WAV import, Lanes.
   - **Deferred:** inline reply (`REPLY_TEXT`), Contacts/Messages touch feedback, display language strings, wallpaper
     pictures, read-only app permissions.
+- **The finishing plan, W1–W3 (2026-12-02, merged; W1–W2 Pixel-verified, W3's app items run on the phone in W4):** W1 neoui#64 `bf9f947` + #69 `279c0f4`
+  (Tiles and "Tap on the status bar" rows, the capabilities view, Wi-Fi instances and scroll to a hit, the per-drive
+  kinds page, wallpaper pictures, Not-yet pages); W2 neoui#70 `f624ade` (lock and PIN pages, power menu, the SIM PIN
+  review fixes with neohw#23, e32-rs#20, kernel#49); W3 the apps' D4 owners and font scale (phone#13, files#19,
+  datetime#2, browser#19, neoui#72 `689e057`) and MODEMD's alert policy (neohw#24 `231a7a1`, modem-ipc 2.10). Inline
+  reply and wallpaper pictures are built. **Owner-pending:** the SIM PIN change test on a spare SIM, then
+  `PIN_CHANGES_ENABLED` (MODEMD) goes `true` ([settings-data.md](settings-data.md#open-after-the-run-codex-review-2026-11-27)).
 
 ## Part 1: settings store (done 2026-11-09)
 

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Modem: cellular calls, SMS and data on the Pixel 3a XL
 
-Part of [Hardware](README.md) · Status: active · Updated: 2026-11-21 · Neighbours: [audio](audio.md), [wifi](wifi.md), [gnss](gnss.md), [bluetooth](bluetooth.md), [battery](battery.md)
+Part of [Hardware](README.md) · Status: active · Updated: 2026-12-02 · Neighbours: [audio](audio.md), [wifi](wifi.md), [gnss](gnss.md), [bluetooth](bluetooth.md), [battery](battery.md)
 
 Written 2026-11-08 as the end-to-end runbook for roadmap Track P: from a silent modem to a phone that places and takes
 calls, sends SMS and uses mobile data. Calls, SMS and modem recovery work (C0–C9); mobile data, VoLTE and persistence
@@ -167,6 +167,13 @@ Done 2026-11-14: the call log, caller ID, call waiting, contacts and the blockli
 Done 2026-11-16: SMS over QMI WMS in MODEMD (the `sms` crate, `sms.db`, modem-ipc 2.3–2.6) and Messages in the phone
 apps; sent, delivered and received on the phone, installed on slot a the same day. Not done: MMS (needs C10), cell
 broadcast, SMS over IMS. Log: [history/modem-bringup.md](history/modem-bringup.md#c9-sms).
+
+### modem-ipc after C9
+
+Settings grew the protocol: 2.7 ring tones (neohw#19), 2.8 your own ringtones and 2.9 SIM PIN protection (neohw#21).
+**2.10** (neohw#24 `231a7a1`, 2026-12-02): `ALERT_POLICY` (op 29), Do not disturb for calls and SMS with the favourite
+and repeat-caller exceptions, pushed by NEOPHONE (phone#13) and accepted only from SYSSTART and NEOPHONE; a 2.9 MODEMD
+answers `KErrNotSupported`. SIM PIN changes stay off (`PIN_CHANGES_ENABLED`) until the owner's spare-SIM test.
 
 ### C10: mobile data
 
