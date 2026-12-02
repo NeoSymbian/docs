@@ -138,7 +138,7 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | U6 | UFS: error recovery, own init by default | done | 2026-11-27 | 4 injected faults recovered, data intact (kernel afc16193) |
 | OP7 | C: on UFS | done | 2026-11-27 | C: on `system_b` (2.79 GB); formats only blank space or our own MBR (kernel f762cbec) |
 | OP8 | Panel | done | 2026-12-02 | brightness, screen off and wake over DSI0 DCS (kernel#51) |
-| OP9 | Battery | done | 2026-12-02 | bq27541 gauge + PMI8998 charger, read only (kernel#50) |
+| OP9 | Battery | done | 2026-12-02 | bq27541 gauge (read only) + PMI8998 charger: 1 A FCC, ICL from APSD; 94 → 100 % (kernel#50, #52) |
 | OP10 | Modem | open | — | LLCC slice table, then MSS on OnePlus firmware |
 | OP11 | Wi-Fi | open | — | WCN3990 with OnePlus board data |
 | OP12 | Audio and haptics | open | — | SLIMbus, WCD9340, TFA9894, PMI8998 haptics |
