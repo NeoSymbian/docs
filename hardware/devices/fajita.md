@@ -105,9 +105,9 @@ reference only. No code was copied.
 | DWC3 0xa600000, QUSB2 v2 PHY 0x88e2000, qscratch 0xa6f8800 | the same | as is (we keep ABL's PHY values) |
 | RPMh 0x179e0000, cmd-db 0x85fe0000, SMEM 0x86000000, TCSR mutex, QMP 0xc300000, SMP2P items | the same | as is; PM8998 rail names differ |
 | cpufreq (OSM, L3 0x17d41000) | the same block | 4 + 4 cores, new step tables |
-| LLCC | 4 banks + broadcast (SDM670: 2) | a new slice table |
+| LLCC | 4 banks + broadcast (SDM670: 2) | a new slice table (OP10: done) |
 | TSENS | the same addresses | check the sensor count |
-| MSS 0x4080000, IPA v3.5.1, WCN3990 0x18800000, ADSP | the same IP | new carve-outs; the modem's SMEM board record (134) may need OnePlus values (unverified) |
+| MSS 0x4080000, IPA v3.5.1, WCN3990 0x18800000, ADSP | the same IP | new carve-outs (OP10); no SMEM 134 board record needed (ABL leaves none, the modem runs without it) |
 | eMMC (`qcom_sdhci`) | not fitted | replaced by UFS: host 0x1d84000, QMP UFS PHY v3 0x1d87000, ICE 0x1d90000 |
 | TLMM | the same tiles, other GPIO numbers | new pin numbers |
 | Keys | power = PM8998 PON; volume = PM8998 GPIO 5/6 (not RESIN); the alert slider on TLMM 126/52/24 | small changes |
@@ -139,7 +139,7 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | OP7 | C: on UFS | done | 2026-11-27 | C: on `system_b` (2.79 GB); formats only blank space or our own MBR (kernel f762cbec) |
 | OP8 | Panel | done | 2026-12-02 | brightness, screen off and wake over DSI0 DCS (kernel#51) |
 | OP9 | Battery | done | 2026-12-02 | bq27541 gauge (read only) + PMI8998 charger: 1 A FCC, ICL from APSD; 94 → 100 % (kernel#50, #52) |
-| OP10 | Modem | open | — | LLCC slice table, then MSS on OnePlus firmware |
+| OP10 | Modem | done | 2026-12-03 | LTE registration, calls and SMS both ways (kernel#53); no call audio until OP12 |
 | OP11 | Wi-Fi | open | — | WCN3990 with OnePlus board data |
 | OP12 | Audio and haptics | open | — | SLIMbus, WCD9340, TFA9894, PMI8998 haptics |
 | OP13 | Install | open | — | A/B install on UFS: the owner's call |
@@ -261,7 +261,8 @@ presses and releases with 0 errors.
   must stay under **~49.5 MB**. Past that, `fastboot boot` says OKAY and the phone silently stays in fastboot. Google's
   ABL on the Pixel takes the full 67.7 MB image.
 - **The trimmed image:** `fajita-ui/build/rust/exes.txt` is the full list (kept as `exes.full.txt`) minus NEOFILES
-  (11.8 MB), NEOPHONE, NEOCONT, NEOMSG (9.4 MB together) and NEOWEB/NEOWEBE. That makes the image 41.7 MB. Their
+  (11.8 MB), NEOPHONE, NEOCONT, NEOMSG (9.4 MB together) and NEOWEB/NEOWEBE (NEOFILES and the phone apps came back
+  later through the ramdisk route and OP10). That makes the image 41.7 MB. Their
   launcher icons stay, and tapping them does nothing.
 - **The hardware daemons** (MODEMD, HWHUB, AUDIOD, WIFID, NEONET, GNSSD) start and cope with no hardware: HWHUB
   reports "no hardware", NEONET falls back to loopback. The status bar shows "Starting modem…".
@@ -536,6 +537,62 @@ Not tested: a cold or hot battery (covered by the host test only), a wall charge
 SOC.
 
 Temperature and current are in the `battery` dump only: HAL layout v1 has no field for them.
+
+### OP10: the modem (2026-12-03, kernel#53)
+
+The Pixel's telephony drivers were copied into `sdm845_assp`, following that folder's rule. Only the 6T's facts
+differ, read from its live DTB (`private/fajita/fajita-live.dtb`). Every MSS register, reset, halt port, IRQ and
+doorbell bit is the same as the Pixel's, and so are SMEM, QMP, IPA and the SMP2P bits.
+
+| | Pixel (SDM670) | 6T (SDM845) |
+|---|---|---|
+| mpss | 0x8b000000, 152 MB | **0x8e000000, 120 MB** |
+| mba | 0x95600000, 2 MB | **0x96500000**, 2 MB |
+| adsp | 0x95800000, 34 MB | **0x8c500000**, 26 MB |
+| ipa-fw | 0x97a00000 | **0x8c400000** |
+| WLAN MSA | 0x94d00000 | **0x8df00000** |
+| rmtfs | 0xfc201000 (DTB) | 0xfc201000: the 6T's tree allocates it at run time (`sharedmem-uio`); it is free DDR here (no reserved node, ABL loads below 0x85700000) |
+| ADSP doorbell bits (GLINK, SMP2P) | 24, 26 | **8, 10** (24/26 are the SLPI's on SDM845) |
+| LLCC | sdm670 table, 2 banks | **sdm845 table, 18 slices, 4 banks.** Linux's `skip_llcc_cfg` only skips the secure DIS_CAP_ALLOC/PCB_ACT writes, so ATTR0/1 and activation run as on the Pixel. The modem's slice read 0 before (unprogrammed). |
+| SMEM 134 board record | written (Google's `modemsmem`) | not written: OnePlus's tree has none, ABL leaves none, and the modem runs without it |
+| Wi-Fi supplies, WCN3990 driver | voted at modem boot | OP11 (weak stubs until then) |
+
+The firmware is on the UFS, not the eMMC. The partitions are now found by GPT name on any LUN, read only:
+`ufshcd.cpp` `Ufs_FindPart`/`Ufs_ReadPart`, and the monitor command `blk part NAME`. The write path and `blk lun` are
+untouched.
+
+| Partition | LUN | 512-byte sectors | Size |
+|---|---|---|---|
+| `modem_a` (FAT16, `IMAGE/`: 348 files, 112 MB) | 4 | 6192 + 245760 | 120 MB |
+| `vendor_a` | 4 | 544176 + 2097152 | 1 GB |
+| `modemst1`, `modemst2`, `fsg` | 5 | 256, 4352, 8448 (+ 4096 each) | 2 MB each |
+| `fsc` | 5 | 12544 + 256 | 128 KB |
+
+The EFS sizes match HWHUB's `PART_SIZES`. The modem's EFS writes stay in rmtfs RAM: the UFS write guard only reaches
+`system_b`.
+
+**Runs (3 RAM boots, the same each time):**
+- **Boot:** IPA through PAS 15, then the EFS images from LUN 5. The modem firmware is MPSS.AT.4.0.c2.15 (Aug 2019,
+  OxygenOS 11.1.2.2's `modem`). 125 MB loads in 17 s. MBA comes up, the headers and then MPSS are authenticated, and
+  the modem is **running 18 s after boot**.
+- **Services:** QRTR comes up (rmtfs, the locator, TFTP, the IPA handshake, SSCTL), and HWHUB's existing code serves it
+  unchanged.
+- **Network:** registered on 283-01 at 21 s, on LTE with 4 bars, and the clock is set from the network (NITZ).
+- **Owner:** an outgoing call connects, an incoming call rings and can be answered, and SMS works both ways. There is
+  no audio or mic (OP12).
+- **Stability:** no recovery (`tel stop generations 0/0`) after 6 minutes, and the IPCRTR traffic keeps flowing.
+- **Image:** the phone apps are back in the 6T's image. They were added to the core ROM:
+  `ROFS_CORE='(?i)\.dll$|neofiles\.exe$|neo(phone|cont|msg)\.exe$'`, with NEOPHONE, NEOCONT and NEOMSG in the
+  workspace's `rust/exes.txt`. The boot image is 40.2 MB (kernel 15.1 MB, ramdisk 25.2 MB).
+- **Gates:** `neo kernel bonito`, `neo kernel qemu`, and `neo qemu 60` (neoui up, probe PASS).
+
+**Open:**
+- **ADSP:** not started (`adsp: no start (-20)`). HWHUB reads `firmware/adsp.mdt` from `vendor_a`, but on the 6T the
+  ADSP firmware is in `modem_a` `IMAGE/ADSP.*`. This belongs to OP12 (call audio).
+- **Operator name:** the 2019 firmware's own table names 283-01 "Beeline AM" (now Team). MODEMD prefers that long
+  name over the SIM's SPN. A MODEMD change is needed, and it affects the Pixel too.
+- **Mobile data** through IPA is not built (as on the Pixel).
+- **Wi-Fi:** the modem's WLAN domain asks for `wlanmdsp.mbn` over TFTP and is refused (OP11).
 
 ## Open questions
 

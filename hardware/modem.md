@@ -9,6 +9,10 @@ calls, sends SMS and uses mobile data. Calls, SMS and modem recovery work (C0–
 below keeps a short summary. The code is in the kernel (`sdm670_assp`) and in [neohw](https://github.com/NeoSymbian/neohw)
 (HWHUB, MODEMD, AUDIOD: [the processes](README.md#neohw-the-processes-and-their-ipc)).
 
+The OnePlus 6T (SDM845) runs the same stack since OP10, 2026-12-03: it registers on LTE, and calls and SMS work. The
+kernel side is copied into `sdm845_assp` with the 6T's carve-outs. See
+[devices/fajita.md](devices/fajita.md#op10-the-modem-2026-12-03-kernel53).
+
 - Facts marked **DTB** come from the mainline bonito device tree (the ztOS boot.img, `~/WS/ztOS/ztos-work/google-bonito/sdc/boot.img` on the owner's Mac).
   Dump it with `dtc -I dtb -O dts` after the `d00dfeed` magic.
 - **Linux** facts are taken from the mainline drivers named next to them. They describe protocol behaviour and are
