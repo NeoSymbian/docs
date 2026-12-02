@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Gesture navigation: Navigation v2 (and the N9 mix before it)
 
-Part of [neoui shell](README.md) · Status: active · Updated: 2026-11-27
+Part of [neoui shell](README.md) · Status: done · Updated: 2026-12-02
 
 **Status: Navigation v2 built 2026-11-17** on neoui `ui-v2`: three modes, the app-drawn header, the 639 / 679 dp
 surfaces; installed on slot a the same day ([filesystem.md](../storage/filesystem.md) FS5's install record). Open
 apps with thumbnails (G3), swipe down to close (G4) and Lanes home (G5) were built on 2026-11-27 with Settings' D10
-(neoui#61). Peek (G2) is open. The design is the canvas's Navigation page
+(neoui#61). Peek (G2) was built in the finishing plan's W1 (neoui#64, 2026-12-02). The design is the canvas's Navigation page
 (https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ), decisions D12–D20, approved 2026-11-16.
 
 The model is the Nokia N9's Swipe UI (MeeGo Harmattan, 2011), not Android's or iOS's. Gestures sit beside a key row of
@@ -27,7 +27,7 @@ It builds on [README.md](README.md) (the settings store, notifications, home pag
 | G1 | Edge recognizer and gesture mode | done | 2026-11-16 | Back, Open apps, Home, Apps menu by edge swipe; an edge hint |
 | P | v1 Five places: strip and Page API | done | 2026-11-17 | built 2026-11-16, replaced by Navigation v2 on 2026-11-17 |
 | NV1–NV12 | Navigation v2, Gestures the default | done | 2026-11-17 | protocol 1.8, kit header, key row and band, both maps; installed on slot a |
-| G2 | N9 peek: the screen follows the finger | open | — | design below; not started |
+| G2 | N9 peek: the screen follows the finger | done | 2026-12-02 | neoui#64 `bf9f947` (W1: peek, pause-to-cards, n9 flick, Back page slide), neoui#69 `279c0f4` (no peek over the shade); Pixel-verified |
 | G3 | Open apps thumbnails, columns, close mode | done | 2026-11-27 | neoui#61 (D10): `nav.switcher_cols`, a 500 ms hold shows × on every card |
 | G4 | Swipe down from the top closes the app | done | 2026-11-27 | neoui#61 (D10): `nav.swipe_close`; virt-taps closes Settings with it |
 | G5 | Lanes home: Events, Home, Open apps | done | 2026-11-27 | neoui#61 (D10): `home.style`; not run on the phone yet |

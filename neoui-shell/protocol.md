@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # The NeoUi protocol: every opcode and event
 
-Part of [neoui shell](README.md) · Status: reference · Updated: 2026-11-27
+Part of [neoui shell](README.md) · Status: reference · Updated: 2026-12-02
 
 The protocol between an app and the shell (`SYSSTART.EXE`, server `NeoUi`), in one table. The source of truth is
 `neoui/crates/neoui-proto/src/ipc.rs`: its module doc has the version history, and the constants have the wire
@@ -42,7 +42,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 1.19 | 2026-11-26 | services: an `APPS` entry with no screen (`dtsrv` = DTSRV.EXE, datetime DT1) started at boot and kept alive; `OPEN` grows `flags` (slot 3, `OPEN_WAKE` 1: screen on, shade closed; only from a service); a service's card taps and actions all arrive in place; `AppEvent::Alarm` retired (Clock gets `Open { page }` + `arg`) | [services](#services-119) |
 | 1.20 | 2026-11-26 | Settings contracts: paged, revisioned `SETTINGS_INFO` kinds 8 `APP_DETAIL`, 9 `BATTERY_CYCLE` (built with their producers D4/D5 in the same run), 13 `JOBS`, 14 `FEATURES`; `SETTINGS_ACTION` 6 confirmed `CLEAR` and 7 `MEASURE_APP` (nonces, tickets); `OWNER_REPORT` = 42 (owner work); `ENTRY_THUMB` = 43; `CONTROL_FEEDBACK` = 44 (D6, touch and dial-key feedback); `REPAINT` = 45 (D2); sessions bound by SID and the spawned process id; `ACTION_PROFILE` tags 6–9 (D6: feedback, your sounds); events 27 `SettingsInfo`, 29 `OwnerWork`, 28 with a ticket (`ClearTicket`), only to 1.20 clients. Kinds 1–6 and the 1.17 event 28 are byte-identical | [Settings snapshots](#settings-snapshots-owner-reports-and-panel-policy-120-121) |
 | 1.21 | 2026-11-27 | Notification channels and the user's policy (TP4/D9): `CHANNEL` = 34; `SETTINGS_INFO` kind 7 `CHANNELS` (paged, Settings only); the registered `notify.*` and `n.<app>` keys; NOTIFY refused (`KErrPermissionDenied`) for an app or channel turned off, its cards gone with `NotifyGone(id, GONE_OFF)`; banners, the shell's chime, Do not disturb in the shell. `REPLY_TEXT`/event 24 stay reserved | [TP4 policy](#tp4-policy-121) |
-| 1.22 | 2026-11-27 | **Contract** for TP3–TP9 and home Part 4 (W0a): `MEDIA` 33 / event 23, `REPLY_TEXT` 35 / event 24, `ACTIVITY` 36 / event 25, `TILE` 37 / event 26, `WIDGET` 46, `SHELL_VERSION` 47 (built); INFO 12 `TILES`, ACTION 8 `INSTALL_WALLPAPER`, 12 `EDIT_TILES`, 14 `LOCK_DIALOG` codecs; NOTIFY flag `STICKY` (8) and the Call style's Answer/Reject (0xA0/0xA1); home layout v2 (app widgets); the keys `shell.tap`, `shell.media`, `shell.tiles`, `island.on`, `island.deny`, `lock.on`, `lock.pin_set`, `ui.language`, `power.style`. Codecs, constants and `neoapp` helpers only: **the producers and consumers land in W1–W3**; until then the shell checks the caller and the record and answers `KErrNotSupported`, and INFO 14 advertises none of it | [Protocol 1.22](#protocol-122) |
+| 1.22 | 2026-11-27 | **Contract** for TP3–TP9 and home Part 4 (W0a): `MEDIA` 33 / event 23, `REPLY_TEXT` 35 / event 24, `ACTIVITY` 36 / event 25, `TILE` 37 / event 26, `WIDGET` 46, `SHELL_VERSION` 47 (built); INFO 12 `TILES`, ACTION 8 `INSTALL_WALLPAPER`, 12 `EDIT_TILES`, 14 `LOCK_DIALOG` codecs; NOTIFY flag `STICKY` (8) and the Call style's Answer/Reject (0xA0/0xA1); home layout v2 (app widgets); the keys `shell.tap`, `shell.media`, `shell.tiles`, `island.on`, `island.deny`, `lock.on`, `lock.pin_set`, `ui.language`, `power.style`. Landed as codecs, constants and `neoapp` helpers (W0a); **the shell side and the producers were built in W1–W3** (neoui#64, #70, #72; phone#13, files#19, datetime#2; 2026-12-02), and `SHELL_VERSION` now sets `SHELL_CALL_KEYS` | [Protocol 1.22](#protocol-122) |
 
 ## Opcodes (app → shell)
 
@@ -71,11 +71,11 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 30 | `CLIP_KIND` | 1.12 | built |
 | 31 | `BLOB` | — | **reserved:** [top-panel.md](top-panel.md) (moved out of TP2a: no producer yet) |
 | 32 | `NOTIFY_CLEAR` | 1.18 | built: every card of the caller |
-| 33 | `MEDIA` | 1.22 | contract ([1.22](#media-33)): checked, `KErrNotSupported` until TP3 |
+| 33 | `MEDIA` | 1.22 | built (TP3, neoui#64; [1.22](#media-33)) |
 | 34 | `CHANNEL` | 1.21 | built: TP4 ([policy](#tp4-policy-121)) |
-| 35 | `REPLY_TEXT` | 1.22 | contract ([1.22](#reply_text-35)): `KErrNotSupported` until TP4's inline reply |
-| 36 | `ACTIVITY` | 1.22 | contract ([1.22](#activity-36)): checked, `KErrNotSupported` until TP6 |
-| 37 | `TILE` | 1.22 | contract ([tiles](#tp7-tiles-122)): checked, `KErrNotSupported` until TP7 |
+| 35 | `REPLY_TEXT` | 1.22 | built (TP4's inline reply, neoui#70; [1.22](#reply_text-35)) |
+| 36 | `ACTIVITY` | 1.22 | built (TP6, neoui#70; [1.22](#activity-36)) |
+| 37 | `TILE` | 1.22 | built (TP7, neoui#64; [tiles](#tp7-tiles-122)) |
 | 38 / 39 | `REGISTER` / `UNREGISTER` | — | **reserved:** [../apps/store.md](../apps/store.md) ST4 (store.md said "1.12", which Files FA8 took) |
 | 40 | `SETTINGS_INFO` | 1.13 (paged kinds 1.20) | built (neoui#38): [settings.md](settings.md#the-settings-app-neoset) SE0 (`[kind, cursor, Des8 out]`: a bounded snapshot only the shell has; kinds 1 battery history, 2 Wi-Fi IP/portal, 3 clock sync, 4 old apps (1.14), 5 battery usage (1.16), 6 running apps (1.17, Settings only)). 1.20: kinds 7–15 are paged ([below](#paging)) |
 | 41 | `SETTINGS_ACTION` | 1.13 | built (neoui#38): settings.md SE0 (`[kind, Des8 request]`: 1 sign in to the current network, 2 open an old app (1.14), 3 sound profile (1.15; tags [below](#sound-profile-tags-120)), 4 stop an app, 5 reset (0 network, 1 settings), 6 clear an app's data (1.17; confirmed form 1.20), 7 measure an app (1.20); 8–14 reserved ([below](#requested-settings-actions))) |
@@ -83,8 +83,8 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 43 | `ENTRY_THUMB` | 1.20 | built: [thumbnails](#entry_thumb) |
 | 44 | `CONTROL_FEEDBACK` | 1.20 | built (D6): `[kind, key]` → 0: a control of the app in front accepted a touch (kind 0; the kit reports it with `neoapp::kit_feedback!`) or a dial pad key (kind 1, key = its ASCII `0`–`9`, `*`, `#`). The shell answers at most once per finger-0 press it delivered to that app: a pulse with `sound.touch_vibrate`, the key's DTMF pair with `sound.keypad_tones` out of a call in an audible profile. `KErrNotReady` without a press to answer or not in front, `KErrArgument` for another kind, `KErrNotSupported` from a client older than 1.20 |
 | 45 | `REPAINT` | 1.20 | built (D2 fix): no arguments → 0: something drew straight onto the screen (the kernel console overlay, just turned off), so the shell copies its whole frame and the front app's whole surface at the next frame. `KErrNotSupported` from an older shell |
-| 46 | `WIDGET` | 1.22 | contract ([1.22](#widget-46)): checked against the catalogue, `KErrNotSupported` until home Part 4. home.md's first `WIDGET = 12` (and the plan's 11) were 1.4's retired `TOOLBAR`/`TITLE`: numbers are never reused |
-| 47 | `SHELL_VERSION` | 1.22 | built: no arguments → `features << 16 \| major << 8 \| minor` (`ipc::ShellVersion`; 15 feature bits, so it stays positive), for any app: a publisher's way to learn the shell reads 1.22 and what it draws. Bit 0 `SHELL_CALL_KEYS`: the shell draws a Call card's Answer and Reject (clear in this build; W2-J sets it). An older shell answers `KErrNotSupported` |
+| 46 | `WIDGET` | 1.22 | built (home Part 4, neoui#64; [1.22](#widget-46)): checked against the catalogue. home.md's first `WIDGET = 12` (and the plan's 11) were 1.4's retired `TOOLBAR`/`TITLE`: numbers are never reused |
+| 47 | `SHELL_VERSION` | 1.22 | built: no arguments → `features << 16 \| major << 8 \| minor` (`ipc::ShellVersion`; 15 feature bits, so it stays positive), for any app: a publisher's way to learn the shell reads 1.22 and what it draws. Bit 0 `SHELL_CALL_KEYS`: the shell draws a Call card's Answer and Reject (set since W2, neoui#70; the shell answers `0x1_0116`). An older shell answers `KErrNotSupported` |
 | 48 | — | — | next free |
 
 ## AppEvent kinds (shell → app)
@@ -95,7 +95,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 3 | `Quit` | 1.0 | built |
 | 4 | `Back` | 1.0 | built |
 | 5 | `Options` | 1.0 | kept for LEGACY.EXE only |
-| 6 | `Visible(bool)` | 1.0 | built; `Visible(false)` when the screen goes off moved from TP1 to TP3 (not sent yet) |
+| 6 | `Visible(bool)` | 1.0 | built; `Visible(false)` also when the screen goes off (TP3, neoui#64) |
 | 7 | `Settings { seq }` | 1.1 | built |
 | 8 | `Alarm { id }` | 1.2 | **retired** in 1.19 (DTSRV opens Clock on its ring page instead); the number stays taken |
 | 9 | `Keyboard { h }` | 1.3 | built |
@@ -110,10 +110,10 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 20 | `Notified { id, action }` | 1.9 | built: 0 = the card, `i + 1` = its action `i` |
 | 21 | `InputReset` | 1.10 | built |
 | 22 | `NotifyGone { id, why }` | 1.18 | built: why 0 swiped, 1 cleared all; 2 channel off (TP4), 3 expired (later); only to a running app |
-| 23 | `Media { cmd, arg }` | 1.22 | contract, sent from TP3: `[23, cmd, arg, 0]`, PLAY 1, PAUSE 2, NEXT 3, PREV 4, SEEK 5 (arg ms), SHUFFLE 6, REPEAT 7 (arg 0 off, 1 on); other commands arg 0 |
-| 24 | `NotifyReply { id }` | 1.22 | contract, sent from TP4's inline reply: `[24, card_id, 0, 0]`; the text through `REPLY_TEXT` |
-| 25 | `ActivityTap { id, i }` | 1.22 | contract, sent from TP6: `[25, id, i, 0]`, id 0–3; i 0 the activity, 1–2 its button, 0x10–0x13 a call's Mute, Keypad, Speaker, End |
-| 26 | `Tile { id, hold }` | 1.22 | contract, sent from TP7: `[26, local_id, hold, 0]`, local id 0–3, hold 0 tap, 1 hold |
+| 23 | `Media { cmd, arg }` | 1.22 | built (TP3): `[23, cmd, arg, 0]`, PLAY 1, PAUSE 2, NEXT 3, PREV 4, SEEK 5 (arg ms), SHUFFLE 6, REPEAT 7 (arg 0 off, 1 on); other commands arg 0 |
+| 24 | `NotifyReply { id }` | 1.22 | built (TP4's inline reply): `[24, card_id, 0, 0]`; the text through `REPLY_TEXT` |
+| 25 | `ActivityTap { id, i }` | 1.22 | built (TP6): `[25, id, i, 0]`, id 0–3; i 0 the activity, 1–2 its button, 0x10–0x13 a call's Mute, Keypad, Speaker, End |
+| 26 | `Tile { id, hold }` | 1.22 | built (TP7): `[26, local_id, hold, 0]`, local id 0–3, hold 0 tap, 1 hold |
 | 27 | `SettingsInfo { kind, rev }` | 1.20 | built: `[27, kind, rev, 0]`, to the Settings session that read that paged kind ([below](#paging)) |
 | 28 | `ClearData` / `ClearTicket { ticket }` | 1.17 / 1.20 | built: `[28, 0, 0, 0]` is the 1.17 event (Settings → Apps → an app → Clear data; the app deletes its own data and quits, SE4a). `[28, ticket, 0, 0]`, ticket nonzero, is 1.20's acknowledged clear, only to a registered 1.20 owner ([owner work](#owner-work)) |
 | 29 | `OwnerWork { ticket }` | 1.20 | built: `[29, ticket, 0, 0]`, to a registered owner: claim a measurement |
@@ -187,9 +187,9 @@ duplicate identity, an invalid enum, a reserved bit, trailing bytes or an overfl
 | 1.20 | `OwnerWork`, event 29 | `[29, ticket, 0, 0]`: wakes a registered owner to claim a measurement | built |
 | 1.20 | `ClearData`, event 28 | `[28, 0, 0, 0]` stays the 1.17 event; `[28, ticket, 0, 0]` (`ClearTicket`, nonzero ticket) wakes a registered owner to claim a confirmed clear | built |
 | 1.21 | `CHANNEL=34` | `[DesC8 declaration, 0, 0, 0]`, own publisher only | built |
-| 1.22 | `REPLY_TEXT=35`, `NotifyReply`, event 24 | `[card_id, Des8 out, 0, 0]` takes the reply text; event `[24, card_id, 0, 0]` tells the owner it is ready | contract ([1.22](#reply_text-35)) |
-| 1.22 | `TILE=37`, `Tile`, event 26 | `[DesC8 offer, 0, 0, 0]`; event `[26, local_id, hold, 0]`, hold 0 tap, 1 hold | contract ([tiles](#tp7-tiles-122)) |
-| 1.22 | `MEDIA=33`/event 23, `ACTIVITY=36`/event 25, `WIDGET=46` | see [Protocol 1.22](#protocol-122) | contract |
+| 1.22 | `REPLY_TEXT=35`, `NotifyReply`, event 24 | `[card_id, Des8 out, 0, 0]` takes the reply text; event `[24, card_id, 0, 0]` tells the owner it is ready | built ([1.22](#reply_text-35)) |
+| 1.22 | `TILE=37`, `Tile`, event 26 | `[DesC8 offer, 0, 0, 0]`; event `[26, local_id, hold, 0]`, hold 0 tap, 1 hold | built ([tiles](#tp7-tiles-122)) |
+| 1.22 | `MEDIA=33`/event 23, `ACTIVITY=36`/event 25, `WIDGET=46` | see [Protocol 1.22](#protocol-122) | built |
 | — | TP2, Store | 31 `BLOB`, 38/39 `REGISTER`/`UNREGISTER` | reserved. 32 `NOTIFY_CLEAR` is built; event 8 stays retired. Next free: opcode 48, event 30 |
 
 **Never to an older client.** The shell drops an event a client can't decode (`AppEvent::needs_minor`: 22 for 23–26;
@@ -246,7 +246,7 @@ All are Settings only (its key and SID).
 | **9 `BATTERY_CYCLE`** · D5 | Singleton `flags:b, start_pct:b, end_pct:b, reserved:b, start_utc:t, last_utc:t, on_battery_s:q, screen_on_battery_s:q, gap_s:q`. Bits 0 a full charge then discharge was seen, 1 incomplete coverage, 2 checkpoint failure, 3 screen counter valid. Percent 0–100 or 255 unknown. Empty before the first observation. Durations from monotonic intervals; uncertain intervals go into the gaps | codec built (`wire::BatteryCycle`); **empty collection**, not advertised until D5 |
 | **10 `VOLUME_STATE`** · D17 | `drive:b, state:b, supported:b, debug_state:b, mount_generation:w, last_error:i`. State 0 unknown, 1 mounted, 2 busy, 3 dismounting, 4 dismounted, 5 exported, 6 remounting, 7 failed. Support bits 0 dismount, 1 remount, 2 export. Debug state 0 unknown, 1 off, 2 on, 3 suspended for export. The acknowledged owner state | reserved |
 | **11 `UPDATE_STATUS`** · D18 | Singleton `state:b, valid:b, reserved:h, last_attempt_utc:t, last_success_utc:t, last_error:i, installed_build:s64, available_build:s64`. State 0 no configured service, 1 idle, 2 checking, 3 current, 4 update available, 5 failed. Valid bits 0 attempt, 1 success. A failed check keeps the previous success; a failed read shows "Unknown" | reserved |
-| **12 `TILES`** · TP7 | `global_id:h, owner:s16, local_id:b, kind:b, state_flags:b, glyph:h, page:h, order:h, label:s16, subtitle:s24`. An empty owner is the shell. `order = 0xffff`: offered, not placed. Flags bits 0 on, 1 backed/available, 2 wide. The placed order first, then the offers sorted by `(owner, local_id)` | codec 1.22 (`tiles::Record`); not answered or advertised until TP7 |
+| **12 `TILES`** · TP7 | `global_id:h, owner:s16, local_id:b, kind:b, state_flags:b, glyph:h, page:h, order:h, label:s16, subtitle:s24`. An empty owner is the shell. `order = 0xffff`: offered, not placed. Flags bits 0 on, 1 backed/available, 2 wide. The placed order first, then the offers sorted by `(owner, local_id)` | built with TP7 (`tiles::Record`, neoui#64) |
 | **13 `JOBS`** · D4/D7/D17/D18 | `ticket:w, action:b, state:b, reserved:h, subject:optional-app, requested_scope:w, committed_scope:w, result:i, finished_utc:t`. State 0 queued, 1 running, 2 committed, 3 partial, 4 failed, 5 interrupted. `result` 0 on a committed success, a negative error on failure. The unfinished jobs (at most 16), then the latest 32 receipts in the order they finished. A record agrees with
 itself: queued and running have no result, committed scope or time; committed has `result = 0` and all that was asked;
 failed `result < 0`; partial and interrupted `result ≤ 0`; `committed_scope ⊆ requested_scope` | built (`wire::Job`, `jobs::Jobs::records`) |
@@ -267,13 +267,13 @@ completion is its ticket, `1..=i32::MAX`; NEOSET reads INFO 13 for the outcome (
 | **5 `RESET`**, D19 | Bytes 0 network, 1 settings stay. Byte 2 (`RESET_ERASE_C`) is the recovery-mediated erase: unsupported until the trusted confirmation, recovery handoff and partition-boundary gates pass | byte 2 reserved |
 | **6 `CLEAR`**, D4 extension | The bare app key keeps its 1.17 meaning. The confirmed form `0xff:b, 1:b, nonce:q, app, scope:w` (`wire::ClearRequest`) → a ticket. `scope` is nonzero, exactly the scope the confirmation named, and still offered by the app's INFO 8 `clear_scope` (`KErrNotSupported` otherwise: **until D4 produces INFO 8 offers, every confirmed clear answers `KErrNotSupported`**). An old app, a service, the legacy bridge or Settings itself has no owner (`KErrNotSupported`). Never downgraded to the 1.17 clear | built |
 | **7 `MEASURE_APP`** | `1:b, nonce:q, app` (`wire::MeasureRequest`) → a ticket for the app. Measurements of the same app while one is unfinished share its ticket. Ordinary enumeration reads cached receipts and starts no app | built |
-| **8 `INSTALL_WALLPAPER`** | Slot 1 `1:b, format:b = 1, width:h = 540, height:h = 1080, stride:h = 1620, bytes:w = 1749600`. Slots 2/3 pass an open RFs/RFile holding exactly that tightly packed RGB888, top-down. Validate the length, the dimensions and the product; adopt the handle, stage privately, install atomically, then publish `display.wallpaper`. A ticket | codec 1.22 (`wire::WallpaperRequest`: format 1, sides 1–4096, stride = 3 × width, bytes = stride × height; the shell checks the size against its own cache); built with D7 |
+| **8 `INSTALL_WALLPAPER`** | Slot 1 `1:b, format:b = 1, width:h = 540, height:h = 1080, stride:h = 1620, bytes:w = 1749600`. Slots 2/3 pass an open RFs/RFile holding exactly that tightly packed RGB888, top-down. Validate the length, the dimensions and the product; adopt the handle, stage privately, install atomically, then publish `display.wallpaper`. A ticket | codec 1.22 (`wire::WallpaperRequest`: format 1, sides 1–4096, stride = 3 × width, bytes = stride × height; the shell checks the size against its own cache); built with D7 (neoui#64) |
 | **9 `EDIT_HOME`** | Empty. Opens the shell's Home editor; 0 once entered. Saved through the editor's own Done/Back | reserved (D10) |
 | **10 `VOLUME`** | `1:b, op:b, drive:b, reserved:b = 0, generation:w, nonce:q`. Ops 0 dismount, 1 remount, 2 export, 3 end export/remount. E: only (`drive = 4`); recheck the generation and busy state, confirm in SYSSTART, a ticket | reserved (D17) |
 | **11 `CHECK_UPDATE`** | `1:b, nonce:q`. Checks authenticated release metadata for the deployed board/build. A ticket, or `KErrNotSupported` without a configured verifier/feed. No install | reserved (D18) |
-| **12 `EDIT_TILES`**, 1.22 | Empty. Opens the control-centre editor; 0 once entered; Done commits the whole validated order | codec 1.22 (`tiles::edit_tiles_request`); built with TP7 |
+| **12 `EDIT_TILES`**, 1.22 | Empty. Opens the control-centre editor; 0 once entered; Done commits the whole validated order | built with TP7 (`tiles::edit_tiles_request`, neoui#64) |
 | **13 `OPEN_HISTORY`**, 1.21 | Empty. Opens the shell's bounded 24-hour notification history once built. Search indexes the action's title only | reserved |
-| **14 `LOCK_DIALOG`**, TP9 | `1:b, mode:b`, 0 enrol, 1 change, 2 remove. Launches SYSSTART's trusted dialog; digits, verification and backoff stay there | codec 1.22 (`wire::lock_dialog_request`); built with TP9 |
+| **14 `LOCK_DIALOG`**, TP9 | `1:b, mode:b`, 0 enrol, 1 change, 2 remove. Launches SYSSTART's trusted dialog; digits, verification and backoff stay there | built with TP9 (`wire::lock_dialog_request`, neoui#70) |
 
 `clear_scope` bits (`wire::scope`): **0** owner preferences approved for clearing, **1** cache, **2** owner logs, **3**
 Browser history/cookies/site storage, **4** Phone call log, **5** Messages SMS except blocked senders, **6** Clock
@@ -369,8 +369,10 @@ card under the status bar for `notify.bannert` seconds, never over a full-screen
 has the input. The shell chimes (`neoaudio::tones`, the profile's message tone, its ring volume; Silent mutes it) and
 buzzes only for apps whose sound is its own: **Phone, Messages and DTSRV are not** (MODEMD rings calls and SMS, Clock
 its alarms), so their Sound row in Settings says so. **Do not disturb** holds the shell's banners, chimes and buzzes;
-the cards still reach the shade, and incoming calls and SMS tones still ring (MODEMD's alert policy, with the
-favourite and repeated-caller exceptions, is later; `notify.dndfav` is registered but has no effect yet). The shell
+the cards still reach the shade. MODEMD holds the rings and tones itself (modem-ipc 2.10 `ALERT_POLICY`, op 29,
+neohw#24): NEOPHONE pushes `notify.dnd`, `notify.dndto`, `notify.dndfav` and the favourites' number hashes at every
+connect and change (phone#13), and with `notify.dndfav` on, favourites and repeat callers (within 15 min) still ring; a
+2.9 MODEMD answers `KErrNotSupported` and everything rings. The shell
 turns `notify.dnd` off once `notify.dndto` passes. A policy change removes the cards and badges of what is off
 (`NotifyGone(id, GONE_OFF)` to a running 1.18+ app) and moves INFO 7 on (event 27).
 
@@ -408,10 +410,9 @@ turns into a wide tile). Only the shell's editor writes it (shell-only, kept by 
 persistent slot table: a tile whose slot isn't assigned, or whose local id the slot's owner hasn't offered since,
 stays out of the drawn order (it is dropped from the value at the editor's next save) and never reaches another app.
 A tap or hold on a placed tile whose owner isn't running starts it hidden and holds the event until the owner binds
-with minor ≥ 22; a 1.21 owner gets no `Tile` event (and its tile shows as unavailable). Tests to write with it:
-`tiles_slot_table_drops_unassigned_on_load`, `tile_tap_waits_for_a_1_22_owner`.
-The first stop shows the first four backed, placed tiles. `shell.tap` 0 shade, 1 control centre becomes actionable at
-TP7; `shell.swipehome` as registered.
+with minor ≥ 22; a 1.21 owner gets no `Tile` event (and its tile shows as unavailable). Tests:
+`tiles_slot_table_drops_unassigned_on_load`, `tile_tap_waits_for_a_1_22_owner` (`neoui-proto` `tile_table.rs`).
+The first stop shows the first four backed, placed tiles. `shell.tap` 0 shade, 1 control centre (TP7); `shell.swipehome` as registered.
 
 **Compatibility and authority (1.22).** Events 23–26 only to clients of minor ≥ 22 (`needs_minor`), and only to the
 app that owns the session, card, activity or tile. A missing SID mapping fails closed for new owner operations. INFO 4 and the cached legacy thumbnails can still
@@ -422,15 +423,14 @@ come from the shell.
 The contract for the top panel's TP3–TP9 and home Part 4 (W0a, 2026-11-27): `neoui-proto` `media.rs`,
 `activity.rs`, `tiles.rs`, `widget.rs`, `page.rs` (STICKY, Call keys, reply text), `home.rs` (layout v2),
 `settings_app/wire.rs` (actions 8 and 14), `settings/registry.rs`; `neoapp` `App::media`, `end_media`, `activity`,
-`end_activity`, `tile`, `widget`, `reply_text`, `watch_font_scale` + `font_scale!`. **Producers and consumers land in
-W1–W3.** Until then SYSSTART binds the caller as for NOTIFY (the session by SID and the spawned process id at its
+`end_activity`, `tile`, `widget`, `reply_text`, `watch_font_scale` + `font_scale!`. **Producers and consumers were
+built in W1–W3** (2026-12-02). SYSSTART binds the caller as for NOTIFY (the session by SID and the spawned process id at its
 first message), then requires **a positive catalogue SID match** before it reads anything: the app's key has an
 `apps::sid` and the message's SID is it, else `KErrPermissionDenied` (the legacy bridge, which has no catalogue SID,
 publishes none of these). Then it decodes the record (`KErrTooBig` past its maximum, `KErrArgument` malformed; an
 ACTIVITY of kind 4 Media too, which is the shell's own; `WIDGET` `KErrNotFound` for a name not in the app's
-catalogue) and answers `KErrNotSupported` (`neoui_proto::contract::ingress`). `SETTINGS_ACTION` 8, 12 and 14 answer
-`KErrPermissionDenied` to anyone but Settings, `KErrArgument` for a malformed request, else `KErrNotSupported`
-(`contract::settings_action`). INFO 14 doesn't advertise them until each is built. Encoding as in
+catalogue) before it acts on it (`neoui_proto::contract::ingress`). `SETTINGS_ACTION` 8, 12 and 14 answer
+`KErrPermissionDenied` to anyone but Settings and `KErrArgument` for a malformed request (`contract::settings_action`). Encoding as in
 [the 1.20 rules](#settings-snapshots-owner-reports-and-panel-policy-120-121); every record starts with a version byte
 1, and decoders refuse a reserved bit, an unknown enum, a long string, a short record and trailing bytes.
 
@@ -446,7 +446,7 @@ Paused, 3 Buffering. Caps bits PLAY 1, PAUSE 2, NEXT 4, PREV 8, SEEK 16, SHUFFLE
 ### `REPLY_TEXT` (35)
 `[card_id, Des8 out, 0, 0]` → the text's length: 1–480 bytes of UTF-8 (`page::REPLY_MAX`, `page::reply_text`) for the
 caller's card `card_id` after event 24. The rules in [TP4 policy](#tp4-policy-121) (one pending reply per card, 60 s,
-never logged) hold. `KErrNotFound` with none pending once built.
+never logged) hold. `KErrNotFound` with none pending.
 
 ### `ACTIVITY` (36)
 `[DesC8 activity]` → 0. Activity (≤ 155 bytes, a full Text trail being the widest): `1:b, id:b, kind:b, flags:b, tint:w, lead:h, page:h, title:s32,
@@ -476,15 +476,16 @@ version 1, and both are read.
 Do not disturb. A 1.21 shell refuses a card with it (`KErrArgument`), so a publisher asks first: `SHELL_VERSION` (47,
 `neoapp::App::shell_version`) answers the shell's minor and features, and an older shell answers `KErrNotSupported`.
 **Fallback before 1.22:** no STICKY. **Answer and Reject are the card's own actions unless the reply has
-`SHELL_CALL_KEYS`** (bit 0; this build leaves it clear because the shade still draws only the publisher's actions).
+`SHELL_CALL_KEYS`** (bit 0; set since W2, neoui#70).
 With it, the shell draws round Answer and Reject on a Call-style card and reports them as `Notified { id, action }`
 with `action` 0xA0 (`page::CALL_ANSWER`) and 0xA1 (`CALL_REJECT`); the app's own ≤ 3 actions (Silence, Reply with
-message) stay `i + 1`.
+message) stay `i + 1`. An action label is at most 16 bytes (`page::ACTION_MAX`), so NEOPHONE posts Reply with message
+with the label "Message" (neoui#71, phone#13).
 
 **Call keys for a cold owner (W2-J).** An Answer or Reject for a publisher that isn't running (`open_notification`
 starts it cold, unbound and minor 0) is held until it binds; `needs_minor` (22) is applied after binding, so a 1.22
-owner gets it and a 1.21 owner gets none. This build never emits 0xA0/0xA1, so the queue is built with them. Tests to
-write with it: `call_key_waits_for_a_1_22_owner`, `call_key_dropped_for_a_1_21_owner`.
+owner gets it and a 1.21 owner gets none. Tests: `call_key_waits_for_a_1_22_owner`, `call_key_dropped_for_a_1_21_owner`
+(`neoui-proto` `calls.rs`).
 
 ### Keys (1.22, all shell-owned; Settings writes them unless noted)
 `shell.tap` Int 0–1 (0 shade, 1 control centre), `shell.media` Bool on, `shell.tiles` Bytes ([tiles](#tp7-tiles-122);

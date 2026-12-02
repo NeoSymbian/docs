@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Settings data: what the boards show and who produces it
 
-Part of [neoui shell](README.md) · Status: active · Updated: 2026-11-27
+Part of [neoui shell](README.md) · Status: active · Updated: 2026-12-02
 
-**Status: plan 2026-11-26; D1–D11 and D18 built 2026-11-27 (the Settings run, table below), D12–D17 and D19 show honest "Not yet (Dxx)" rows until their hardware stages.** The owner decided that NEOSET matches the design canvas's `set2-*` boards and that every value a board shows is real ([settings.md](settings.md#board-parity-owner-2026-11-26)). This file is the data side: the stages D1–D19, each with its producer, protocol, gate and feasibility. It was written by Codex (xhigh, read-only, from the `origin/main` trees named below); the order the owner approved is in settings.md. The visual side (V0–V3) is in settings.md too.
+**Status: plan 2026-11-26; D1–D11 and D18 built 2026-11-27 (the Settings run, table below), their leftovers and D15 in the finishing plan's W1–W3 (2026-12-02); D12–D14, D16, D17 and D19 show honest "Not yet (Dxx)" rows until their hardware stages.** The owner decided that NEOSET matches the design canvas's `set2-*` boards and that every value a board shows is real ([settings.md](settings.md#board-parity-owner-2026-11-26)). This file is the data side: the stages D1–D19, each with its producer, protocol, gate and feasibility. It was written by Codex (xhigh, read-only, from the `origin/main` trees named below); the order the owner approved is in settings.md. The visual side (V0–V3) is in settings.md too.
 
 
 Four board values already have producers worth reusing. WIFID supplies **all four** requested Wi-Fi detail fields. F32 supplies free bytes for **C:**, although Settings currently prefers E: for the root summary. The kernel exposes both the console-overlay state and the booted A/B slot. The largest gaps are cellular packet data, Bluetooth, and calibrated battery attribution.
@@ -18,18 +18,18 @@ Codex inspected the local `origin/main` trees, including `docs b1e2d91`, `neoui 
 | D1 | Shared row values, search, both roots | done | 2026-11-27 | neoui#61: one row model; left: dynamic instances, scroll to a hit |
 | D2 | Wi-Fi details, console overlay, slot | done | 2026-11-27 | neoui#61: WIFID link record, HAL 0x4e02/03, active slot |
 | D3 | Drive totals, per-drive kinds, C: free | done | 2026-11-27 | neoui#61; left: the per-drive kinds page, shell work (finishing plan W1), not FS6 (that is USB sharing, D17) |
-| D4 | App identity, size by owner, Clear data | done | 2026-11-27 | neoui#61 (INFO 8, OWNER_REPORT, INFO 13); owners in other apps left |
+| D4 | App identity, size by owner, Clear data | done | 2026-12-02 | neoui#61 (INFO 8, OWNER_REPORT, INFO 13); owners phone#13, files#19, datetime#2, browser#19, neoui#72 `689e057`; Messages waits for a MODEMD delete-all |
 | D5 | Screen-on time since full charge | done | 2026-11-27 | neoui#61: charge-cycle recorder, INFO 9 |
 | D6 | Profile feedback, previews, your own ringtones | done | 2026-11-27 | neoui#61, neohw#21 (modem-ipc 2.8, NeoAudio 1.1); WAV import not run on the phone |
-| D7 | Wallpaper, font scale, display language | active | 2026-11-27 | colours and font size built; left: pictures (INSTALL_WALLPAPER, protocol 1.22), language strings (settings.md LG0–LG2), other apps' font scale |
+| D7 | Wallpaper, font scale, display language | done | 2026-12-02 | pictures neoui#64 `bf9f947` (INSTALL_WALLPAPER); other apps' font scale phone#13, files#19, datetime#2, browser#19 `7cb1bb6`; the language strings continue as settings.md LG0–LG2 |
 | D8 | Clipboard notice, permissions, diagnostics | done | 2026-11-27 | toast and diagnostics built; read-only app permissions deferred |
-| D9 | Notification policy and pages | done | 2026-11-27 | with TP4, protocol 1.21; left: MODEMD's alert policy, inline reply |
-| D10 | Navigation settings and Edit home | done | 2026-11-27 | G3–G5 and the home editor; left: Add to home from the menu, 2×2 widgets |
-| D11 | SIM lock and attempts left | active | 2026-11-27 | page reads the card; PIN changes held back until the review's fixes (below) |
+| D9 | Notification policy and pages | done | 2026-12-02 | with TP4, protocol 1.21; MODEMD's alert policy neohw#24 `231a7a1` (modem-ipc 2.10), pushed by phone#13; inline reply neoui#70 |
+| D10 | Navigation settings and Edit home | done | 2026-12-02 | G3–G5 and the home editor; Add to home from the menu and 2×2 widgets neoui#64 |
+| D11 | SIM lock and attempts left | done | 2026-12-02 | review fixes neoui#70 `f624ade`, neohw#23 `aedd0e1`, e32-rs#20 `b52b2c9`, kernel#49 `d4b867f`; owner-pending: the spare-SIM PIN change test (`PIN_CHANGES_ENABLED` false) |
 | D12 | Hidden Wi-Fi join | open | 2026-11-27 | "Not yet" row; needs the kernel's directed scan (SE1c-2) |
 | D13 | Mobile bearer, mode, APNs, traffic | open | 2026-11-27 | "Not yet" row; waits for C10 |
 | D14 | Bluetooth discovery, pairing, profiles | open | 2026-11-27 | "Not yet" row; waits for B0–B8 |
-| D15 | Lock policy, device PIN, double-tap wake | open | 2026-11-27 | "Not yet" row; TP8/TP9 are shell software (finishing plan W2); only double-tap wake needs the kernel |
+| D15 | Lock policy, device PIN, double-tap wake | done | 2026-12-02 | TP8/TP9 neoui#70 `f624ade` (W2); double-tap wake stays "Not yet" (needs the kernel's touch wake) |
 | D16 | Attributed battery estimates | open | 2026-11-27 | "Not yet" row; after D5 and radio instrumentation |
 | D17 | Eject E: and share over USB | open | 2026-11-27 | "Not yet" row; waits for FS6 |
 | D18 | Check for OS updates | active | 2026-11-27 | status row built ("Update service unavailable"); a signed feed is open |
@@ -43,32 +43,37 @@ What each built and what it left:
 | D1 | `settings_app/row_model.rs`: stable row ids, instances, one provider for page, search and root; search keeps its query, scroll and selection on Back | visible APs / saved SSIDs as instances; a hit below the fold isn't scrolled into view |
 | D2 | Wi-Fi details from WIFID's link record; Console overlay (HAL 0x4e02/03, `REPAINT` 45 after off); About's active slot (HAL 0x4e09) | — |
 | D3 | C: and E: counted apart, C:'s Apps/Files/Other bar, file system per drive (e32 `file_system_name`/`sub_type`), mount generation, root "C: … free" | the per-drive kinds page (NEOSET only; it doesn't need FS6) |
-| D4 | INFO 8 from SYSSTART (catalogue, EXE found, measurements), owners Dev tools and Terminal (`OWNER_REPORT` 42), confirmed Clear data with tickets (INFO 13), the shell's own measurement on a worker | owners in datetime, Files, Browser, Phone/Messages; full-colour app icons |
+| D4 | INFO 8 from SYSSTART (catalogue, EXE found, measurements), owners Dev tools and Terminal (`OWNER_REPORT` 42), confirmed Clear data with tickets (INFO 13), the shell's own measurement on a worker | Messages (needs a MODEMD delete-all for `SMS`); full-colour app icons (owners in the other apps: W3, 2026-12-02) |
 | D5 | the charge-cycle recorder (discharge + display-on only, gaps counted), A/B checkpoints, INFO 9, Battery usage's card and Screen-on time | per-app shares (D16) |
 | D6 | message-tone line; keypad tones and vibrate on touch per profile (`CONTROL_FEEDBACK` 44); preview pause/elapsed; your own ringtones (WAV import, modem-ipc 2.8, NeoAudio 1.1) | Contacts/Messages feedback; picking your sound as a message tone; ring-gain preview |
-| D7 | wallpaper colours (`display.wallpaper`), font size (`display.font_size`: Settings, home and the shade) | pictures (needs INSTALL_WALLPAPER), display language strings, the other apps' font scale at their repins |
+| D7 | wallpaper colours (`display.wallpaper`), font size (`display.font_size`: Settings, home and the shade) | display language strings (LG0–LG2); pictures and the other apps' font scale built in W1/W3 (2026-12-02) |
 | D8 | clipboard-read toast (`privacy.clip_notice`), diagnostics = Dev tools' local log | read-only app permissions (needs the capability words) |
-| D9 | with TP4, protocol 1.21: `CHANNEL` 34, INFO 7, `n.<app>`, DND, banners, the Notifications pages | MODEMD's alert policy (DND for calls/SMS, favourites); inline reply |
-| D10 | switcher columns and thumbnails, swipe down closes apps, Lanes, `home.layout` and the home editor (ACTION 9) | "Add to home" from the menu; 2×2 widgets |
-| D11 | modem-ipc 2.9: protection state, SET_PIN_PROTECTION, CHANGE_PIN; the SIM card lock page; one-attempt rule; PINs never stored or logged | a spare-SIM run for the mutating paths; PUK |
+| D9 | with TP4, protocol 1.21: `CHANNEL` 34, INFO 7, `n.<app>`, DND, banners, the Notifications pages | — (MODEMD's alert policy neohw#24 and inline reply neoui#70, 2026-12-02) |
+| D10 | switcher columns and thumbnails, swipe down closes apps, Lanes, `home.layout` and the home editor (ACTION 9) | — (Add to home and 2×2 widgets neoui#64, 2026-12-02) |
+| D11 | modem-ipc 2.9: protection state, SET_PIN_PROTECTION, CHANGE_PIN; the SIM card lock page; one-attempt rule; PINs never stored or logged | a spare-SIM run for the mutating paths (owner); PUK |
 | D18 | About: "Slot a · Update service unavailable" | a signed feed (INFO 11, CHECK_UPDATE) |
 | D12–D17, D19 | honest "Not yet (Dxx)" rows on Wi-Fi, Mobile, Bluetooth, root, Notifications, Reset | their stages |
 
 ### Open after the run (Codex review, 2026-11-27)
 
 - **D11 PIN changes are held back.** MODEMD answers `SET_PIN_PROTECTION` / `CHANGE_PIN` with `KErrNotSupported`, and
-  the SIM lock page only reads the card. They come back once these are fixed:
+  the SIM lock page only reads the card. The fixes below were made in W2/W3 (neoui#70, neohw#23, e32-rs#20, kernel#49;
+  2026-12-02). **Owner-pending:** a PIN change test on a spare SIM; if it passes, MODEMD's `PIN_CHANGES_ENABLED`
+  (still `false` on neohw main) is turned on. The list the fixes answered:
   - Settings and MODEMD authenticate their NeoModem and NeoHub servers by SID.
   - HWHUB restricts destinations to the owning daemon.
   - The sheet freezes the target card and the selected application.
   - The observed try count is checked at dispatch.
   - PIN fields use wipeable fixed storage, and the kernel HAL scrubs its copy.
-- **Partial fixes to finish:**
+- **SID-spoofing gap (owner decision, open):** SIDs in 0xE… are unprotected, so a C: EXE or a side-loaded SIS can claim
+  NEOSET's, SYSSTART's, NEOPHONE's or MODEMD's SID, and any process can register "NeoModem" or "NeoHub" first. Every
+  SID check on the platform shares it (SE0, AUDIOD, CLEAR_LOG, `ALERT_POLICY`); the store's ST0 (`\sys\bin` and SID
+  policy), or a capability check beside the SID, would close it.
+- **Partial fixes to finish** (MODEMD `settings.bin` was fixed in neohw#24 `231a7a1`, 2026-12-02):
   - **Settings store:** treat a partial decode (records dropped) as unresolved.
   - **Dev tools Clear data:** keep the verified file's identity through deletion, using a private quarantine instead
     of a public `.del` name.
   - **Tone import:** reserve durably and never overwrite an occupied PCM; one staging path per import.
-  - **MODEMD `settings.bin`:** start unresolved on a file-server connect failure; invalid bytes are not absence.
   - **Cycle checkpoints:** keep replay through late resolution.
   - **`channels.dat`:** a decode failure refuses writes.
   - **Owner FINISH:** keep the receipt until it is acknowledged; a dead D4 worker must fail its ticket.

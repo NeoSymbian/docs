@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Files: the file manager (NEOFILES v2)
 
-Part of [Apps](../README.md) · Status: active · Updated: 2026-11-26
+Part of [Apps](../README.md) · Status: active · Updated: 2026-12-02
 
 Written 2026-11-17. This is the implementation proposal for the Files app: a new `NeoSymbian/files` repo, every screen
 of the design canvas's Files page, the platform work it needs, and the phases FA0–FA13. Since FA0 the app lives in
@@ -146,7 +146,7 @@ What Files needs that doesn't exist, who owns the fix, and the phase that needs 
 | Fonts at run time (the font viewer) | done (FA7): our rasteriser over `ttf-parser` in `neo-format-inspect` | installing a font for other apps | files | FA7 |
 | Open with, file types | done (FA8): neoui protocol 1.12 (`OPEN_FILE`, `DONE_FILE`), the handler table `neoui_proto::open`, Files' PICK/SAVE pages, e32's `SharedFile` (`EFsFileAdopt`) | a registry of installed apps' types (store ST) | neoui, e32-rs | FA8 |
 | Copy and paste files | done (FA8): CLIP's kind (paths to copy or move) | — | neoui | FA8 |
-| Audio out | done: NeoAudio in AUDIOD.EXE ([../../hardware/audio.md](../../hardware/audio.md) A0–A8): S16LE streams at 8–96 kHz, mixed to mono; FA9's player is a client | events (no end-of-stream or call notice: the player polls INFO), a media session for the shade (M1b) | neohw, neoui | FA9 |
+| Audio out | done: NeoAudio in AUDIOD.EXE ([../../hardware/audio.md](../../hardware/audio.md) A0–A8): S16LE streams at 8–96 kHz, mixed to mono; FA9's player is a client | events (no end-of-stream or call notice: the player polls INFO); the media session for the shade is built (M1b, files#19) | neohw, neoui | FA9 |
 | FP/NEON for apps | done: the kernel saves Q0–Q15 per thread (WB1, 2026-11-17); all Rust builds for ARMv8 AArch32 with NEON (`cargo arm`, [US4](../../user-side/user-side-smp.md), 2026-11-25; FA9's `cargo arm7` is gone) | — | e32-rs, neoui, build | FA9–FA12 |
 | Video | the FA12 player: pure-Rust decoders on the A75s, conversion on its own thread (2026-11-26) | A/V after key frames, VP9 720p and 1080p (FA12b, [video-sync.md](video-sync.md)) | files | FA12 |
 | Share E: over USB, Eject | FS6 researched, not started | E: removable (`a64_medblk.cpp`), a DWC3 PSL, mass storage in the ROM, USB power on cold boot, dismount in e32 | kernel, build, e32-rs | FA13 |
@@ -199,7 +199,8 @@ about 1 month, FA3–FA8 about 2–3 months, FA9–FA12 several months each, mos
 | FA7 | vCard, iCal, fonts, certificates, hex | done | 2026-11-20 | files#8, phone#7; Add to Calendar later in files#18 (DT6) |
 | FA8 | Open with, share, file picker | done | 2026-11-20 | e32-rs#7, neohw#11, neoui#27, files#9 |
 | FA9 M0–M1 | Audio player and WAV | done | 2026-11-21 | files#10; the incoming-call test not run |
-| FA9 M1b–M6 | Background play, MP3 to MIDI | open | 2026-11-21 | next: decoder choices, then M2 (MP3); M1b needs top panel TP3 |
+| FA9 M1b | Background play: the media session | done | 2026-12-02 | files#19 `122f204` with top panel TP3 (neoui#64); shade and home controls |
+| FA9 M2–M6 | MP3 to MIDI | open | 2026-12-02 | next: decoder choices, then M2 (MP3) |
 | FA10 | EPUB, docx, odt, rtf, xlsx | done | 2026-11-21 | files#11; Pixel-tested except pinch |
 | FA11 | PDF viewer (hayro fork) | done | 2026-11-25 | files#14, docs#64; Pixel-tested except pinch |
 | FA12 | Video player: H.264, VP8, VP9 | active | 2026-11-26 | neoui#52, files#16; 720p30 plays on the Pixel; V5, V6, release layout open |

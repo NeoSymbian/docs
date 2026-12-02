@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Top panel: status bar, shade, notifications, media, calls and messages, live island, control centre, lock screen
 
-Part of [neoui shell](README.md) · Status: active · Updated: 2026-11-27
+Part of [neoui shell](README.md) · Status: done · Updated: 2026-12-02
 
-**Status:** designed 2026-11-21. TP0, TP1, TP2a, TP2b and TP4 are built (the last two in the Settings run of
-2026-11-27, with inline reply deferred); TP7 is next ([its numbers](protocol.md#tp7-tiles-122) are reserved). Each phase is in the
-[Phases](#phases) block. The design comes from the canvas page **Top panel &
+**Status:** designed 2026-11-21; every phase is built. TP0–TP2b and TP4 came first (TP2b and TP4 in the Settings run
+of 2026-11-27); the finishing plan's waves W1–W3 built the rest (media session, control centre, lock screen and PIN,
+calls in the panel, the live island, inline reply, power menu v2), merged on 2026-12-02 (the W3 app items get their
+phone run in W4). Each phase
+is in the [Phases](#phases) block. The design comes from the canvas page **Top panel &
 notifications** (18 boards) plus the related boards on the Shell, Navigation, Phone, Messages, Clock, Files, Store,
 Browser and Settings pages. The screen map is at the [end](#screen-map). It replaces the old hub's (`neoui-shell.md`) Part 2 (the
 2026-11-09 notification sketch, whose opcode numbers are void) and Navigation's G6 lock screen. The hub is
@@ -43,7 +45,7 @@ document.
 
 | # | Decision |
 |---|---|
-| O1 | **Call style draws fixed keys.** A Call-style NOTIFY card gets round Answer and Reject drawn by the shell; the app's ≤ 3 actions are Silence and Reply with message. A Call-kind ACTIVITY gets the shell's own Mute · Keypad · Speaker · End. A new **STICKY** flag (8) means the banner never times out. Urgent calls get past Do not disturb. The protocol's caps stay as they are |
+| O1 | **Call style draws fixed keys.** A Call-style NOTIFY card gets round Answer and Reject drawn by the shell; the app's ≤ 3 actions are Silence and Reply with message (posted with the label "Message": action labels are at most 16 bytes, `page::ACTION_MAX`). A Call-kind ACTIVITY gets the shell's own Mute · Keypad · Speaker · End. A new **STICKY** flag (8) means the banner never times out. Urgent calls get past Do not disturb. The protocol's caps stay as they are |
 | O5 | **Power menu v2** is a full-screen sheet ([below](#power-menu-v2-power)) |
 
 ## What exists today (2026-11-21)
@@ -136,7 +138,7 @@ Chrono { since or until }.
 (text hidden on the lock screen), STICKY (8: the banner has no timeout; O1).
 
 **Call style (O1):** the shell draws round Answer and Reject itself; the card's own ≤ 3 actions are Silence and
-Reply with message.
+Reply with message, labelled "Message" (a label is at most 16 bytes, `page::ACTION_MAX`).
 
 **Rules:**
 - Posting the same `id` again **replaces** the card in place, silently unless asked.
@@ -238,7 +240,7 @@ Rules:
 
 | Moment | What the user sees | Who does it |
 |---|---|---|
-| A call rings, phone in use | **Heads-up call banner**: avatar, name, number; round Answer and Reject, then Silence · Reply with message. It does not time out; a tap expands it to the full call screen | NEOPHONE posts an Urgent Call-style card with STICKY (O1); the shell draws the banner, and the card's other actions are Silence and Reply with message. Answer and Reject are NEOPHONE's own actions until the shell's `SHELL_VERSION` reply has `SHELL_CALL_KEYS` ([protocol 1.22](protocol.md#cards-sticky-and-the-call-styles-keys-o1)); then the shell draws them and they come back as `Notified` 0xA0/0xA1. NEOPHONE calls MODEMD either way |
+| A call rings, phone in use | **Heads-up call banner**: avatar, name, number; round Answer and Reject, then Silence · Reply with message. It does not time out; a tap expands it to the full call screen | NEOPHONE posts an Urgent Call-style card with STICKY (O1); the shell draws the banner, and the card's other actions are Silence and Reply with message (labelled "Message"). Answer and Reject are NEOPHONE's own actions unless the shell's `SHELL_VERSION` reply has `SHELL_CALL_KEYS` ([protocol 1.22](protocol.md#cards-sticky-and-the-call-styles-keys-o1)); the 1.22 shell sets it, draws them, and they come back as `Notified` 0xA0/0xA1. NEOPHONE calls MODEMD either way |
 | A call rings, screen off, locked or on home | the full-screen incoming call (`p2-call-incoming`), as today | the shell keeps `ui.show("phone","call")` for these cases only |
 | In a call, user left the call screen | the **island** (green, time ticking; hold = the shell's Mute · Keypad · Speaker · End, `di-call`) and a Live card in the shade (`nt-shade`). The in-app "Return to call" bar stays | NEOPHONE: ACTIVITY (TP6) + an ONGOING Call card (TP2) |
 | A missed call | a card "2 missed calls · Ben Okafor, +1 555 0123" with Call back · Message (Default channel) | NEOPHONE posts it (TP2); the shell's row goes |
@@ -304,15 +306,15 @@ neoui (Apache, such as neohw) encode with `neoui-proto` and do not link the GPL 
 | TP0 | Docs and canvas boards | done | 2026-11-21 | canvas version 67; this folder |
 | TP1 | Status bar v2 and the shade's first stop | done | 2026-11-26 | neoui#50; Pixel run on image 33 |
 | TP2 | Cards; Phone and Messages post their own | done | 2026-11-27 | TP2a neoui#51 (protocol 1.18); TP2b neoui#61, phone#12 |
-| TP2c | Files' copy job as Progress style | open | 2026-11-27 | needs a Files repin to 1.22 (files is at neoui 4e50da2 = 1.17); files#15 is merged |
-| TP3 | Media session, background playback | open | — | with Files FA9 M1b |
-| TP4 | Channels, banners, DND, Settings pages | done | 2026-11-27 | neoui#61, phone#12 (protocol 1.21, with D9); inline reply deferred |
-| TP5 | Calls in the panel | open | — | uses TP2/TP4 |
-| TP6 | Live island | open | — | not started |
-| TP7 | Control centre and tiles | open | 2026-11-27 | next; its numbers are reserved in protocol.md (TP7 tiles) |
-| TP8 | Lock screen | open | — | replaces Navigation G6 |
-| TP9 | Screen-lock PIN | open | — | after TP8 |
-| POWER | Power menu v2: the full-screen sheet | open | 2026-11-27 | board `sh-power-menu-v2` (O5); the design is in top-panel.md, Power menu v2 |
+| TP2c | Files' copy job as Progress style | done | 2026-12-02 | files#19 `122f204` (repin to 1.22, Progress card + activity); neoui#72 `689e057` (reap ends a dead app's ongoing cards) |
+| TP3 | Media session, background playback | done | 2026-12-02 | neoui#64 `bf9f947` (W1), files#19 `122f204` (FA9 M1b); Files' background play gets its phone run in W4 |
+| TP4 | Channels, banners, DND, Settings pages | done | 2026-12-02 | neoui#61, phone#12 (protocol 1.21, with D9); inline reply neoui#70 `f624ade`, phone#13 `8a1dd4f` |
+| TP5 | Calls in the panel | done | 2026-12-02 | neoui#70 `f624ade` (W2, `SHELL_CALL_KEYS` set), neoui#71 `d0261e6`, phone#13 `8a1dd4f` |
+| TP6 | Live island | done | 2026-12-02 | neoui#70 `f624ade`, neoui#72 `689e057`; producers phone#13, files#19, datetime#2 `80722b3` |
+| TP7 | Control centre and tiles | done | 2026-12-02 | neoui#64 `bf9f947` (W1), neoui#69 `279c0f4` (Pixel-run fixes) |
+| TP8 | Lock screen | done | 2026-12-02 | neoui#70 `f624ade` (W2); replaces Navigation G6 |
+| TP9 | Screen-lock PIN | done | 2026-12-02 | neoui#70 `f624ade` (W2) |
+| POWER | Power menu v2: the full-screen sheet | done | 2026-12-02 | neoui#70 `f624ade` (W2, board `sh-power-menu-v2`, O5); no Recovery button yet (owner-pending, see Power menu v2) |
 <!-- /stages -->
 
 Each phase ends on the Pixel, with neoui host snapshots for every new board and a step in `taps.sh` (run on QEMU virt from US6b).
@@ -325,7 +327,7 @@ Each phase ends on the Pixel, with neoui host snapshots for every new board and 
 | **TP2** | Cards | NOTIFY grows; BLOB, NOTIFY_CLEAR, NotifyGone; sections, swipe to dismiss, Clear all, groups, history; 24 per app. **NEOPHONE** posts missed calls and the ongoing-call card, and the shell's three rows go. **NEOMSG** posts Conversation cards with Mark read. **Files** moves its job to Progress style | 31, 32 / 22 | neoui-proto, neoui, phone, files | a missed call, an SMS and a Files copy show as `nt-shade` cards; a swipe dismisses and the app hears NotifyGone |
 | **TP3** | Media session | MEDIA + Media events; the shade's media card; the home Media card goes live; the volume HUD; `Visible(false)` when the screen goes off (moved from TP1). **Files FA9 M1b:** Files posts the session, keeps playing in the background, and its footer "Stops when you leave Files." changes | 33 / 23 | neoui-proto, neoui, files | a WAV started in Files plays on with Files in the background; pause, next and seek work from the shade and from home |
 | **TP4** | Channels, banners, reply, DND | CHANNEL, importances, the user's override; the heads-up banner (never over a full-screen call or the keyboard's field); inline reply with the shell keyboard; the rate limit; Do not disturb; tone and vibration per importance (`sound.rs`, haptics); Settings pages and the `notify.*`/`n.<app>` keys. **Messages:** Reply, Mark read and Call from the banner and the shade | 34, 35 / 24 | neoui-proto, neoui, phone | an SMS arrives as a banner while Files is open; Reply sends it and Files stays in front; DND holds the banner |
-| **TP5** | Calls in the panel | NEOPHONE posts the incoming call as an Urgent Call-style card with STICKY while the phone is in use; full screen when the screen is off, locked or on home. The shell draws round Answer and Reject; the card's actions are Silence and Reply with message (O1). Urgent calls get past DND | (uses TP2/TP4) | phone, neoui | a call rings over Files as a banner; Answer connects; a call to a locked phone is full screen |
+| **TP5** | Calls in the panel | NEOPHONE posts the incoming call as an Urgent Call-style card with STICKY while the phone is in use; full screen when the screen is off, locked or on home. The shell draws round Answer and Reject; the card's actions are Silence and Reply with message, labelled "Message" (O1). Urgent calls get past DND | (uses TP2/TP4) | phone, neoui | a call rings over Files as a banner; Answer connects; a call to a locked phone is full screen |
 | **TP6** | Live island | ACTIVITY; compact, two, expanded (a Call kind gets the shell's Mute · Keypad · Speaker · End, O1); transient alerts; the order and permission rules; `island.*`. **Producers:** NEOPHONE (the call, `di-call`), the media session (derived), Files (copies), later Clock/DTSRV timers and Browser downloads | 36 / 25 | neoui-proto, neoui, phone, files | in a call, Files shows the green island; a hold gives Mute/Speaker/End; music shows as the circle |
 | **TP7** | Control centre | The second stop; wide tiles; details (Wi-Fi first); edit mode; `shell.tiles`; TILE for apps; only backed tiles show | 37 / 26 | neoui-proto, neoui | `tp-control`, `tp-edit` and `tp-wifi` match on the phone; the order survives a reboot |
 | **TP8** | Lock screen | Shown at screen-on; cards by `notify.lock`; the activity and the media player; swipe to unlock (any edge in Gestures/N9); alarm wake; ringing over the lock screen; Settings → Lock screen | — | neoui, datetime (alarm wake) | the phone wakes into `nt-lock`; an alarm wakes the screen and rings over it |
@@ -488,7 +490,9 @@ Restart · Cancel).
 - **Opens** as today: a 1-s hold of the power key, or ⏻ in the shade.
 - **A full-screen sheet** over a dimmed background, with big round tiles: Power off, Restart, Lock now, Screenshot,
   Airplane, Silent/Vibrate.
-- **Recovery and Fastboot** show only with Developer options on.
+- **Recovery and Fastboot** show only with Developer options on. **Owner-pending:** the built sheet has no Recovery
+  button: the kernel's reboot HAL writes only the "bootloader" reason, and on the A/B Pixel recovery boots `boot_x`,
+  which is NeoSymbian. It needs a kernel reason and the owner's word on what Recovery should mean (neoui#67's notes).
 - **Hold to confirm:** Power off and Restart fill a ring while held; letting go early does nothing.
 - **A swipe down** dismisses it.
 - **Emergency call** sits at the bottom.
