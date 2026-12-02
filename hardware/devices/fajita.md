@@ -486,9 +486,28 @@ Not done: HBM (above 1023), AOD, colour modes, the ESD register check.
   Connected" and 4.160 V. That page's line "Reported by the PMIC · battery profile unverified" is the Pixel's
   wording, which neoui shows on every board.
 
-**Not checked:** whether the battery really charges over time. The average current read 0 mA at 93 %, and the
-10-minute recheck was lost when the 6T dropped off USB. Temperature and current are in the `battery` dump only:
-HAL layout v1 has no field for them.
+**The charging check (2026-12-02, cable in throughout; screen off from 10:16):**
+
+| Time | SOC | Voltage | Average current | Charger phase | HAL state |
+|---|---|---|---|---|---|
+| 10:15:38 | 92 % | 4161 mV | 0 mA | `0x43` | 2 (charging) |
+| 10:17:44 | 92 % | 4161 mV | 0 mA | — | — |
+| 10:25:57 | 92 % | 4162 mV | 0 mA | `0x43` | 2 (charging) |
+
+The battery **holds** on USB: no drop in 10 minutes and no discharge current, even with the screen on. But no
+charge current flows into it either. USB powers the phone while the battery sits idle at 92 %.
+- The gauge's flags `0x100` say charging is allowed, not full and not discharging.
+- The charger's phase `0x43` is FULLON_CHARGE (bits 2:0 = 3) with CC_SOFT_TERMINATE (bit 6) set, and no faults.
+- Linux's `qcom_pmi8998_charger.c` also reports FULLON as charging, so the HAL's state 2 matches Linux.
+- Earlier the same day the phone read 93 %; it dropped to 92 % while it was off USB.
+
+Open (read only, a later step):
+- why no current flows: the float voltage (`FLOAT_VOLTAGE_CFG`, `0x1070`), the fast-charge current (`0x1061`) and
+  the USB input limit that ABL leaves. Android's OnePlus charger driver normally sets these, together with the
+  SMB1355 parallel chargers and Dash. We set none of them.
+- whether a battery well below 92 % does charge.
+
+Temperature and current are in the `battery` dump only: HAL layout v1 has no field for them.
 
 ## Open questions
 
