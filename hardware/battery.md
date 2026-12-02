@@ -4,7 +4,9 @@
 Part of [Hardware](README.md) · Status: done · Updated: 2026-11-20 · Neighbours: [modem](modem.md), [audio](audio.md), [wifi](wifi.md), [gnss](gnss.md), [bluetooth](bluetooth.md)
 
 Target: Pixel 3a XL (bonito), PM660 on SPMI SID 0. The OnePlus 6T fills the same eight words from a bq27541
-fuel gauge over I2C and the PMI8998 charger at SID 2 ([fajita.md](devices/fajita.md), OP9). This extended the thermal
+fuel gauge over I2C and the PMI8998 charger at SID 2 ([fajita.md](devices/fajita.md), OP9). Unlike the Pixel, the 6T **writes** two
+charger registers: ABL leaves its charge current at 0 mA, so its driver sets 1 A (within 2–43 °C) and the USB input
+limit (owner, 2026-12-02; fajita.md OP9). This extended the thermal
 telemetry work of branch `feat/pixel-driver-support` (hardware hub D2). Hardware control remains owned by
 firmware: this driver does not configure charging, kick its watchdog, load a
 battery profile, access gauge SRAM or trigger ADC conversions.

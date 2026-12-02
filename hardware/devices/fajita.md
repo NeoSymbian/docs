@@ -486,26 +486,54 @@ Not done: HBM (above 1023), AOD, colour modes, the ESD register check.
   Connected" and 4.160 V. That page's line "Reported by the PMIC · battery profile unverified" is the Pixel's
   wording, which neoui shows on every board.
 
-**The charging check (2026-12-02, cable in throughout; screen off from 10:16):**
+**Charging (2026-12-02, kernel#52).** On our first image the battery held 92 % on USB at 0 mA: no drain, no
+charge. Reading PMI8998's charger registers gave the cause.
 
-| Time | SOC | Voltage | Average current | Charger phase | HAL state |
+| Register | Left by ABL | Meaning |
+|---|---|---|
+| `0x1061` FAST_CHARGE_CURRENT_CFG | **`0x00`** | charge current **0 mA**: ABL sets this again on every boot |
+| `0x1051` CHGR_CFG2 | `0xc2` | charging is enabled by the hardware pin, which is on (phase FULLON) |
+| `0x1070` FLOAT_VOLTAGE_CFG | `0x73` | 4.3425 V (`(uV − 3487500)/7500 + 1`) |
+| `0x1370` USBIN_CURRENT_LIMIT_CFG | `0x14` | USB input limit 500 mA |
+| `0x1308` APSD result | `0x04` | the Mac's port is a CDP |
+
+Android's OnePlus driver programs the charge current (the live DT's `ibatmax-*`, `op,sw-*`); with no such driver
+it stays 0.
+
+Setting `0x1061` to 1 A from the monitor made the battery take +306 mA at once. PMI8998's own IBATT (`0x41a2/3`)
+agreed with the gauge.
+
+**The fix.** The owner allowed charger writes, conservatively: about 1 A, at most 4.35 V. `fajita_charger.cpp`
+runs `ChargerTick` (`fajita_battery.cpp`) at boot and every 10 s, on its own DFC queue:
+- **charge current:** 1 A (Linux's `qcom_pmi8998_charger.c` caps the OnePlus 6/6T at 1 A too) while the bq27541
+  reads 2–43 °C. It goes back to 0 (ABL's own setting) at ≤ 0 °C or ≥ 45 °C (the DT's warm limit), or when the
+  gauge can't be read, with 2 °C of hysteresis;
+- **USB input limit:** from APSD, 1.5 A for a CDP or DCP, 500 mA for anything else.
+
+These are the only two writes. The float voltage, enable pin, recharge and watchdog stay ABL's, and the SMB1355s and
+Dash are never touched. `shortcut:` there is no step charging or software full detection; the charger hardware
+terminates by itself.
+
+**The run** (screen off, the Mac's USB port):
+
+| Time | SOC | Voltage | Current | Charger phase | HAL state |
 |---|---|---|---|---|---|
-| 10:15:38 | 92 % | 4161 mV | 0 mA | `0x43` | 2 (charging) |
-| 10:17:44 | 92 % | 4161 mV | 0 mA | — | — |
-| 10:25:57 | 92 % | 4162 mV | 0 mA | `0x43` | 2 (charging) |
+| boot | 93 % | — | — | the tick: `0 -> 1000 mA`, input limit `500 -> 1500 mA` | — |
+| 10:53 | 94 % | 4293 mV | +679 mA | TAPER | 2 (charging) |
+| 11:02 | 96 % | 4308 mV | +504 mA | TAPER | 2 |
+| 11:25 | 99 % | 4330 mV | +250 mA | TAPER | 2 |
+| 11:43 | 100 % | 4338 mV | +155 mA | TAPER | 2 |
+| 12:01 | 100 % | 4342 mV | +104 mA | TAPER | 2 |
+| 12:17 | 100 % | 4324 mV | 0 mA | TERMINATE (`0x45`) | **4 (full)**; gauge flag FC |
 
-The battery **holds** on USB: no drop in 10 minutes and no discharge current, even with the screen on. But no
-charge current flows into it either. USB powers the phone while the battery sits idle at 92 %.
-- The gauge's flags `0x100` say charging is allowed, not full and not discharging.
-- The charger's phase `0x43` is FULLON_CHARGE (bits 2:0 = 3) with CC_SOFT_TERMINATE (bit 6) set, and no faults.
-- Linux's `qcom_pmi8998_charger.c` also reports FULLON as charging, so the HAL's state 2 matches Linux.
-- Earlier the same day the phone read 93 %; it dropped to 92 % while it was off USB.
+- It reached 100 % with ABL's 4.3425 V float voltage.
+- The top panel showed the full battery with the bolt.
+- After an unplug and replug, APSD said SDP (`0x1`). The tick set the input limit to 500 mA, and charging resumed
+  at +213 mA to top up.
+- PMI8998's status-2 bit 7 (`0x80`) reads "input current limited", not a fault.
 
-Open (read only, a later step):
-- why no current flows: the float voltage (`FLOAT_VOLTAGE_CFG`, `0x1070`), the fast-charge current (`0x1061`) and
-  the USB input limit that ABL leaves. Android's OnePlus charger driver normally sets these, together with the
-  SMB1355 parallel chargers and Dash. We set none of them.
-- whether a battery well below 92 % does charge.
+Not tested: a cold or hot battery (covered by the host test only), a wall charger (DCP), and charging from low
+SOC.
 
 Temperature and current are in the `battery` dump only: HAL layout v1 has no field for them.
 
