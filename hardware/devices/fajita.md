@@ -138,7 +138,7 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | U6 | UFS: error recovery, own init by default | done | 2026-11-27 | 4 injected faults recovered, data intact (kernel afc16193) |
 | OP7 | C: on UFS | done | 2026-11-27 | C: on `system_b` (2.79 GB); formats only blank space or our own MBR (kernel f762cbec) |
 | OP8 | Panel | open | — | DCS to the S6E3FC2X01 |
-| OP9 | Battery | open | — | bq27xxx gauge, PMI8998 charger |
+| OP9 | Battery | done | 2026-12-02 | bq27541 gauge + PMI8998 charger, read only (kernel#50) |
 | OP10 | Modem | open | — | LLCC slice table, then MSS on OnePlus firmware |
 | OP11 | Wi-Fi | open | — | WCN3990 with OnePlus board data |
 | OP12 | Audio and haptics | open | — | SLIMbus, WCD9340, TFA9894, PMI8998 haptics |
@@ -428,6 +428,39 @@ AUTOFASTBOOT=1500 DTB=…/fajita.dtb neo kernel fajita`.
   Mac (probably /e/OS running; not confirmed); our writes on C: leave it unchanged (hashed before and after).
 
 **Not done:** UNMAP (`shortcut:` in `ufshcd.cpp`), E:, Z: on UFS.
+
+### OP9: battery level and charging state (2026-12-02, kernel#50)
+
+`fajita_variant/specific/fajita_battery.cpp` fills the Pixel's eight battery words (HAL `0x4e1a`,
+[battery.md](../battery.md)), so neoui's top panel, Settings → Battery and Dev tools work unchanged.
+
+- **The gauge:** a TI bq27xxx at I2C 0x55 on QUP SE10 (`0xa88000`). OnePlus marks PMI8998's own gauge
+  `oem,use_external_fg`, so this chip is the real one. ABL leaves SE10 clocked and loaded with I2C firmware, and
+  `I2c_Open` finds it ready. The chip type comes from the DEVICE_TYPE control subcommand: on this 6T, `0x0541`, a
+  bq27541.
+
+  | Chip | temperature | voltage | flags | average current | SOC |
+  |---|---|---|---|---|---|
+  | bq27541 | 0x06 | 0x08 | 0x0a | 0x14 | 0x2c |
+  | bq27411 | 0x02 | 0x04 | 0x06 | 0x10 | 0x1c |
+
+- **The charger:** PMI8998's SMB2 block at SPMI SID 2 (type `0x51`, subtype `0x15`, read on the phone), the same
+  registers as the Pixel's PM660. The present, online, phase and fault logic is copied from the Pixel driver.
+- **Read only:** the one write on the bus is the gauge's DEVICE_TYPE subcommand (`00 01 00`); one function builds
+  every gauge read and refuses any other register. No other I2C address is touched: the SMB1355 chargers at
+  0x08/0x0c and the Dash MCU at 0x26 share the bus. PMI8998 is never written.
+
+**Checked on the 6T** (monitor `battery`):
+- the gauge reads 4160 mV, 22.4 °C, flags `0x100`, SOC 93 %; PMI8998's unprofiled FG reads 4155 mV, within 5 mV;
+- the charger watchdog is off after ABL (`WD_CFG` `0x00`), as on the Pixel, so nothing needs to pet it;
+- the HAL returns valid `0x3f`, present, 93 %, 4 160 000 µV, USB present and online, state 2 (charging);
+- the top panel shows a green 93 % battery with the charging bolt; Settings → Battery shows "Charging · USB
+  Connected" and 4.160 V. That page's line "Reported by the PMIC · battery profile unverified" is the Pixel's
+  wording, which neoui shows on every board.
+
+**Not checked:** whether the battery really charges over time. The average current read 0 mA at 93 %, and the
+10-minute recheck was lost when the 6T dropped off USB. Temperature and current are in the `battery` dump only:
+HAL layout v1 has no field for them.
 
 ## Open questions
 

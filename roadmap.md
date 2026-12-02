@@ -172,7 +172,7 @@ board below, so check the board when they differ.
 | U6 | UFS: error recovery, own init by default | ✅ done | 2026-11-27 | 4 injected faults recovered, data intact (kernel afc16193) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP7 | C: on UFS | ✅ done | 2026-11-27 | C: on `system_b` (2.79 GB); formats only blank space or our own MBR (kernel f762cbec) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP8 | Panel | ⬜ open | — | DCS to the S6E3FC2X01 | [hardware/devices/fajita](hardware/devices/fajita.md) |
-| OP9 | Battery | ⬜ open | — | bq27xxx gauge, PMI8998 charger | [hardware/devices/fajita](hardware/devices/fajita.md) |
+| OP9 | Battery | ✅ done | 2026-12-02 | bq27541 gauge + PMI8998 charger, read only (kernel#50) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP10 | Modem | ⬜ open | — | LLCC slice table, then MSS on OnePlus firmware | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP11 | Wi-Fi | ⬜ open | — | WCN3990 with OnePlus board data | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP12 | Audio and haptics | ⬜ open | — | SLIMbus, WCD9340, TFA9894, PMI8998 haptics | [hardware/devices/fajita](hardware/devices/fajita.md) |
