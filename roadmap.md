@@ -171,7 +171,7 @@ board below, so check the board when they differ.
 | U5 | UFS: guarded writes, C: on `system_b` | ✅ done | 2026-11-27 | guard + wtest; a file survives 3 reboots; 392 MB/s (kernel 18afb83c, 8f21452e) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | U6 | UFS: error recovery, own init by default | ✅ done | 2026-11-27 | 4 injected faults recovered, data intact (kernel afc16193) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP7 | C: on UFS | ✅ done | 2026-11-27 | C: on `system_b` (2.79 GB); formats only blank space or our own MBR (kernel f762cbec) | [hardware/devices/fajita](hardware/devices/fajita.md) |
-| OP8 | Panel | ⬜ open | — | DCS to the S6E3FC2X01 | [hardware/devices/fajita](hardware/devices/fajita.md) |
+| OP8 | Panel | ✅ done | 2026-12-02 | brightness, screen off and wake over DSI0 DCS (kernel#51) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP9 | Battery | ✅ done | 2026-12-02 | bq27541 gauge + PMI8998 charger, read only (kernel#50) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP10 | Modem | ⬜ open | — | LLCC slice table, then MSS on OnePlus firmware | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP11 | Wi-Fi | ⬜ open | — | WCN3990 with OnePlus board data | [hardware/devices/fajita](hardware/devices/fajita.md) |

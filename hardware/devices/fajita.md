@@ -137,7 +137,7 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | U5 | UFS: guarded writes, C: on `system_b` | done | 2026-11-27 | guard + wtest; a file survives 3 reboots; 392 MB/s (kernel 18afb83c, 8f21452e) |
 | U6 | UFS: error recovery, own init by default | done | 2026-11-27 | 4 injected faults recovered, data intact (kernel afc16193) |
 | OP7 | C: on UFS | done | 2026-11-27 | C: on `system_b` (2.79 GB); formats only blank space or our own MBR (kernel f762cbec) |
-| OP8 | Panel | open | — | DCS to the S6E3FC2X01 |
+| OP8 | Panel | done | 2026-12-02 | brightness, screen off and wake over DSI0 DCS (kernel#51) |
 | OP9 | Battery | done | 2026-12-02 | bq27541 gauge + PMI8998 charger, read only (kernel#50) |
 | OP10 | Modem | open | — | LLCC slice table, then MSS on OnePlus firmware |
 | OP11 | Wi-Fi | open | — | WCN3990 with OnePlus board data |
@@ -428,6 +428,34 @@ AUTOFASTBOOT=1500 DTB=…/fajita.dtb neo kernel fajita`.
   Mac (probably /e/OS running; not confirmed); our writes on C: leave it unchanged (hashed before and after).
 
 **Not done:** UNMAP (`shortcut:` in `ufshcd.cpp`), E:, Z: on UFS.
+
+### OP8: panel brightness, screen off and wake (2026-12-02, kernel#51)
+
+The Pixel's D2 ([hardware README](../README.md)) again, with the 6T's panel commands. neoui's brightness slider,
+Power key and screen timeout use the generic display HAL (`a64_display.cpp`), so only the two board parts are new:
+- **`sdm845_assp/qcom_dsi.cpp`:** a copy of the Pixel's DCS writer over DSI0's command DMA. Read on the 6T: DSI0 is
+  v2.2 (`HW_VERSION` `0x20020001`), and ABL leaves it in command mode (CTRL `0x1f5`), as on the Pixel. ABL's packet
+  page is `0x9c0e1000` (DMA_BASE at handoff), outside our kernel bank and heap. The DSI DMA reads through the SMMU, so
+  we reuse that page (on the Pixel, a page elsewhere did nothing).
+- **`fajita_variant/specific/panel_s6e3fc2x01.cpp`:** the sequences come from the phone's device tree
+  (`dsi_samsung_s6e3fc2x01_cmd`):
+  - brightness: DCS `51`, 10 bits, high byte first (`bl_ctrl_dcs`, levels 1–1023);
+  - off: the DT's off-command as it is. `28`, then a vendor write (`b0 50`, `b9 82`), then `10`, then another
+    (`b0 05`, `f4 01`), 150 ms;
+  - wake: sleep out `11`, TE on `35 00`, display on `29`;
+  - every standard command sits inside Samsung's key pair `9f a5 a5` … `9f 5a 5a`;
+  - supplies (`pm8998_l14`, VCI GPIO 26) and reset (GPIO 6) stay ABL's;
+  - `shortcut:` wake doesn't resend the DT's vendor init: sleep-in keeps the panel's registers while its supplies
+    stay on. Send the full on-command if wake ever shows wrong colours.
+
+**Checked on the 6T:**
+- monitor `panel bright 5` / `1023` / `400` visibly change the screen;
+- `panel off` goes black and `panel on` brings the UI back; ten off/on cycles all return 0;
+- the Power key turns the screen off and on, and touch works after;
+- the Settings brightness slider works;
+- no faults and no DMA timeouts in the log.
+
+Not done: HBM (above 1023), AOD, colour modes, the ESD register check.
 
 ### OP9: battery level and charging state (2026-12-02, kernel#50)
 
