@@ -141,7 +141,7 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | OP9 | Battery | done | 2026-12-02 | bq27541 gauge (read only) + PMI8998 charger: 1 A FCC, ICL from APSD; 94 → 100 % (kernel#50, #52) |
 | OP10 | Modem | done | 2026-12-03 | LTE registration, calls and SMS both ways (kernel#53); no call audio until OP12 |
 | OP11 | Wi-Fi | done | 2026-12-03 | WPA2 join, DHCP and ping over Wi-Fi beside LTE (kernel#54, neohw#25) |
-| OP12 | Audio and haptics | active | — | a: ADSP, b: vibration (kernel#55, neohw#26), c: SLIMbus + WCD9340 (kernel#56, neohw#27) done; next d: call audio, e: speaker (capped) |
+| OP12 | Audio and haptics | active | — | a: ADSP, b: vibration (kernel#55, neohw#26), c: SLIMbus + WCD9340 (kernel#56, neohw#27), d: call audio (kernel#57, neohw#28) done; next e: speaker (capped); open: a Wi-Fi start crash |
 | OP13 | Install | open | — | A/B install on UFS: the owner's call |
 | OP14 | USB-C headphones | open | — | FSA4480 switch + WCD9340 headset detection (no 3.5 mm jack on the 6T) |
 <!-- /stages -->
@@ -677,6 +677,38 @@ The owner's rules for this stage (2026-12-03):
   - value elements, with the codec's 16-bit registers paged through 0x800.
 - **Result, on the first boot:** **WCD934x chip ID major 0x108, minor 0x1**. The monitor's `audio slim [start | rd
   REG]` shows the state and reads registers.
+
+**OP12d, call audio (kernel#57, neohw#28, build#81):**
+- **Earpiece:** SLIMBUS_0_RX (0x4000) → the codec's RX0, port 16, channel 144 → RX INT0 → class-H → EAR PA.
+- **Mic:** the handset mic AMIC4 (MIC BIAS1 at 2.7 V) → ADC4 → DEC7 → TX7, port 7, channel 135 → SLIMBUS_0_TX (0x4001).
+- **Format:** 48 kHz, 16-bit, mono, both ways.
+- **Kernel:**
+  - `fajita_audio.cpp`: the codec's bring-up, clocks, routes and paths, plus the interface device's port registers
+    (paged by 0x400);
+  - `qcom_slim_ngd.cpp` `Slim_Channel`: CONNECT_SINK/SRC, DEF_ACT_CHAN (client 0x0f, the 48 kHz isochronous bytes
+    0x24 0x20 0x83), RECONFIG_NOW. Each is ACKed, and accepted on the first try.
+- **AUDIOD:** the ADSP's ports per board (`apr` `Audio::slim`). The codec probe answering 2 selects SLIMBUS_0 with
+  AFE_PARAM_ID_SLIMBUS_CONFIG and no TDM clocks. The ports start first, then the codec and its channels, as in
+  Linux.
+- **Start-up:** the kernel's side of the SLIMbus starts at the first audio use (the ADSP still powers the bus at
+  boot).
+- **The owner's calls:** the far end is heard in the earpiece, the 6T's mic is heard, and Mute works. The loudspeaker
+  waits for OP12e.
+- Facts are in `private/fajita/op12/op12d-spec.md` (Linux wcd934x, wcd-clsh-v2, q6afe and slimbus; OnePlus's
+  downstream; the postmarketOS fajita UCM).
+
+**Open: the Wi-Fi start crash (since 2026-12-03 ~12:30).**
+- **What happens:** about 30 s into a RAM boot, during WIFID's first MSA assign (or just after MSA_INFO), the SoC
+  resets into Qualcomm crash-dump mode (`QUSB_BULK`). That happens although download mode is switched off at boot,
+  so it is a secure-side fatal.
+- **How often:** about half of the boots since then, the morning's OP12b image included (it had passed 3/3 boots
+  before).
+- **Without WIFID:** no crash on the one boot tried.
+- **Not the cause:**
+  - the codec's SLIMbus side (it now starts later);
+  - stale MSA contents (the MSA is now zeroed before the assign).
+- **Next:** boots with the ADSP not started, the main change since the clean runs. Each crash needs a Power + Volume
+  Down reset.
 
 ## Open questions
 
