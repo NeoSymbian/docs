@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Kernel modernization roadmap
 
-Part of [Kernel](README.md) · Status: plan · Updated: 2026-11-28
+Part of [Kernel](README.md) · Status: plan · Updated: 2026-12-03
 
 Plan date: 2026-11-09. A proposed implementation program based on the
 [source assessment](audits/2026-11-09/assessment.md) and the [issue register](issues.md) (34 items then).
@@ -12,21 +12,32 @@ applicable KRN issue. The [issue register](issues.md) records fixes and remainin
 
 ## Neo EPOC delivery
 
-The release target is QEMU virt and physical bonito. Every row below is planned. Use the local checkout
-(`kernel a83641ae`, pinned by `build fb57917`) for the working baseline and identify comparisons against
-the newer diagram snapshot (`kernel 563d7a77`, pinned by cached `build cb958a2`). Record the actual pair
-used in each run. Sargo and fajita keep independent build and device evidence.
+The release target is QEMU virt and physical bonito. Every row below is planned. NEK0 records the baseline
+pair; at the time of writing build main `6353a4d2` pins kernel `b530091e`. Line links in these docs are pinned
+to the commit they were checked at (`a83641ae`, `563d7a77`, `b6e11f53`). Record the actual pair used in each
+run. Sargo and fajita keep independent build and device evidence.
+
+The build-side work is in [builds/migration.md](../builds/migration.md): NB1 (kernel CI, honest runner) and NB2
+(reproducible stamps, link map, unique object names) are NEK0's deliverables, and NB4 (the pin check) lands
+before NEK2 moves any path.
 
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
-| NEK0 | Reproducible baseline | open | 2026-11-28 | KM0, KRN-022. Capture Classic workload, source selection, image hashes, expected counts and negative runner controls |
+| NEK0 | Reproducible baseline | open | 2026-11-28 | KM0, KRN-022. Delivered by NB1 (runner, kernel CI), NB2 (stamps, map, object names) and BLD0 (inventory); closes when those are done and the Classic workload, image hashes, expected counts and negative runner controls are captured |
 | NEK1 | Read-only disk discovery and durable I/O | open | 2026-11-28 | KM1, KRN-007–010. Extract one MBR classifier. Verify zero probe writes and device flush errors through existing F32 APIs |
-| NEK2 | Board, driver and user-service ownership | open | 2026-11-28 | KM4/5, KRN-026. Fix source and object selection, move each component once, share Qualcomm controller code and confirm boot parity |
-| NEK3 | Allocator capacity, high physical RAM and memory pressure | open | 2026-11-28 | KM2/3, KRN-014/033. Retire the boot clamp. Prove more than 2 GiB allocatable and use of frames above 4 GiB |
-| NEK4 | LP64 kernel with Classic E32 | open | 2026-11-28 | KM2/3, KRN-011/012/019/033. Boot the unchanged user ROM and exercise Frozen Bubble, X-plore and cancelled IPC |
+| NEK2 | Board, driver and user-service ownership | open | 2026-11-28 | KM4/5, KRN-026. After NB2 and NB4. Explicit source selection, move each component once, share Qualcomm controller code and confirm boot parity |
+| NEK3a | High physical frames on the ILP32 kernel | open | 2026-12-03 | KM2/3, KRN-014. Frames above 4 GiB usable, total still under the 2 GiB clamp; gate: patterns hold in frames above 4 GiB, bonito reports about 2,047 MB |
+| NEK3b | Retire the 2 GiB clamp | open | 2026-12-03 | KM2/3, KRN-033. 64-bit RAM accounting and Classic saturation; gate: more than 2 GiB committed |
+| NEK4a | LP64 nanokernel | open | 2026-12-03 | KM3. nkernsa at SMP 1/2/8 on QEMU prints `failures: 0x0` and QEMU exits 0; then on bonito |
+| NEK4b | LP64 ekern, no user side | open | 2026-12-03 | KM2/3, KRN-011/012. The `USERSIDE=0` image prints the a32test `[user] PASS` line at SMP 1/2/8 |
+| NEK4c | LP64 ekern with the unchanged Classic ROM | open | 2026-12-03 | KM2/3, KRN-019/033. `test-fshell-qemu: PASS`, STDTEST 7 ok ×3, `e32-hashes.txt` identical to the ILP32 build's; boot time, free RAM and IPC round trip within budget of the NEK0 baseline |
+| NEK4d | LP64 on bonito | open | 2026-12-03 | KM4. RAM boot: UI up, modem registers, Frozen Bubble and X-plore run, cancelled IPC |
 | NEK5 | Native ELF64 alongside Classic | open | 2026-11-28 | KM2/3. Prove image identity, shared libraries, mixed-ABI IPC, native pointers above 4 GiB and Rust linkage |
-| NEK6 | Phone storage, USB and POSIX userland | open | 2026-11-28 | KM1–4. Migrate and restore both volumes, transfer a file above 4 GiB and exercise native fork, exec and job control |
+| NEK6a | ext4 and known folders | open | 2026-12-03 | KM1. Migrate and restore both volumes, a file above 4 GiB; gate: the storage release evidence in filesystem.md |
+| NEK6b | USB modes | open | 2026-12-03 | KM4, KRN-027. First step can start now: the host enumerates ACM on 20 consecutive installed cold boots; then usb-modes.md acceptance |
+| NEK6c | Native spawn, exec, wait, signals and job control | open | 2026-12-03 | KM3. A native `sh` with pipelines and job control from NeoTerm, on spawn only (no fork in pipelines, subshells or command substitution) |
+| NEK6d | fork with copy-on-write | open | 2026-12-03 | KM3. The fork scenarios in posix.md |
 | NEK7 | Supported release | open | 2026-11-28 | KM0–6. Independent review of release manifests, board-specific results, soaks, power, trust and recovery |
 <!-- /stages -->
 
@@ -81,6 +92,8 @@ record the owner and evidence for each change. Independent source review can pro
 
 ## KM0: Reproducible baseline and trustworthy gates
 
+Done so far (from the roadmap board before NEK): KRN-022 still open (no marker exits 0); Syborg CI gone, `virt` CI runs the user-side tests.
+
 **Owner:** build/test infrastructure, with kernel reviewer. **Primary issue:** KRN-022.
 **Dependencies:** none. Blocks acceptance claims for later work.
 
@@ -101,6 +114,8 @@ gate failure fails; a real completed suite passes only after its failure/skip co
 link map, build/census logs, serial log, test manifest/results and image hashes together.
 
 ## KM1: Preserve persistent data and repair honestly
+
+Done so far (from the roadmap board before NEK): nothing yet; KRN-007–010 open, C: and E: still `FS_FORMAT_CORRUPT` in `estart.txt`.
 
 **Owner:** legacy F32/filesystem and media integration. **Primary issues:** KRN-007, KRN-008, KRN-009, KRN-010.
 **Dependencies:** KM0 for result recording; source proofs/fixtures can start immediately.
@@ -125,6 +140,8 @@ Phone write/power-cut work follows the existing [filesystem gates](../storage/fi
 constraints; keep its acceptance evidence separate.
 
 ## KM2: Restore least privilege and end-to-end trust
+
+Done so far (from the roadmap board before NEK): KRN-003 in part: seeded secure RNG (kernel c2b9c6e7).
 
 **Owner:** kernel security/IPC, crypto, build/release and DMA specialists.
 **Primary issues:** KRN-001–006, KRN-011–016, KRN-021.
@@ -159,6 +176,8 @@ remain deferred with its residual address exposure documented.
 
 ## KM3: Time, concurrency, VM and legacy ABI correctness
 
+Done so far (from the roadmap board before NEK): user FP/NEON (kernel#19), global-page TLB fix (kernel#36); KRN-017/018/020/033 open.
+
 **Owner:** scheduler/VM/architecture maintainers. **Primary issues:** KRN-017–020, KRN-033, KRN-036.
 **Dependencies:** KM0; coordinated boundary contracts from KM2. Timer work precedes tickless/power changes.
 
@@ -184,6 +203,8 @@ with mixed SMP/IPC/VM/I/O and all skips counted. A shorter focused run is develo
 
 ## KM4: Independent hardware lifecycle and recovery
 
+Done so far (from the roadmap board before NEK): KRN-029 fixed; modem restart fixed with follow-ups (KRN-037); USB after an installed cold boot open (KRN-027).
+
 **Owner:** board/SoC drivers and modem/audio services.
 **Primary issues:** KRN-024, KRN-027, KRN-029, KRN-030, KRN-032, KRN-037.
 **Dependencies:** KM1–KM3, particularly timer, DMA, trust and crash contracts.
@@ -206,6 +227,8 @@ did not access or write the phone. Existing filesystem/modem write gates remain 
 
 ## KM5: Measured performance and maintainable board support
 
+Done so far (from the roadmap board before NEK): KRN-031 fixed (QEMU screenshot); KRN-025/026/028/035 open.
+
 **Owner:** subsystem maintainers with performance/test support.
 **Primary issues:** KRN-025, KRN-026, KRN-028, KRN-031, KRN-035.
 **Dependencies:** correctness gates for each affected subsystem; power baselines from KM4.
@@ -225,6 +248,8 @@ do not establish that result. Leave unmeasured optimizations deferred. None of t
 metadata flushes, validation, fairness, isolation or failure handling to improve a benchmark.
 
 ## KM6: Complete legacy audits and operate a supported release
+
+Done so far (from the roadmap board before NEK): nothing yet; KRN-023/034 open.
 
 **Owner:** release/security, legacy subsystem owners and product maintainers.
 **Primary issues:** KRN-023, KRN-034. **Dependencies:** applicable KM0–KM4 gates and chosen performance targets.
@@ -305,7 +330,7 @@ before publication without discarding private diagnostic evidence.
 
 ## First implementation batch
 
-1. Fix runner outcome validation and establish a clean, pinned test candidate (KRN-022). Capture the per-board
+1. Fix runner outcome validation and establish a clean, pinned test candidate (KRN-022; NB1, NB2). Capture the per-board
    source and binary manifests before moving files.
 2. Extract one read-only MBR classifier with disposable fixtures and separate explicit provisioning.
    Remove automatic formatting from ordinary persistent boot, fix both recovery error layers (KRN-007/008/009)

@@ -62,7 +62,7 @@ with acceptance criteria in KM0–KM6. [Delivery and acceptance](modernization.m
 | M1 | nkernsa clean on the phone | done | 2026-11-06 | Pixel: whole suite failures 0x0, skmpar too; rare QEMU-only failures are KRN-018 |
 | M2 | Full kernel (ekern) on QEMU and the phone | done | 2026-11-06 | ekern-backend M4.2–M4.7: 8 CPUs, user mode, 2010 user side; NEK0 qualifies e32test groups |
 | M3 | The 2010 user side boots | done | 2026-11-06 | eshell on the phone screen (7f63ec2), then neoui as the shell (366f63d) |
-| M4 | Performance | active | 2026-11-26 | done: big.LITTLE balancing, DTB RAM map, CPU boost HAL (kernel#44); open: tickless idle, governor, 64-bit TPhysAddr |
+| M4 | Performance | active | 2026-11-26 | done: big.LITTLE balancing, DTB RAM map, CPU boost HAL (kernel#44); open: tickless idle, governor (64-bit TPhysAddr moved to NEK3) |
 <!-- /stages -->
 
 ## Documents

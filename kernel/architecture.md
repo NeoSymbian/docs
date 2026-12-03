@@ -88,7 +88,7 @@ compared with the SDM670 copy. They are not alone: 25 files (2,567 lines) are by
 `sdm670_assp` and `sdm845_assp` at `b6e11f53` (`qcom_adsp.h`, `qcom_dsi.h`, `qcom_glink.{cpp,h}`, `qcom_ipa.h`,
 `qcom_llcc.h`, `qcom_mss.h`, `qcom_pas.{cpp,h}`, `qcom_qmp.{cpp,h}`, `qcom_rpmh.h`, `qcom_scm.{cpp,h}`,
 `qcom_smem.{cpp,h}`, `qcom_smmu.{cpp,h}`, `qcom_smp2p.{cpp,h}`, `qcom_spmi.h`, `qcom_telhal.h`, `qcom_telmon.cpp`,
-`qcom_tsens.h`, `qcom_wcn3990.h`), and 17 more exist in both with differences. Move the identical ones to
+`qcom_tsens.h`, `qcom_wcn3990.h`), and 17 more exist in both with differences (18 after kernel#54 added `qcom_wcn3990.cpp`). Move the identical ones to
 `platform/qcom/common` first, as a path-only change. Consolidate one SMMU core and one DWC3 core in `drivers/iommu/smmu/`
 and `drivers/usb/dwc3/`. Keep SoC-specific resources, PHY and clock setup, interconnect votes, and stream
 configuration with their platforms. Check the selected providers on both SoCs. Validate available hardware
