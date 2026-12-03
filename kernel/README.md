@@ -5,7 +5,9 @@ Part of [the docs](../README.md) · Status: active · Updated: 2026-11-28
 
 **Running today.** The port of the 2010 SMP EKA2 kernel (kernelhwsrv `201043_12`) runs AArch64 code with
 32-bit pointers (ILP32). Its C++ and assembly kernel hosts AArch32 Symbian programs. Rust already runs in
-user space. The project has no qualified freestanding Rust build for the ILP32 kernel.
+user space. No Rust runs in the kernel yet: ILP32 Rust builds with a custom target (the 2026-11-21
+[study](../user-side/user-side-smp.md#parked-a-64-bit-user-side)), but that target is tier 3, GCC 15 deprecated
+ILP32 and the image has no ILP32 libgcc/libsupc++. The owner chose LP64 (2026-11-28, confirmed 2026-12-03).
 
 **Neo EPOC release target.** Evolve EKA2 into an LP64 kernel that runs native ELF64 and unchanged Classic E32
 programs together. Users get one Phone storage location, large-file support, selectable USB modes and a native

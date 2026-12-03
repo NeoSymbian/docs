@@ -17,11 +17,11 @@ How this page works:
 
 | Decision | Made by | Choice |
 |---|---|---|
-| Kernel | owner, 2026-11-28 | Current EKA2 runs AArch64 ILP32. Neo EPOC targets LP64 with Classic E32 and native ELF64 on QEMU and bonito. [Delivery milestones](kernel/modernization.md#neo-epoc-delivery) |
+| Kernel | owner, 2026-11-28 (confirmed 2026-12-03) | Current EKA2 runs AArch64 ILP32. Neo EPOC targets LP64 with Classic E32 and native ELF64 on QEMU and bonito: GCC 15 deprecated ILP32, Rust ILP32 is tier 3 only, and cores from 2022 on have no AArch32 EL0. High RAM (NEK3) comes first, on ILP32. [Delivery milestones](kernel/modernization.md#neo-epoc-delivery) |
 | User side | owner | The 2010 Symbian user side at AArch32 EL0, built as one ARMv8-A AArch32 softfp flavour ([user-side/](user-side/README.md), US2–US5); old ARMv5/v6 S60 apps run unchanged. |
 | UI | owner | A new Rust UI server (neoui, Slint software renderer) replaces the window server; system apps are Rust ([neoui-shell/](neoui-shell/README.md)). |
 | Old apps | owner (2026-11-14) | Unmodified S60 `.sis` apps run in one guest window server inside neoui ([user-side/legacy.md](user-side/legacy.md)). |
-| Driver language | owner, 2026-11-28 | Current privileged drivers use C++ and assembly. User-side services already use Rust. Qualify freestanding LP64 Rust and replace bounded kernel components after parity and timing tests. [Rust design](kernel/design/rust.md) |
+| Driver language | owner, 2026-11-28 (confirmed 2026-12-03) | Current privileged drivers use C++ and assembly; user-side services use Rust. Kernel Rust is qualified on LP64 (`aarch64-unknown-none-softfloat`, tier 2), then replaces bounded kernel components after parity and timing tests. ILP32 Rust works through a custom target (2026-11-21 study) but is not the plan. [Rust design](kernel/design/rust.md) |
 | Hardware reference | lead | Mainline Linux, postmarketOS and freedreno are read for register layouts and behaviour only; no code is copied (GPL vs EPL/Apache). |
 | Release gates | audit (2026-11-09) | A supported release also needs the modernization gates KM0–KM6 ([kernel/modernization.md](kernel/modernization.md)). |
 

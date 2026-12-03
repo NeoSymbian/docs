@@ -37,6 +37,20 @@ Keep the Classic `TMemoryInfoV1` layout, HAL attributes and export ordinals. Con
 - **Reporting boundaries.** Check Classic and full-width values immediately below, at and above the 2 GiB signed boundary using page-aligned fixtures. Confirm the Classic results saturate while internal counters continue to track actual allocations. Boot the existing Classic ROM and check the HAL values through its unmodified client.
 - **Allocator regressions.** Exercise holes, exhausted ASIDs, pin/unpin during process exit, remote TLB invalidation, reclaim and OOM under 1/2/8-CPU QEMU workloads.
 
+## Size of the LP64 change
+
+Counted at kernel `b6e11f53` (rough grep counts, 2026-12-03), to plan NEK4:
+
+- `e32def.h` L589–590 hard-codes `T_UintPtr` and `TUintPtr` as `TUint32`, and `TLinAddr` follows (L844). These
+  headers are shared with the Classic user side, so the kernel-side and Classic pointer types must split before
+  anything else widens. [e32def.h](https://github.com/NeoSymbian/kernel/blob/b6e11f53/kernel/eka/include/e32def.h#L589-L590)
+- `TLinAddr` appears 204 times in the portable kernel, 533 in the flexible memory model and 38 in the baseport;
+  explicit `(TLinAddr)` casts 65, 106 and 17. `(TInt|TUint|TUint32)` casts: 298, 60 and 385, most of them not
+  pointers; about 13 are plain pointer-to-int casts such as the message handle (`sipc.cpp` L55).
+- 189 files and about 39k lines live under `*/arm64/` (31k of them in `baseport/arm64`, about 7.9k kernel-side),
+  with 925 lines of `.S` and 38 C++ files with inline asm.
+- The build uses `-mabi=ilp32` and `ld -m aarch64linux32` (`ekern-census.sh`, `build-ekern.sh`).
+
 ## Bring up LP64 with the Classic ROM
 
 Build EKERN as LP64 while keeping the existing AArch32 E32 loader, DLLs and SDK fixtures. Classify every pointer-to-integer conversion and assembly-visible field. Generate or verify offsets against the target compilation. Freeze the Classic sizes, alignment, register frames, E32 ordinals, descriptor headers, exception return frame, and calling convention using layout probes compiled with the Classic toolchain. Preserve existing soft-float calling conventions and tested FP state across preemption. Restrict Classic threads to cores that can return to AArch32 EL0. Reject Classic launch if that set is empty. [Current exception dispatch](https://github.com/NeoSymbian/kernel/blob/a83641aedc987154522818a749218742bdd43aac/kernel/eka/kernel/arm64/a64e_exc.cpp#L360) · [Historical port map](../port-map.md)

@@ -38,7 +38,9 @@ used in each run. Sargo and fajita keep independent build and device evidence.
 - NEK2 fixes source selection and object identity, then moves each component directly to its final owner.
   Capture build and ABI parity for each move. Share Qualcomm SMMU and DWC3 code before extending USB modes.
   Require explicit IRQ, CPU readiness and DMA dependencies. [Repository and driver architecture](architecture.md)
-- NEK3 qualifies allocator capacity and high physical addresses independently of user pointer width. NEK4 first runs Classic on
+- NEK3 qualifies allocator capacity and high physical addresses independently of user pointer width. Land it on
+  the ILP32 kernel first: the flexible memory model already reaches pages through temporary mappings, and a
+  64-bit `TPhysAddr` with bank-indexed metadata gives bonito its other 2 GB without waiting for NEK4. NEK4 first runs Classic on
   LP64, then NEK5 introduces native ELF64. Compare both ABIs at service boundaries and qualify each Rust
   replacement separately. [Memory and ABI](design/memory-and-abi.md) · [Rust](design/rust.md)
 - NEK6 joins three independently evidenced deliverables. F32 exposes the same personal files to Classic, Files
