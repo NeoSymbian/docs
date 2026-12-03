@@ -140,7 +140,7 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | OP8 | Panel | done | 2026-12-02 | brightness, screen off and wake over DSI0 DCS (kernel#51) |
 | OP9 | Battery | done | 2026-12-02 | bq27541 gauge (read only) + PMI8998 charger: 1 A FCC, ICL from APSD; 94 → 100 % (kernel#50, #52) |
 | OP10 | Modem | done | 2026-12-03 | LTE registration, calls and SMS both ways (kernel#53); no call audio until OP12 |
-| OP11 | Wi-Fi | open | — | WCN3990 with OnePlus board data |
+| OP11 | Wi-Fi | done | 2026-12-03 | WPA2 join, DHCP and ping over Wi-Fi beside LTE (kernel#54, neohw#25) |
 | OP12 | Audio and haptics | open | — | SLIMbus, WCD9340, TFA9894, PMI8998 haptics |
 | OP13 | Install | open | — | A/B install on UFS: the owner's call |
 <!-- /stages -->
@@ -555,7 +555,7 @@ doorbell bit is the same as the Pixel's, and so are SMEM, QMP, IPA and the SMP2P
 | ADSP doorbell bits (GLINK, SMP2P) | 24, 26 | **8, 10** (24/26 are the SLPI's on SDM845) |
 | LLCC | sdm670 table, 2 banks | **sdm845 table, 18 slices, 4 banks.** Linux's `skip_llcc_cfg` only skips the secure DIS_CAP_ALLOC/PCB_ACT writes, so ATTR0/1 and activation run as on the Pixel. The modem's slice read 0 before (unprogrammed). |
 | SMEM 134 board record | written (Google's `modemsmem`) | not written: OnePlus's tree has none, ABL leaves none, and the modem runs without it |
-| Wi-Fi supplies, WCN3990 driver | voted at modem boot | OP11 (weak stubs until then) |
+| Wi-Fi supplies, WCN3990 driver | voted at modem boot | OP11: PM8998 rails, the same driver |
 
 The firmware is on the UFS, not the eMMC. The partitions are now found by GPT name on any LUN, read only:
 `ufshcd.cpp` `Ufs_FindPart`/`Ufs_ReadPart`, and the monitor command `blk part NAME`. The write path and `blk lun` are
@@ -592,7 +592,44 @@ The EFS sizes match HWHUB's `PART_SIZES`. The modem's EFS writes stay in rmtfs R
 - **Operator name:** the 2019 firmware's own table names 283-01 "Beeline AM" (now Team). MODEMD prefers that long
   name over the SIM's SPN. A MODEMD change is needed, and it affects the Pixel too.
 - **Mobile data** through IPA is not built (as on the Pixel).
-- **Wi-Fi:** the modem's WLAN domain asks for `wlanmdsp.mbn` over TFTP and is refused (OP11).
+- **Wi-Fi:** the modem's WLAN domain asks for `wlanmdsp.mbn` over TFTP and is refused (fixed in OP11).
+
+### OP11: Wi-Fi (2026-12-03, kernel#54, neohw#25)
+
+The Pixel's Wi-Fi stack runs unchanged on the 6T. The 6T's live DTB (`qcom,icnss@18800000`) has the same WCN3990 block,
+CE interrupts (SPI 0x19e–) and SMMU stream (0x40/1), so `sdm845_assp/qcom_wcn3990.cpp` is a plain copy. What differs:
+
+| | Pixel (SDM670) | 6T (SDM845) |
+|---|---|---|
+| Supplies (RPMh votes before the modem boots) | PM660 `ldoa5`/`9`/`6`/`19` | **PM8998 `ldoa5` 800 mV, `ldoa7` 1800, `ldoa17` 1304, `ldoa25` 3300**; `rfclka2` on both |
+| `wlanmdsp.mbn` (TFTP from the modem) | `/readonly/vendor/firmware/` = vendor_a | **`/readonly/vendor/firmware_mnt/image/`** = modem_a `IMAGE/` (OnePlus's mount of the `modem` partition); HWHUB maps it |
+| Board data | vendor_a `firmware/bdwlan-bonito.bin` | **modem_a `IMAGE/BDWLAN.BIN`**: the firmware reports board 0, and there is no `BDWLAN.B00` (files `.B15`, `.B30`–`.B3F` are there too); WIFID falls back to FwRead |
+| MSA carve-out | 0x94d00000 | **0x8df00000**: WIFID asks the kernel (WlanMsa op 2) and keeps 0x94d00000 when the op is missing |
+| Firmware | | WLAN.HL.2.0.c8-00041 (2019-07-12), chip 0x30214, WMI ABI 1.0.0.570, 2 RF chains |
+
+**Run** (RAM boot, `private/fajita/op11/b.log`):
+- the four rails and `rfclka2` vote 0;
+- the modem runs and registers on LTE as in OP10;
+- TFTP serves `IMAGE/WLANMDSP.MBN` (3 MB);
+- WLFW goes through MSA, board data, cal and mission mode;
+- the copy engines, HTC and WMI reach READY, the HTT rx ring is up, CE interrupts serve, and the first scan lists 20
+  networks on 2.4 and 5 GHz.
+
+**Owner:** joined their WPA2 network in Settings. WIFID's 4-way handshake completed, NEONET got `192.168.3.66/24`
+(gateway .1), and ping from atlas answered 5/5. At 570 s the status bar shows LTE and Wi-Fi together, with no modem
+recovery.
+
+**The image:** the 6T workspace now takes heronbat's Rust libraries (every main, 2026-12-02; HWHUB and WIFID from
+the op11 branch), plus NEOSET for the Wi-Fi join. With those, the ROFS ramdisk was 47 MB, past ABL's ~35 MB, and
+`fastboot boot` hung silently. That hang also marked slot a unbootable, and ABL switched the active slot to b (the
+owner's OS on slot a no longer booted; `fastboot set_active a` restored it). The fix was to leave Calendar, Clock,
+Kit, Classic apps and Terminal out of the 6T's list, which gives a 31.9 MB ramdisk and a 50 MB boot image. **After a
+boot that hangs, check `fastboot getvar current-slot` and the `slot-unbootable` flags.**
+
+**Open:**
+- fshell (`phone.py sh`) doesn't answer on this image, so a NEOGET download over Wi-Fi isn't measured yet.
+- Board data: the firmware says board 0, so the generic `BDWLAN.BIN` is used. Which of OnePlus's `.Bxx` files fits
+  the 6T, and its regulatory domain, is still to check.
 
 ## Open questions
 
