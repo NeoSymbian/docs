@@ -42,7 +42,7 @@ Every stage ID has one owning document; its status lives in that document's `sta
 |---|---|---|
 | M1–M4, H0–H6, U1–U4, P1–P5 | [kernel/](kernel/README.md) (M); [history/roadmap-log-2026-11.md](history/roadmap-log-2026-11.md) (H, U, P) | The first roadmap's tracks. Roadmap M2 = ekern-backend's steps M4.2–M4.7; roadmap M4 = performance |
 | NEK0–NEK7 | [kernel/modernization.md](kernel/modernization.md#neo-epoc-delivery) | Neo EPOC delivery milestones. KM0–KM6 define the acceptance criteria |
-| BLD0–BLD5 | [builds/migration.md](builds/migration.md) | Neo Builder implementation, release qualification and retirement of the original build repo |
+| NB1–NB5, BLD0–BLD5 | [builds/migration.md](builds/migration.md) | NB: fixes to `neo` and the build repo, first; BLD: Neo Builder, release qualification and retirement of the original build repo, parked after NB |
 | KRN-001… | [kernel/issues.md](kernel/issues.md) | Findings; their fixes are recorded in [known-issues.md](known-issues.md) |
 | US0–US6 | [user-side/user-side-smp.md](user-side/user-side-smp.md) | |
 | R0–R10, H3a | [user-side/rust-integration.md](user-side/rust-integration.md) | |

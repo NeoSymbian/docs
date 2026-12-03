@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Neo Builder
 
-Part of [the docs](../README.md) · Status: plan · Updated: 2026-11-29
+Part of [the docs](../README.md) · Status: plan · Updated: 2026-12-03
 
-Neo Builder will let a developer install one command, enter a kernel, app or full OS checkout, and build the targets that project declares. CI will run the same command. The agreed destination is `NeoSymbian/neo-builder`, a separate Rust project that will take over the recipes and source pins from `NeoSymbian/build`. Today the working entry point is still `./neo` inside the existing build checkout. [Current quick start](https://github.com/NeoSymbian/build/blob/fb57917/README.md#quick-start)
+Neo Builder will let a developer install one command, enter a kernel, app or full OS checkout, and build the targets that project declares. CI will run the same command. First the existing `neo` and build repo get CI, reproducible stamps, a `neo rust` step, a pin check and arm64 images ([NB1–NB5](migration.md), owner 2026-12-03). The later destination is `NeoSymbian/neo-builder`, a separate Rust project that will take over the recipes and source pins from `NeoSymbian/build`. Today the working entry point is still `./neo` inside the existing build checkout. [Current quick start](https://github.com/NeoSymbian/build/blob/fb57917/README.md#quick-start)
 
 | Document | Use it for | Status |
 |---|---|---|

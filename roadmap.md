@@ -73,12 +73,17 @@ board below, so check the board when they differ.
 
 | Stage | What | State | Updated | Next / evidence | Doc |
 |---|---|---|---|---|---|
+| NB1 | Kernel CI and an honest runner | ⬜ open | 2026-12-03 | kernel `.github/workflows`: nkernsa and a `USERSIDE=0` QEMU boot in the toolchain image, both requiring their completion markers (the kernel repo has no workflow today); neoqemu `run-qemu.sh` fails on a missing marker and on a panic after it | [builds/migration](builds/migration.md) |
+| NB2 | Reproducible stamps, link map, unique objects | ⬜ open | 2026-12-03 | `SOURCE_DATE_EPOCH` replaces the UTC minute in `build-ekern.sh`'s `NEO_BUILD` and the file times and volume serial in `mkfat.py`; `-Map` on the kernel link; path-derived object names instead of basenames | [builds/migration](builds/migration.md) |
+| NB3 | `neo rust`: Rust EXEs without the hand copy | ⬜ open | 2026-12-03 | runs `cargo arm` in each app repo and gathers its `symbian/exes.txt` lines and `lib*.a` into `rust/`; the three CI consumers use it instead of their own copy steps | [builds/migration](builds/migration.md) |
+| NB4 | Cross-repo pin check | ⬜ open | 2026-12-03 | one check that e32, neoui and Slint revisions and the target-JSON hash agree across neoui, phone, files, datetime, neoterm, neohw, browser and legacy; consumers pin build by ref instead of `main` | [builds/migration](builds/migration.md) |
+| NB5 | arm64 build hosts | ⬜ open | 2026-12-03 | port rcomp, rofsbuild and readimage off `-m32` (`hosttools/build.sh`), then build the toolchain and neoqemu images for amd64 and arm64 so Apple Silicon builds natively | [builds/migration](builds/migration.md) |
 | BLD0 | Record the existing build | ⬜ open | 2026-11-29 | Freeze matched inputs, capture cold and warm inventories and enumerate consumers | [builds/migration](builds/migration.md) |
-| BLD1 | Install neo and build a standalone kernel | ⬜ open | 2026-11-29 | Boot a QEMU kernel-only image from an extracted source tree on every advertised host | [builds/migration](builds/migration.md) |
-| BLD2 | Reproduce the full Classic image | ⬜ open | 2026-11-29 | Match E32 and ROM inventories and run fshell with clean, warm and prebuilt inputs | [builds/migration](builds/migration.md) |
-| BLD3 | Release kernel source and the QEMU image | ⬜ open | 2026-11-29 | Rebuild the tagged archive twice, check guest results and verify published artifact identity | [builds/migration](builds/migration.md) |
-| BLD4 | Migrate downstream projects | ⬜ open | 2026-11-29 | Pin the builder and recipes in consuming jobs and exercise the cold fallback | [builds/migration](builds/migration.md) |
-| BLD5 | Archive the original build repo | ⬜ open | 2026-11-29 | Complete two matched release-candidate cycles, reproduce a named build and rehearse rollback | [builds/migration](builds/migration.md) |
+| BLD1 | Install neo and build a standalone kernel | ⏸ parked | 2026-12-03 | after NB1–NB5. Boot a QEMU kernel-only image from an extracted source tree on every advertised host | [builds/migration](builds/migration.md) |
+| BLD2 | Reproduce the full Classic image | ⏸ parked | 2026-12-03 | after NB1–NB5. Match E32 and ROM inventories and run fshell with clean, warm and prebuilt inputs | [builds/migration](builds/migration.md) |
+| BLD3 | Release kernel source and the QEMU image | ⏸ parked | 2026-12-03 | after NB1–NB5. Rebuild the tagged archive twice, check guest results and verify published artifact identity | [builds/migration](builds/migration.md) |
+| BLD4 | Migrate downstream projects | ⏸ parked | 2026-12-03 | after NB1–NB5. Pin the builder and recipes in consuming jobs and exercise the cold fallback | [builds/migration](builds/migration.md) |
+| BLD5 | Archive the original build repo | ⏸ parked | 2026-12-03 | after NB1–NB5. Complete two matched release-candidate cycles, reproduce a named build and rehearse rollback | [builds/migration](builds/migration.md) |
 
 ### User side
 
