@@ -390,6 +390,7 @@ about updates from the running system rather than a blocker.
 | Encryption | AES-XTS as a media driver extension on `userdata`, with the key derived from the user's PIN. The SDM670's inline crypto engine (ICE) speeds it up later. A hardware keystore through TrustZone is a separate, large job. | Before the phone holds personal data |
 | Demand paging | EKA2 pages code in from ROFS (and data, with a swap partition such as `vendor_x`), so `Z:` code needn't stay resident in RAM. | With M4 (performance), if RAM is short |
 | Command queue (CQHCI) | Several requests in flight on the eMMC; needs interrupts instead of polling. | If FS2's speed is not enough under load |
+| exFAT | Exchange media (SD cards, USB drives) use the FAT provider, so a file over 4 GiB cannot go on them; an exFAT provider lifts that. | When exchange media need files over 4 GiB |
 
 ## Check before the stage that needs it
 

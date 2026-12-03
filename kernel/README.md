@@ -28,7 +28,7 @@ See the [device inventory](../hardware/devices/README.md) and [fajita run record
 
 [NeoSymbian/kernel](https://github.com/NeoSymbian/kernel) is the SymbianSource kernelhwsrv fork (renamed
 2026-11-06); the build scripts still check it out as `oss.FCL.sf.os.kernelhwsrv`. The AArch64 port sits in Symbian's
-own layout, beside the `arm/` and `x86/` folders; changes to Symbian files are made in place and marked `NeoSymbian`.
+own layout, beside the `arm/` and `x86/` folders; changes to Symbian files are made in place and marked `NeoSymbian`. NEK2b (before the LP64 work) moves the tree to the [Neo EPOC layout](structure.html); until then this rule stands.
 
 | Path in the kernel repo | What |
 |---|---|

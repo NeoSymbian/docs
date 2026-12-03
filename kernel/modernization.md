@@ -26,19 +26,23 @@ before NEK2 moves any path.
 |---|---|---|---|---|
 | NEK0 | Reproducible baseline | open | 2026-11-28 | KM0, KRN-022. Delivered by NB1 (runner, kernel CI), NB2 (stamps, map, object names) and BLD0 (inventory); closes when those are done and the Classic workload, image hashes, expected counts and negative runner controls are captured |
 | NEK1 | Read-only disk discovery and durable I/O | open | 2026-11-28 | KM1, KRN-007–010. Extract one MBR classifier. Verify zero probe writes and device flush errors through existing F32 APIs |
-| NEK2 | Board, driver and user-service ownership | open | 2026-11-28 | KM4/5, KRN-026. After NB2 and NB4. Explicit source selection, move each component once, share Qualcomm controller code and confirm boot parity |
+| NEK2a | Layout prep, no file moves | open | 2026-12-03 | KM4/5, KRN-026. After NB2. Per-board source manifest and `-MMD` dependency files in both builds (CI fails on a built file the layout drops), path-derived object names, one kernel path map for build, legacy, e32-rs and browser, the 25 identical Qualcomm files shared; boot parity |
+| NEK2b | Move to the Neo EPOC layout | open | 2026-12-03 | KM5. After NB4, before NEK4. Tag `pre-layout-v2`, delete what the dependency files prove unused, then move one component per commit to the Neo EPOC layout (`kernel/structure.html`); unify the 18 per-SoC Qualcomm pairs; `board.toml` last. Identical build inputs at every step |
 | NEK3a | High physical frames on the ILP32 kernel | open | 2026-12-03 | KM2/3, KRN-014. Frames above 4 GiB usable, total still under the 2 GiB clamp; gate: patterns hold in frames above 4 GiB, bonito reports about 2,047 MB |
 | NEK3b | Retire the 2 GiB clamp | open | 2026-12-03 | KM2/3, KRN-033. 64-bit RAM accounting and Classic saturation; gate: more than 2 GiB committed |
 | NEK4a | LP64 nanokernel | open | 2026-12-03 | KM3. nkernsa at SMP 1/2/8 on QEMU prints `failures: 0x0` and QEMU exits 0; then on bonito |
 | NEK4b | LP64 ekern, no user side | open | 2026-12-03 | KM2/3, KRN-011/012. The `USERSIDE=0` image prints the a32test `[user] PASS` line at SMP 1/2/8 |
 | NEK4c | LP64 ekern with the unchanged Classic ROM | open | 2026-12-03 | KM2/3, KRN-019/033. `test-fshell-qemu: PASS`, STDTEST 7 ok ×3, `e32-hashes.txt` identical to the ILP32 build's; boot time, free RAM and IPC round trip within budget of the NEK0 baseline |
 | NEK4d | LP64 on bonito | open | 2026-12-03 | KM4. RAM boot: UI up, modem registers, Frozen Bubble and X-plore run, cancelled IPC |
-| NEK5 | Native ELF64 alongside Classic | open | 2026-11-28 | KM2/3. Prove image identity, shared libraries, mixed-ABI IPC, native pointers above 4 GiB and Rust linkage |
+| NEK4e | Kernel in the upper half (TTBR1) | open | 2026-12-03 | KM2/3, KRN-013. NEK4's exit: the kernel links and runs from TTBR1, TTBR0 is per process, then NEK4a–d pass again so any truncated kernel pointer faults |
+| NEK5 | Native ELF64 alongside Classic | open | 2026-11-28 | KM2/3. Prove image identity, shared libraries, mixed-ABI IPC, native pointers above 4 GiB and Rust linkage. Decide and record the native libc base (an LP64 EUSER + EFSRV + P.I.P.S. port, or a new libc over the native executive and F32/ESOCK IPC) before NEK6c starts |
+| NEK6p | POSIX suite on Classic first | open | 2026-12-03 | KM3. On the ILP32 kernel, before NEK5: the NEK6c test suite and a spawn-only shell run on today's P.I.P.S. in NeoTerm; fix the process-group and signal stubs where they are used today |
 | NEK6a | ext4 and known folders | open | 2026-12-03 | KM1. Migrate and restore both volumes, a file above 4 GiB; gate: the storage release evidence in filesystem.md |
 | NEK6b | USB modes | open | 2026-12-03 | KM4, KRN-027. First step can start now: the host enumerates ACM on 20 consecutive installed cold boots; then usb-modes.md acceptance |
 | NEK6c | Native spawn, exec, wait, signals and job control | open | 2026-12-03 | KM3. A native `sh` with pipelines and job control from NeoTerm, on spawn only (no fork in pipelines, subshells or command substitution) |
 | NEK6d | fork with copy-on-write | open | 2026-12-03 | KM3. The fork scenarios in posix.md |
 | NEK7 | Supported release | open | 2026-11-28 | KM0–6. Independent review of release manifests, board-specific results, soaks, power, trust and recovery |
+| NEK8 | Native system services | parked | 2026-12-03 | After the first release. EFILE/F32, ESTART and the UI server as ELF64, so SoCs without AArch32 EL0 can boot; until then a new board must report AArch32 EL0 on at least one core |
 <!-- /stages -->
 
 **Dependencies and parallel work**

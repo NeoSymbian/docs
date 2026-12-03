@@ -99,7 +99,7 @@ reuse NeoUI's `fshell` supervisor. Add the effective-mode acknowledgement, autho
 behavior defined in the USB design, including its installed cold-boot tests.
 [USB switching](https://github.com/NeoSymbian/kernel/blob/563d7a77/baseport/arm64/sdm670_assp/qcom_dwc3.cpp#L692-L707) · [NeoUI debug supervisor](https://github.com/NeoSymbian/neoui/blob/c2c95d5fd4785c37bd550b69ebf76383eb75969d/symbian/src/usb_debug.rs#L175-L220) · [USB modes](../developer-tools/usb-modes.md)
 
-Discover CPU affinity, topology and per-core AArch32 EL0 capability before marking a core schedulable. A
+Discover CPU affinity, topology and per-core AArch32 EL0 capability before marking a core schedulable. Until native system services exist (NEK8), the file server, loader and UI are Classic, so a new board must report AArch32 EL0 on at least one core. A
 secondary CPU must acknowledge its interrupt controller and timer setup before the nanokernel admits it.
 Early GIC and timer initialization precede ordinary device startup. The scheduler may run a Classic thread
 only on a compatible core. A board without eligible cores cannot report native Classic execution. Test a
@@ -107,6 +107,8 @@ missing CPU acknowledgment, a missing required provider, an optional peripheral 
 and device restart. [Port map](port-map.md) · [Driver issue KRN-026](issues.md#krn-026-driver-wiring-and-layering)
 
 ## Migration and rollback
+
+Two stages ([roadmap](modernization.md#neo-epoc-delivery)): NEK2a prepares without moving files (steps 1 below, plus one kernel path map that build, legacy, e32-rs and browser read instead of hard-coded paths); NEK2b moves, after the NB4 pin check and before the LP64 work (NEK4), so LP64 is written in the new tree. Until NEK2b lands the rule "the port sits beside `arm/` and `x86/`" stands. Every drop is recoverable from the tag `pre-layout-v2`.
 
 1. At the selected build pin, capture every board's translation-unit paths, include roots, compiler flags,
    provider symbols, E32 image list, exported ordinals and startup dependencies. Resolve ARM64 overrides from

@@ -3,7 +3,7 @@
 
 Part of [Developer tools](README.md) · Status: plan · Updated: 2026-11-28
 
-Neo EPOC requires four connection choices on the reference phone. Today the documented fastboot RAM-boot configuration supports serial monitor and fshell access. Installed cold-boot USB remains open under [KRN-027](../kernel/issues.md#krn-027-usb-fails-on-normal-boot). MTP and PTP are release requirements awaiting implementation.
+Neo EPOC requires four connection choices on the reference phone. Today the documented fastboot RAM-boot configuration supports serial monitor and fshell access. Installed cold-boot USB remains open under [KRN-027](../kernel/issues.md#krn-027-usb-fails-on-normal-boot). MTP and PTP are release requirements awaiting implementation: a new Rust MTP/PTP responder in the USB service (Symbian's `mw.mtpfws` was deleted from the org, so there is nothing to re-fork without restoring it).
 
 | On-phone choice | Host access and behavior |
 |---|---|

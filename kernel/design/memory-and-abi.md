@@ -53,6 +53,12 @@ Counted at kernel `b6e11f53` (rough grep counts, 2026-12-03), to plan NEK4:
   with 925 lines of `.S` and 38 C++ files with inline asm.
 - The build uses `-mabi=ilp32` and `ld -m aarch64linux32` (`ekern-census.sh`, `build-ekern.sh`).
 
+## Kernel address space
+
+Today everything is one 4 GB TTBR0 space with TTBR1 disabled (`a64boot.cpp`: T0SZ 32, EPD1, IPS 4 GB, asserted in `mmu/arm64/xmmu.cpp`), and the kernel occupies 0x80000000–0xFFFFFFFF (`mmboot.h`), which is why Classic gets only 2 GB. An LP64 kernel left there keeps every pointer below 4 GiB, so truncating casts stay invisible, and a native process with pointers above 4 GiB cannot share TTBR0 with it.
+
+NEK4a–d keep today's layout so width bugs are separated from layout bugs. NEK4 exits only after NEK4e: the kernel is linked in the upper half and runs from TTBR1 (EPD1 cleared), TTBR0 becomes per process, and NEK4a–d pass again, so any truncated kernel pointer faults. Classic keeps T0SZ 32 and gets the whole low 4 GB; native processes get a larger T0SZ chosen per process ABI (NEK5). The PAN work in KRN-013 depends on this split.
+
 ## Bring up LP64 with the Classic ROM
 
 Build EKERN as LP64 while keeping the existing AArch32 E32 loader, DLLs and SDK fixtures. Classify every pointer-to-integer conversion and assembly-visible field. Generate or verify offsets against the target compilation. Freeze the Classic sizes, alignment, register frames, E32 ordinals, descriptor headers, exception return frame, and calling convention using layout probes compiled with the Classic toolchain. Preserve existing soft-float calling conventions and tested FP state across preemption. Restrict Classic threads to cores that can return to AArch32 EL0. Reject Classic launch if that set is empty. [Current exception dispatch](https://github.com/NeoSymbian/kernel/blob/a83641aedc987154522818a749218742bdd43aac/kernel/eka/kernel/arm64/a64e_exc.cpp#L360) · [Historical port map](../port-map.md)
