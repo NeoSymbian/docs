@@ -10,25 +10,28 @@ evidence are tracked separately in the [modernization roadmap](modernization.md)
 
 ## Source tree and ownership
 
-Open the [interactive directory comparison](structure.html) locally in a browser. Its left panel lists all
-596 directories tracked at kernel `563d7a77`, plus the root files. The right panel combines proposed component boundaries with retained source directories, root files and
-subtrees that have a single destination. Mixed by-file rules stay annotated on the source side until the build
-manifest resolves individual inputs. Each source directory has a target, a component split, or a retain-in-place disposition. The most
-specific rule applies. An entry marked for retention stays at its source path until a component manifest
-identifies its consumers. This includes inherited tools, tests, headers, package definitions and dormant ports.
-The snapshot comes from cached build `cb958a2c`. Local build `fb57917a` pins kernel `a83641ae`, which predates
-the fajita variant. Record the actual build and kernel pins with every comparison. [Pinned build manifest](https://github.com/NeoSymbian/build/blob/cb958a2c/sources.lock) · [Pinned kernel tree](https://github.com/NeoSymbian/kernel/tree/563d7a77bf298e921421d9deb1a693c71cc6b438)
+Open the [kernel layout](structure.html) locally in a browser. A generator
+([tools/kernel-layout](../tools/kernel-layout/rules.py)) maps every tracked file of the kernel repo (6,212 at kernel
+`63a9be83`) to its home and fails on a file with no rule, on two files sent to one path and on a dropped file the
+kernel build reads. Regenerate the page after a kernel change:
+`python3 -I tools/kernel-layout/gen.py ../kernel /tmp/layout.json --page kernel/structure.html` (it also writes
+`map.tsv`, the whole map). Statuses: NeoSymbian code (own), inherited and kept (move), byte-identical Qualcomm files
+(merge), differing per-SoC pairs (unify, path-only first), kept for a stage or to triage (reserved: they keep their
+path until their stage qualifies them), and deprecated (drop, recoverable from the tag `pre-layout-v2`).
 
 | Source in the kernel repository | Target | Responsibility |
 |---|---|---|
-| Portable portions of `kernel/eka/{kernel,nkernsmp,memmodel}` | `kernel/eka/` | Process and thread objects, IPC, scheduling policy, portable VM and locking contracts |
-| ARM64 implementations and internal architecture headers | `arch/arm64/{boot,cpu,mmu,compat32}/` | Entry and bootstrap, exceptions, context switch, CPU admission, address translation, Classic execution |
-| `baseport/arm64/*_variant`, shared Pixel wiring | `boards/{qemu,bonito,sargo,fajita,pixel3a-common}/` | Board manifest, keymap and wiring, required devices, permitted partitions and startup policy |
-| Qualcomm ASSPs and board-local controller implementations | `platform/qcom/{common,sdm670,sdm845}/` and `drivers/` | SoC resource descriptions and quirks. Subsystem drivers implement the controller |
-| `virt_assp` and shared controller code | `boards/qemu/` and `drivers/{irqchip,iommu,storage,usb,virtio,serial,input,display,clk,power,remoteproc}/` | QEMU resources, reusable controller behavior, DMA and device lifecycle |
-| `kernel/eka/{euser,compsupp}`, `halservices/hal` | `runtime/classic/{euser,compiler-support}/`, `runtime/hal/` | AArch32 DLLs, compiler ABI and user-side HAL. New LP64 startup and executive bindings belong in `runtime/native/` |
-| `userlibandfileserver/` | `services/files/`, `services/domain-manager/`, `user/shells/eshell/` | File access and image loading, lifecycle coordination, and Classic command shell |
-| `kerneltest/`, baseport tools, `kernelhwsrv_info/` | `kerneltest/{e32test,f32test,e32utils}/`, `tools/`, `kernelhwsrv_info/` | Regression suites, kernel helpers and package metadata. The build entry point remains `build/neo` |
+| Portable `kernel/eka/{kernel,nkernsmp,klib,memmodel/epoc/flexible}` | `core/{executive,nanokernel,klib,memory/flexible}/`; `kernel/eka/common` → `lib/common/` (built into the kernel and Classic euser) | Process and thread objects, IPC, scheduling, portable VM and locking contracts. `core/compat/classic/` takes the 32-bit argument translation of NEK4/5 |
+| `*/arm64` implementations and headers; the 11 live ARMv7 files | `arch/arm64/{boot,cpu,mmu,syscall/{classic,native},compat32,include}/`; `arch/arm64/eka-arm/` | Entry and bootstrap, exceptions, context switch, CPU admission, address translation, Classic execution |
+| `baseport/arm64/*_variant` | `boards/{qemu,bonito,fajita}/` (`variant.conf`, `board.cpp`; `board.toml` last) | Board wiring, keymap, required devices, startup policy |
+| Qualcomm ASSPs | `platform/qcom/{sdm670,sdm845}/` (SoC data such as `qcom_ipc.h`; the 17 differing pairs until unified) and `drivers/<class>/<linux-name>/` (e.g. `iommu/arm-smmu`, `rpmsg/qcom-glink`, `ufs/host/ufs-qcom`), public block headers in `include/drivers/qcom/` | SoC resources and quirks; controllers named after their mainline Linux driver |
+| `virt_assp`, shared device code in `common/` | `drivers/` (e.g. `display/ramfb`), `frameworks/{media,comm,pipe,usb/{gadget,functions},boot,firmware}/` | Reusable controllers; subsystems drivers plug into |
+| `kernel/eka/{euser,compsupp,eabi}`, `halservices/hal` | `runtime/classic/{euser,compiler-support,eabi}/`, `runtime/hal/`; `runtime/native/` for NEK5 | AArch32 DLLs, compiler ABI, frozen ordinals beside their MMPs, user-side HAL |
+| `kernel/eka/kernel/execs.txt` | `abi/exec/` | One exec table for the kernel dispatch and e32-rs |
+| `userlibandfileserver/` | `services/files/{client,server,loader/{classic,native},filesystems}/`, `services/domain-manager/`, `user/shells/eshell/` | File access and image loading, lifecycle coordination, the Classic shell |
+| Monitor, probes, trace, crash logger | `debug/` | Development code, out of release images once `include/neo/monitor.h` replaces direct `a64_dbgmon.h` includes (KRN-002) |
+| `kerneltest/`, `baseport/arm64/tools/` | `tests/{nanokernel,kernel,files,host}/`, `tools/` (flat; `neo`, e32-rs and browser CI call it) | Regression suites and build tools. The build entry point stays `build/neo` |
+| x86, WINS, ARMv5–v7 kernel code, the uniprocessor nanokernel, the moving/multiple/direct memory models, board templates, package metadata | none (19 % of lines) | Deprecated; other repos' paths go through one kernel path map (NEK2a) |
 
 ### Breaking up User Library and File Server
 

@@ -1,0 +1,404 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neo EPOC kernel layout v2</title>
+<style>
+  /* VOICE: an engineering map, calm and exact.  IDEA: the v1 two-panel atlas, now complete to the last file.
+     PICTURE: the two trees, every node sized and coloured by what happens to it.
+     COLOUR and TYPE: v1's night palette; status colours carry meaning; system sans + mono for paths.
+     LAYOUT: verdict and numbers, principles, layers, the trees, the tables. */
+  :root {
+    color-scheme: dark;
+    --body: #101719; --surface: #172124; --line: #334044; --text: #f2efe7; --muted: #b2bebc;
+    --current: #e9be83; --proposal: #b8e691;
+    --own: #b8e691; --move: #e9be83; --merge: #7fd1c1; --plan: #8fc7e8; --triage: #c9b8e8; --unify: #e6d27f; --drop: #e48a7f; --new: #f2efe7;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--body); color: var(--text); overflow-x: clip; }
+  button, input { font: inherit; }
+  :focus-visible { outline: 2px solid #f5f1da; outline-offset: 3px; }
+  a { color: inherit; text-underline-offset: 4px; }
+  main { max-width: 1510px; margin: auto; padding: 40px clamp(16px, 5vw, 74px) 48px; }
+  .project { display: flex; align-items: center; gap: 10px; color: var(--proposal); font: 600 13px var(--mono); }
+  .project::before { content: ""; width: 9px; height: 9px; border: 1px solid currentColor; box-shadow: 3px 3px 0 currentColor; margin: 0 3px 3px 0; }
+  h1 { margin: 13px 0 6px; font-size: clamp(32px, 4.5vw, 52px); font-weight: 630; line-height: 1.05; letter-spacing: -.05em; text-wrap: balance; }
+  h2 { margin: 0 0 12px; font-size: 24px; font-weight: 630; letter-spacing: -.035em; }
+  .lede { margin: 12px 0 0; color: var(--muted); max-width: 86ch; }
+  section { margin-top: 34px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 24px; }
+  .stat { border: 1px solid var(--line); border-top: 2px solid var(--c); border-radius: 8px; padding: 10px 12px; background: var(--surface); }
+  .stat b { display: block; font-size: 24px; font-weight: 640; letter-spacing: -.03em; color: var(--c); font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .stat em { font-style: normal; color: var(--text); }
+  .row .res { color: #8fa09d; font: 11px var(--mono); }
+  .bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 12px; background: var(--surface); }
+  .bar i { display: block; background: var(--c); }
+  .principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px 26px; padding: 0; margin: 0; list-style: none; }
+  .principles li { border-top: 1px solid var(--line); padding-top: 10px; font-size: 14px; color: var(--muted); }
+  .principles b { color: var(--text); display: block; font-size: 15px; }
+  .layers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .stack { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--surface); }
+  .stack h3 { margin: 0 0 8px; font-size: 14px; color: var(--muted); font-weight: 600; }
+  .layer { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 6px; background: #1d2a2d; margin-top: 6px; font-size: 13px; }
+  .layer code { font: 600 13px var(--mono); color: var(--proposal); }
+  .layer span { color: var(--muted); text-align: right; }
+  .arrow { text-align: center; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .toolbar { display: flex; align-items: center; gap: 12px; margin: 34px 0 12px; flex-wrap: wrap; }
+  .search { flex: 1 1 250px; display: flex; align-items: center; gap: 10px; max-width: 390px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; background: #131d20; }
+  .search:focus-within { outline: 2px solid var(--proposal); outline-offset: 2px; }
+  .search input { width: 100%; color: var(--text); background: transparent; border: 0; outline: none; font: 16px var(--mono); }
+  .chips, .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button, .actions button { min-height: 36px; color: var(--text); background: var(--surface); border: 1px solid var(--line); padding: 6px 11px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  .chips button[aria-pressed=true] { border-color: var(--c); box-shadow: inset 0 -2px var(--c); }
+  .chips button::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--c); margin-right: 7px; }
+  .filter-status { color: var(--muted); font-size: 13px; }
+  .panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .panel { --accent: var(--current); border: 1px solid var(--line); border-top: 2px solid var(--accent); border-radius: 10px; background: var(--surface); overflow: clip; }
+  .panel.proposal { --accent: var(--proposal); }
+  .panel-head { padding: 15px 18px 12px; background: #1a2528; border-bottom: 1px solid var(--line); }
+  .panel h2 { margin: 0; font-size: 22px; color: var(--accent); }
+  .baseline { color: var(--muted); margin: 6px 0 0; font: 12px/1.5 var(--mono); }
+  .tree { height: 70vh; overflow: auto; padding: 10px 10px 16px; background: #141e20; }
+  details[hidden], .leaf[hidden] { display: none; }
+  summary { list-style: none; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; min-height: 26px; padding: 3px 6px; border-radius: 5px; font: 13px/19px var(--mono); }
+  .row:hover { background: #223033; }
+  summary.row::before { content: "▸"; color: var(--accent); flex: 0 0 10px; }
+  details[open] > summary.row::before { content: "▾"; }
+  .leaf::before { content: "·"; color: #8a9a98; flex: 0 0 10px; }
+  .dot { flex: 0 0 8px; height: 8px; border-radius: 2px; background: var(--c); align-self: center; }
+  .name { color: var(--text); white-space: nowrap; }
+  .row .note, .row .to { flex: 1 1 100%; padding-left: 25px; }
+  .row.drop .name { color: #9aa7a5; text-decoration: line-through; text-decoration-color: #e48a7f99; }
+  .row.new .name { color: var(--new); font-style: italic; }
+  .size { color: #8fa09d; font-size: 11px; white-space: nowrap; }
+  .note { color: var(--muted); font: 11px/1.4 system-ui, sans-serif; }
+  .to { color: var(--proposal); font: 11px/1.4 var(--mono); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .panel.proposal .to { color: var(--current); }
+  .children { border-left: 1px solid #3a484a; margin-left: 10px; padding-left: clamp(4px, .7vw, 10px); }
+  .row.selected { background: #304041; box-shadow: inset 2px 0 var(--accent); }
+  .empty { color: var(--muted); margin: 10px 7px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--line); text-align: left; }
+  th, td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 13px; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  td code { font: 12px var(--mono); color: var(--proposal); overflow-wrap: anywhere; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  ol.steps { padding-left: 20px; color: var(--muted); font-size: 14px; max-width: 90ch; }
+  ol.steps b { color: var(--text); }
+  footer { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  footer a { margin-right: 14px; }
+  @media (max-width: 760px) {
+    .panels, .layers { grid-template-columns: 1fr; }
+    .tree { height: 60vh; }
+    .search { max-width: none; }
+  }
+  @media (max-width: 600px) {
+    .stack-t thead { display: none; }
+    .stack-t tr { display: grid; padding-block: 8px; border-bottom: 1px solid var(--line); }
+    .stack-t td { border: 0; padding: 2px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="project">NEO EPOC · KERNEL LAYOUT v2</div>
+    <h1 id="headline">Every file of the kernel repo placed</h1>
+    <p class="lede">This builds on v1 (the first version of this page, docs#88): the same top-level homes and principles, now carried down to the file. NeoSymbian code is mapped file by file, inherited Symbian code by component, and the old processor ports are deprecated. A generator applies the rules to every tracked file of <span id="commit"></span> and fails on a file with no rule, on two files sent to one path, and on a deprecated file the kernel build reads. Plan and triage files are <em>reserved</em>: they keep their path until their stage qualifies them; the proposal shows where they will go. The whole map: <code>tools/kernel-layout/gen.py</code> writes <code>map.tsv</code>.</p>
+    <div class="stats" id="stats"></div>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+  </header>
+
+  <section aria-labelledby="p-title">
+    <h2 id="p-title">Design principles</h2>
+    <ul class="principles">
+      <li><b>One owner per path (v1)</b>Board policy, SoC resources and drivers live apart; F32, its client and the lifecycle service have named homes.</li>
+      <li><b>Layers depend downward only</b>boards → platform → drivers → frameworks → core + arch. A board is data and a few hooks, never driver code.</li>
+      <li><b>Drivers by class, named after their Linux counterpart</b><code>drivers/iommu/arm-smmu</code>, <code>drivers/rpmsg/qcom-glink</code>: a porter reading mainline Linux for a new phone finds the matching home.</li>
+      <li><b>Frameworks separate from drivers</b>Subsystems drivers plug into (local media, serial, USB device, DMA, power) sit in <code>frameworks/</code>, so a driver never owns another driver's API.</li>
+      <li><b>One copy of shared code</b>The <span id="p-same">25</span> byte-identical SDM670/SDM845 files (<span id="p-sameh">17</span> driver-API headers and <span id="p-samec">8</span> sources) merge: one source, compiled per SoC against <code>platform/qcom/&lt;soc&gt;</code>. The <span id="p-pairs">17</span> differing pairs move path-only to <code>platform/qcom/&lt;soc&gt;/drivers</code> until each is unified. RMI4 touch, PMIC keys and PON reboot become one driver each.</li>
+      <li><b>Only supported targets in the tree</b>x86, the WINS emulator, ARMv5–v7 kernel code, the uniprocessor nanokernel, three old memory models and build files nothing reads leave main. Tag <code>pre-layout-v2</code>, taken before NEK2b, keeps them with every NeoSymbian change (the multiple model's <code>xmmu.cpp</code> carries one); <code>symbian-201043_12</code> and SymbianSource keep the originals.</li>
+      <li><b>The ABI has one source</b><code>abi/</code> holds the exec table, the layout probes and a generated ordinal index; the frozen <code>.def</code> files stay beside their component, where the build's <code>&lt;mmp dir&gt;/../eabi</code> lookup finds them. e32-rs generates from <code>abi/exec</code>.</li>
+      <li><b>Installed include paths kept</b>Each audience gets a root (<code>include/public</code>, <code>include/kernel</code>, <code>include/memory</code>, <code>arch/arm64/include</code>…) and every header keeps the suffix code includes it by (<code>&lt;memmodel/epoc/mmubase/mmubase.h&gt;</code>); the generator checks every resolving <code>#include</code>.</li>
+      <li><b>Development code is fenced</b><code>debug/</code> (the monitor, probes, trace, crash) is fenced from release images by path once the monitor registry <code>include/neo/monitor.h</code> lands (KRN-002); today 7 drivers include <code>a64_dbgmon.h</code>.</li>
+      <li><b>Generated and checked</b><code>layout.toml</code> owns every path; CI fails on an unowned file, so the tree can't drift back.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="l-title">
+    <h2 id="l-title">Layers</h2>
+    <div class="layers">
+      <div class="stack"><h3>EL0: user side (Classic AArch32 today, native ELF64 with NEK5)</h3>
+        <div class="layer"><code>user/</code><span>ESHELL; the native shell later</span></div>
+        <div class="layer"><code>services/</code><span>files (client, server, loader, filesystems, namespace), usb, domain-manager</span></div>
+        <div class="layer"><code>runtime/</code><span>classic (euser, compiler support, console), native, hal</span></div>
+        <div class="arrow">↓ executive calls through <code>abi/</code></div>
+      </div>
+      <div class="stack"><h3>EL1: kernel (one image per board)</h3>
+        <div class="layer"><code>boards/</code><span>board.toml + board.cpp: policy, panel, keymap, HAL values</span></div>
+        <div class="layer"><code>platform/</code><span>SoC resource tables and per-SoC code: qcom/sdm670, sdm845, qemu-virt</span></div>
+        <div class="layer"><code>drivers/</code><span>hardware by class: irqchip, mmc, ufs, usb, iommu, display, input, power, soc/qcom…</span></div>
+        <div class="layer"><code>frameworks/</code><span>media, comm, pipe, device model, usb (gadget, functions), boot, firmware, dma, power</span></div>
+        <div class="layer"><code>core/</code> + <code>lib/</code> + <code>arch/arm64/</code><span>executive, nanokernel, memory, compat · common (also in euser) · boot, cpu, mmu, syscall, compat32</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <label class="search"><span class="visually-hidden" hidden>Filter paths</span>
+      <input id="filter" type="search" placeholder="Filter, e.g. smmu or sfile" autocomplete="off" aria-label="Filter paths in both trees"></label>
+    <div class="chips" id="chips" role="group" aria-label="Show statuses"></div>
+    <div class="actions"><button id="expand" type="button">Expand all</button><button id="collapse" type="button">Collapse all</button></div>
+    <span class="filter-status" id="filter-status" role="status"></span>
+  </div>
+  <div class="panels">
+    <section class="panel current" aria-labelledby="ct"><div class="panel-head"><h2 id="ct">Current kernel tree</h2>
+      <p class="baseline" id="cur-base"></p></div><div class="tree" id="cur-tree"></div></section>
+    <section class="panel proposal" aria-labelledby="pt"><div class="panel-head"><h2 id="pt">Neo EPOC layout v2</h2>
+      <p class="baseline">Click a path under a node to jump to its counterpart · italic = new, no source yet</p></div><div class="tree" id="tgt-tree"></div></section>
+  </div>
+
+  <section aria-labelledby="d-title">
+    <h2 id="d-title">What v2 changes in v1</h2>
+    <div class="scroll"><table class="stack-t"><thead><tr><th>Area</th><th>v1 (docs#88)</th><th>v2</th><th>Why</th></tr></thead><tbody id="delta"></tbody></table></div>
+  </section>
+
+  <section aria-labelledby="dep-title">
+    <h2 id="dep-title">Deprecated: what leaves main</h2>
+    <div class="scroll"><table><thead><tr><th>Source</th><th class="num">Files</th><th class="num">Lines</th><th>Reason</th></tr></thead><tbody id="dropped"></tbody></table></div>
+  </section>
+
+  <section aria-labelledby="x-title">
+    <h2 id="x-title">Paths other repos depend on</h2>
+    <p class="lede">Build, legacy, e32-rs and the browser name these paths today. NEK2a puts one map between them and the tree: build's <code>emitter/kpaths.py</code> and <code>kpaths.sh</code> read the kernel's generated <code>layout/paths.json</code> and fall back to today's paths, so each NEK2b commit moves files without a matching build commit.</p>
+    <div class="scroll"><table><thead><tr><th>Today</th><th>v2</th><th>Read by</th></tr></thead><tbody id="depends"></tbody></table></div>
+  </section>
+
+  <section aria-labelledby="c-title">
+    <h2 id="c-title">Checks the generator runs</h2>
+    <ul class="principles" id="checks"></ul>
+  </section>
+
+  <section aria-labelledby="m-title">
+    <h2 id="m-title">Order of the move</h2>
+    <ol class="steps">
+      <li><b>NEK2a, no file moves.</b> An explicit per-board TU manifest and <code>-MMD</code> dep files in both builds (the kernel's and build's); CI fails if a built file is not <i>move</i> or <i>own</i>. Path-derived object names, so moved files can't collide. One path map for other repos (build's <code>kpaths.py</code> + <code>kpaths.sh</code> reading <code>layout/paths.json</code>, falling back to today's paths). Share the <span class="n-same">25</span> byte-identical Qualcomm files.</li>
+      <li><b>NEK2b, the move</b>, after NB4 (the pin check) and before NEK4 (LP64). Take tag <code>pre-layout-v2</code> first.
+        <ol>
+          <li>Delete only what the dep files prove unused.</li>
+          <li>NeoSymbian code, one component per commit; link map equal before and after.</li>
+          <li>The identical Qualcomm files into their driver homes.</li>
+          <li>Inherited components: core, lib, include, runtime, services; E32 ordinals and hashes equal; the kernel's <code>bld.inf</code> lines rewritten from <code>paths.json</code>.</li>
+          <li>Unify the <span class="n-pairs">17</span> differing pairs, SoC data into <code>platform/qcom/&lt;soc&gt;</code>.</li>
+          <li><code>board.toml</code> last: it replaces each <code>variant.conf</code>, and drivers declare their start dependencies instead of the hand-ordered <code>A64ExtensionEntry</code>.</li>
+        </ol></li>
+    </ol>
+  </section>
+
+  <footer>
+    <a href="architecture.md">Architecture and migration rules</a>
+    <a href="https://github.com/NeoSymbian/docs/blob/377a3af/kernel/structure.html">v1</a>
+    <a href="../tools/kernel-layout/rules.py">The rules</a>
+    <a href="https://github.com/NeoSymbian/kernel">NeoSymbian/kernel</a>
+  </footer>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+  "use strict";
+  const D = JSON.parse(document.getElementById("data").textContent);
+  const ST = { own: "NeoSymbian code", move: "Inherited, kept", merge: "Duplicate merged", unify: "Per-SoC, to unify", plan: "Kept for a stage (reserved)", triage: "To triage (reserved)", drop: "Deprecated" };
+  const RES = new Set(["plan", "triage"]);
+  const F = D.facts;
+  const fmt = n => n.toLocaleString("en");
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const tot = k => D.totals[k] || [0, 0];
+  const kk = l => Math.round(l / 1000) + "k";
+  document.getElementById("headline").textContent =
+    `Every file of the kernel repo placed: ${kk(tot("drop")[1])} lines deprecated, ${kk(tot("triage")[1])} lines of tests undecided, the rest placed`;
+  document.getElementById("commit").textContent = "kernel " + D.commit;
+  document.getElementById("cur-base").textContent = D.commit + " · " + fmt(D.files) + " tracked files";
+  const allLines = Object.values(D.totals).reduce((a, [, l]) => a + l, 0);
+  const pct = l => (100 * l / allLines).toFixed(l / allLines < 0.01 ? 1 : 0) + " %";
+  document.getElementById("stats").innerHTML = Object.keys(ST).filter(k => D.totals[k]).map(k =>
+    `<div class="stat" style="--c:var(--${k})"><b>${fmt(D.totals[k][1])}</b><span><em>${pct(D.totals[k][1])}</em> of lines · ${fmt(D.totals[k][0])} files${k === "unify" ? " = " + F.unifyPairs + " pairs" : ""}<br>${ST[k]}</span></div>`).join("") +
+    `<div class="stat" style="--c:var(--muted)"><b>${fmt(F.keptNotBuilt)}</b><span>files kept but not built by the kernel (<em>${fmt(F.built)}</em> are built)</span></div>`;
+  for (const [cls, v] of [["n-same", F.identical], ["n-pairs", F.unifyPairs]]) document.querySelectorAll("." + cls).forEach(e => e.textContent = v);
+  for (const [id, v] of [["p-same", F.identical], ["p-sameh", F.identicalH], ["p-samec", F.identical - F.identicalH], ["p-pairs", F.unifyPairs]]) document.getElementById(id).textContent = v;
+  document.getElementById("bar").innerHTML = Object.keys(ST).filter(k => D.totals[k]).map(k =>
+    `<i style="--c:var(--${k});width:${(100 * D.totals[k][1] / allLines).toFixed(2)}%" title="${ST[k]}"></i>`).join("");
+
+  // the dominant status of a node
+  const main = st => {
+    const e = Object.entries(st || {});
+    const live = e.filter(([k]) => k !== "drop").sort((a, b) => b[1] - a[1]);
+    return live[0]?.[0] || (e.length ? "drop" : "new");
+  };
+  const kl = l => l >= 1000 ? (l / 1000).toFixed(l >= 10000 ? 0 : 1) + "k" : String(l);
+
+  function build(container, dirs, leaves, side) {
+    const nodes = new Map();
+    const root = { p: "", name: "NeoSymbian/kernel/", kids: new Map(), dir: true, info: { st: {} } };
+    nodes.set("", root);
+    function ensure(path) {
+      if (nodes.has(path)) return nodes.get(path);
+      const i = path.lastIndexOf("/");
+      const parent = ensure(i < 0 ? "" : path.slice(0, i));
+      const n = { p: path, name: path.slice(i + 1), kids: new Map(), dir: true, info: null };
+      parent.kids.set(n.name, n); nodes.set(path, n);
+      return n;
+    }
+    for (const d of dirs) ensure(d.p).info = d;
+    for (const l of leaves) { const n = ensure(l.p); n.dir = false; n.info = l; }
+    const entries = new Map();
+    function render(n) {
+      const el = document.createElement(n.dir ? "details" : "div");
+      const row = n.dir ? document.createElement("summary") : el;
+      const info = n.info || { st: { new: 1 } };
+      const status = n.dir ? main(info.st) : info.st;
+      row.className = "row " + (n.dir ? "" : "leaf ") + status;
+      row.style.setProperty("--c", `var(--${status})`);
+      let html = `<span class="dot"></span><span class="name">${esc(n.name)}${n.dir && n.p && !/^(LICENSES|[^/]*\.toml)$/.test(n.name) ? "/" : ""}</span>`;
+      if (info.l != null) html += `<span class="size">${kl(info.l)}${n.dir && info.f ? " · " + info.f : ""}${!n.dir && info.b ? " · built" : ""}</span>`;
+      if (RES.has(status)) html += `<span class="res">reserved</span>`;
+      let to = "";
+      if (side === "cur") to = n.dir ? (info.t ? info.t : info.nt > 1 ? `${info.nt} destinations` : "") : info.t;
+      else to = n.dir ? (info.s && info.s.length === 1 ? info.s[0] : info.ns > 1 ? `${info.ns} sources` : "") : (info.s || []).join(", ");
+      if (status === "drop" && side === "cur") to = "";
+      if (to) html += `<span class="${/^\d/.test(to) ? "note" : "to"}" data-to="${esc(to)}">${side === "cur" ? (RES.has(status) ? "→ later " : "→ ") : "← "}${esc(to)}</span>`;
+      if (info.n && (!n.dir || n.p.split("/").length > 1)) html += `<span class="note">${esc(info.n)}</span>`;
+      row.innerHTML = html;
+      row.dataset.path = n.p;
+      row.dataset.st = n.dir ? Object.keys(info.st).join(" ") : status;
+      entries.set(n.p, { el, row, n });
+      if (n.dir) {
+        const kids = document.createElement("div"); kids.className = "children";
+        [...n.kids.values()].sort((a, b) => Number(!a.dir) - Number(!b.dir) || a.name.localeCompare(b.name, "en"))
+          .forEach(k => kids.append(render(k)));
+        el.open = n.p === "" || n.p.split("/").length < (side === "cur" ? 2 : 1);
+        el.append(row, kids);
+      }
+      return el;
+    }
+    const empty = document.createElement("p"); empty.className = "empty"; empty.textContent = "No matching paths."; empty.hidden = true;
+    container.append(render(root), empty);
+    return { root, entries, empty };
+  }
+  const cur = build(document.getElementById("cur-tree"), D.cur, D.curLeaves, "cur");
+  const tgtDirs = D.tgt.concat(D.newDirs
+    .filter(x => !D.tgt.some(t => t.p === x.p)).map(x => ({ p: x.p, st: { new: 1 }, n: x.n })));
+  const tgt = build(document.getElementById("tgt-tree"), tgtDirs, D.tgtLeaves, "tgt");
+  const panels = { cur, tgt };
+
+  // jump to a counterpart
+  let selected = null;
+  function reveal(panel, path) {
+    let e = panel.entries.get(path);
+    while (!e && path.includes("/")) { path = path.slice(0, path.lastIndexOf("/")); e = panel.entries.get(path); }
+    if (!e) return;
+    let p = e.el;
+    while (p) { if (p.tagName === "DETAILS") p.open = true; p = p.parentElement.closest("details"); }
+    if (selected) selected.classList.remove("selected");
+    selected = e.row; selected.classList.add("selected");
+    selected.scrollIntoView({ block: "center" });
+  }
+  for (const [side, other] of [["cur", tgt], ["tgt", cur]]) {
+    document.getElementById(side + "-tree").addEventListener("click", ev => {
+      const t = ev.target.closest(".to");
+      if (!t) return;
+      ev.preventDefault();
+      reveal(other, t.dataset.to.split(", ")[0]);
+    });
+  }
+
+  // filter by text and status
+  const on = new Set(Object.keys(ST).concat("new"));
+  const chips = document.getElementById("chips");
+  chips.innerHTML = Object.keys(ST).map(k => `<button type="button" aria-pressed="true" data-k="${k}" style="--c:var(--${k})">${ST[k]}</button>`).join("");
+  chips.addEventListener("click", ev => {
+    const b = ev.target.closest("button"); if (!b) return;
+    const k = b.dataset.k; on.has(k) ? on.delete(k) : on.add(k);
+    b.setAttribute("aria-pressed", on.has(k)); update();
+  });
+  const filter = document.getElementById("filter");
+  function apply(panel, q) {
+    let count = 0;
+    function visit(n) {
+      const e = panel.entries.get(n.p);
+      const sts = e.row.dataset.st.split(" ");
+      const okSt = sts.some(s => on.has(s));
+      const own = !!n.p && okSt && (!q || n.p.toLowerCase().includes(q) || (n.info?.n || "").toLowerCase().includes(q));
+      let kid = false;
+      for (const k of n.kids.values()) kid = visit(k) || kid;
+      const show = !n.p || own || kid;
+      e.el.hidden = !show;
+      if (q && e.el.tagName === "DETAILS") e.el.open = kid;
+      if (own && !n.dir) count++;
+      if (own && n.dir && q) count++;
+      return own || kid;
+    }
+    visit(panel.root);
+    panel.empty.hidden = [...panel.root.kids.values()].some(k => !panel.entries.get(k.p).el.hidden);
+    return count;
+  }
+  function update() {
+    const q = filter.value.trim().toLowerCase();
+    const a = apply(cur, q), b = apply(tgt, q);
+    document.getElementById("filter-status").textContent = q ? `${a} current · ${b} proposed` : "";
+  }
+  filter.addEventListener("input", update);
+  const setOpen = open => { for (const p of Object.values(panels)) for (const [path, e] of p.entries) if (e.el.tagName === "DETAILS") e.el.open = open || !path; };
+  document.getElementById("expand").addEventListener("click", () => setOpen(true));
+  document.getElementById("collapse").addEventListener("click", () => setOpen(false));
+
+  // tables
+  const A = F.ekaArm, V = F.drvDirs;
+  const ourK = kk(tot("own")[1] + tot("unify")[1] + tot("merge")[1]);
+  const DELTA = [
+    ["Coverage", "72 of 596 folders mapped; NeoSymbian code ‘split by file’ and left out", "all " + fmt(D.files) + " files have a rule; NeoSymbian code mapped file by file; a per-file map in map.tsv (gen.py)", "the hard part of the move is our " + ourK + " lines, not the inherited folders"],
+    ["Old processors", "kept ‘pending audit’", "x86, WINS, ARMv5–v7 kernel code, uniprocessor nanokernel, moving/multiple/direct memory models deleted", "the project targets new ARMv8 phones; " + kk(tot("drop")[1]) + " lines leave main, recoverable from tag <code>pre-layout-v2</code>"],
+    ["Live ARMv7 C++", "not distinguished", `<code>arch/arm64/eka-arm/{kernel,mmu,include}</code>: the ${A.kernel || 0} kernel and ${A.mmu || 0} memory-model files (${(A.kernel || 0) + (A.mmu || 0)} C++ files) and ${A.include || 0} headers the arm64 build still uses`, "deleting all of <code>arm/</code> would break the kernel; they sit under arch/arm64 already, so folding them in later moves nothing"],
+    ["Drivers", "<code>drivers/{storage,usb,iommu,…}</code> empty", "Linux-named classes, each file placed: <code>mmc/sdhci-msm</code>, <code>ufs/{core,host/ufs-qcom}</code>, <code>net/wireless/ath/ath10k-snoc</code>, <code>input/misc/drv2624</code>, <code>sound/cs35l36</code>, <code>soc/qcom/*</code>; public block APIs in <code>include/drivers/qcom</code>", "new phones are ported from mainline Linux; the same path finds the reference"],
+    ["Frameworks", "kept under <code>kernel/eka/drivers</code>", `<code>frameworks/</code>: ${V.move || 0} live source folders (media, comm, pipe, medint) + ${V.plan || 0} kept for stages, ${V.drop || 0} removed; NeoSymbian's <code>usb/{gadget,functions}</code>, <code>boot/ab-slots</code>, <code>firmware/fat16</code>, <code>media/partition/gpt</code>`, "a driver plugs into a framework; neither owns the other"],
+    ["Duplicates", "SMMU and DWC3 noted", `${F.identical} identical files (${F.identicalH} headers, ${F.identical - F.identicalH} sources) merge; ${F.unifyPairs} differing pairs wait path-only in <code>platform/qcom/&lt;soc&gt;/drivers</code> and are unified one by one; RMI4, PMIC keys, PON become one driver each`, "fajita already builds bonito's reboot driver"],
+    ["Headers", "<code>kernel/eka/include</code> retained", "<code>include/{public,kernel,drivers,nanokernel,memory,abi,neo}</code>, each header under its installed suffix", `audiences differ; NEK4 needs the Classic/native pointer split in <code>include/abi</code>; ${fmt(F.includesChecked)} includes checked`],
+    ["ABI", "—", "<code>abi/exec</code> (execs.txt), <code>abi/classic</code> (layout probes, a generated ordinal index), <code>abi/native</code>; the <code>.def</code> files stay beside their component", "one source for the kernel, the Classic SDK and e32-rs; the build finds a .def at <code>&lt;mmp dir&gt;/../eabi</code>"],
+    ["Build files", "—", "<code>.mmp</code>, <code>.mmh</code>, <code>.def</code> files nobody reads are dropped; kept are those build and legacy read and those a kept <code>bld.inf</code> exports", "the emitters list their own translation units; NEK2a's dep files replace the rest"],
+    ["Debug code", "inside baseport/common", "<code>debug/{monitor,probes,trace,crash}</code>; <code>include/neo/monitor.h</code> as the command registry", "release images leave the folder out once the registry lands (KRN-002)"],
+    ["Boards", "<code>boards/*/variant.conf</code>", "<code>variant.conf</code> moves as is; <code>board.toml</code> replaces it as the last step of NEK2b; <code>boards/common</code> holds estart, HAL, keymap and the variant", "a board becomes data the build and the device model both read"],
+    ["Rust", "a top-level <code>rust/</code>", "crates beside their component, one root <code>Cargo.toml</code>", "a crate and its C++ reference stay reviewable together"],
+    ["Tests and tools", "kerneltest retained", "<code>tests/{nanokernel,kernel,compat32,files,hw}</code>; one flat <code>tools/</code> with <code>tools/tests/</code> for host tests; <code>test-*-qemu.py</code> stay in <code>tools/</code>", "neo, e32-rs and browser CI call the QEMU runners by path"],
+  ];
+  document.getElementById("delta").innerHTML = DELTA.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
+  document.getElementById("depends").innerHTML = D.depends.map(r =>
+    `<tr><td><code>${esc(r.old)}</code></td><td><code>${esc(r.new)}</code></td><td>${esc(r.who)}</td></tr>`).join("");
+  const CHECKS = [
+    ["Every file has a rule", `${fmt(D.files)} files; the run fails on an unmapped file and on two files sent to one path.`],
+    ["Nothing built is deprecated", `${fmt(F.built)} files the kernel build reads (its include closure, kernel-built.txt); the run fails if one is dropped. ${fmt(F.keptNotBuilt)} kept files are not built by the kernel (most are the user side and the reserved tests).`],
+    ["Include paths keep resolving", `${fmt(F.includesChecked)} root-relative <code>#include</code>s that resolve today; ${D.includeBreaks.length} would not end in the same path after the move.`],
+    ["bld.inf exports", `${F.exportOk} references in kept <code>bld.inf</code> files resolve unchanged; ${F.exportRewrite} need their path rewritten in the move commit (nearly all the kernel's <code>bld.inf</code>, whose sources split by audience); ${F.exportLost} name deprecated files and are deleted with them.`],
+  ];
+  document.getElementById("checks").innerHTML = CHECKS.map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join("");
+  // deprecated, grouped by top source folder
+  const g = new Map();
+  for (const d of D.cur) {
+    if (!d.st.drop || d.st.drop !== d.f) continue;
+    const parent = d.p.slice(0, d.p.lastIndexOf("/"));
+    const pd = D.cur.find(x => x.p === parent);
+    if (pd && pd.st.drop === pd.f) continue;
+    g.set(d.p, d);
+  }
+  document.getElementById("dropped").innerHTML = [...g.values()].sort((a, b) => b.l - a.l).slice(0, 40)
+    .map(d => `<tr><td><code>${esc(d.p)}/</code></td><td class="num">${fmt(d.f)}</td><td class="num">${fmt(d.l)}</td><td>${esc(d.n)}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>
