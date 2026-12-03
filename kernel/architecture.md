@@ -77,13 +77,19 @@ limits, and storage windows. The SoC supplies reusable resource descriptions. Ea
 startup, cancellation, reset and teardown. Initialization reports a concrete failure and unwinds the resources
 already acquired. An optional failure marks that device unavailable. A required dependency failure stops
 its consumers before they can issue transfers. Extend the existing `A64_DEVICE` registry in `.a64dev` to
-report these results and preserve HAL identifiers used by older clients. Use the pinned fajita USB path,
+report these results (today it is a pull-only status list with no init hook: a failed driver shows as
+`EA64DevError` only through HAL 0x4e19 or the monitor's `drivers` command, and nothing stops the boot) and preserve HAL identifiers used by older clients. Use the pinned fajita USB path,
 which calls SMMU initialization and then starts the controller, for the failed-provider regression.
 [Device registry](https://github.com/NeoSymbian/kernel/blob/563d7a77/baseport/arm64/common/inc/a64_device.h#L2-L36) · [Fajita DWC3 initialization](https://github.com/NeoSymbian/kernel/blob/563d7a77/baseport/arm64/sdm845_assp/qcom_dwc3.cpp#L950-L979)
 
 At cached kernel `563d7a77`, the SDM670 and SDM845 `qcom_smmu.cpp` files share blob
 `92674d7b06ea0bb524bfaad2f3acbe44ae0634a9`. The SDM845 `qcom_dwc3.cpp` adds 56 lines and deletes two
-compared with the SDM670 copy. Consolidate one SMMU core and one DWC3 core in `drivers/iommu/smmu/`
+compared with the SDM670 copy. They are not alone: 25 files (2,567 lines) are byte-identical in both
+`sdm670_assp` and `sdm845_assp` at `b6e11f53` (`qcom_adsp.h`, `qcom_dsi.h`, `qcom_glink.{cpp,h}`, `qcom_ipa.h`,
+`qcom_llcc.h`, `qcom_mss.h`, `qcom_pas.{cpp,h}`, `qcom_qmp.{cpp,h}`, `qcom_rpmh.h`, `qcom_scm.{cpp,h}`,
+`qcom_smem.{cpp,h}`, `qcom_smmu.{cpp,h}`, `qcom_smp2p.{cpp,h}`, `qcom_spmi.h`, `qcom_telhal.h`, `qcom_telmon.cpp`,
+`qcom_tsens.h`, `qcom_wcn3990.h`), and 17 more exist in both with differences. Move the identical ones to
+`platform/qcom/common` first, as a path-only change. Consolidate one SMMU core and one DWC3 core in `drivers/iommu/smmu/`
 and `drivers/usb/dwc3/`. Keep SoC-specific resources, PHY and clock setup, interconnect votes, and stream
 configuration with their platforms. Check the selected providers on both SoCs. Validate available hardware
 separately before claiming parity. [SDM670 SMMU](https://github.com/NeoSymbian/kernel/blob/563d7a77/baseport/arm64/sdm670_assp/qcom_smmu.cpp) · [SDM845 SMMU](https://github.com/NeoSymbian/kernel/blob/563d7a77/baseport/arm64/sdm845_assp/qcom_smmu.cpp) · [SDM670 DWC3](https://github.com/NeoSymbian/kernel/blob/563d7a77/baseport/arm64/sdm670_assp/qcom_dwc3.cpp) · [SDM845 DWC3](https://github.com/NeoSymbian/kernel/blob/563d7a77/baseport/arm64/sdm845_assp/qcom_dwc3.cpp)

@@ -1,6 +1,9 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 # The current NeoSymbian build
 
-**Status:** Source baseline for [the migration](migration.md), inspected 2026-11-29. The local build checkout at `fb57917` has 122 tracked files and 38 source-lock entries. Its lock selects kernel `a83641ae`. The cached build `origin/main` at `cb958a2` adds the `DISK_C` option and selects kernel `563d7a77`. Use matching refs when reproducing a comparison. These counts describe tracked paths and source checkouts, including aliases. [Baseline lock](https://github.com/NeoSymbian/build/blob/fb57917/sources.lock) · [Newer launcher](https://github.com/NeoSymbian/build/blob/cb958a2/neo)
+Part of [Builds](README.md) · Status: reference · Updated: 2026-12-03
+
+Source baseline for [the migration](migration.md), inspected 2026-11-29. **Checked again 2026-12-03:** build main is `7e549c1c` (kernel `b6e11f53`); since `fb57917` only `neo` (the fajita board, `DISK_C`), `sources.lock` and a release record changed, and none of the kernel lines cited in these docs changed after `563d7a77`. The local build checkout at `fb57917` has 122 tracked files and 38 source-lock entries. Its lock selects kernel `a83641ae`. The cached build `origin/main` at `cb958a2` adds the `DISK_C` option and selects kernel `563d7a77`. Use matching refs when reproducing a comparison. These counts describe tracked paths and source checkouts, including aliases. [Baseline lock](https://github.com/NeoSymbian/build/blob/fb57917/sources.lock) · [Newer launcher](https://github.com/NeoSymbian/build/blob/cb958a2/neo)
 
 The current build descends from Phorepoc's symbian-2010. It consumes the 2010 platform's MMP descriptions and component sources and compiles several original Symbian host tools. Its shell entry point, Python emitter and Linux toolchain are the implementation that Neo Builder must reproduce. Migrated files retain the credits and individual licence notices from this tree. [Build attribution](https://github.com/NeoSymbian/build/blob/fb57917/NOTICE) · [Host tools](https://github.com/NeoSymbian/build/blob/fb57917/docker/toolchain/hosttools/build.sh)
 

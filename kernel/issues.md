@@ -198,10 +198,14 @@ wraparound and 2010/Rust server compatibility; measure lookup latency. A constan
 
 ### KRN-007: Automatic formatting of corruption
 
-**2026-11-28 source finding.** An earlier write happens below ESTART. On sufficiently large media, partition
-discovery accepts FAT MBR types and can construct a new FAT layout on an unrecognized disk, write sector zero
-of the board's storage window and return success even when that write failed. Changing the ESTART flag alone
-leaves that path reachable. Require zero writes during probing in both the boot image and every eligible
+**2026-11-28 source finding, checked 2026-12-03 at kernel `b6e11f53`.** An earlier write happens below ESTART.
+`DMediaDriverBlk::Layout()` accepts sector 0 only as an MBR whose used entries are all FAT32 (0x0b/0x0c) and in
+range. Anything else is replaced with a new two-partition FAT layout once the window holds at least C:'s start plus
+`KEMin` (about 68 MiB): a GPT protective MBR (0xEE), Linux 0x83, an ext4 or other superblock, the old FAT
+superfloppy. If that write fails the driver reports no drives (it still returns `KErrNone`), so the loss is the
+overwrite, not a bad layout. The window is the whole `userdata` partition on bonito and the whole `DISK=` file on
+QEMU; on sdm845 it is `system_b`, and only once `HeadIsOurs` passes. So an ext4 volume (NEK6) placed in a window
+before NEK1 lands loses its sector 0 at the next boot. Changing the ESTART flag alone leaves that path reachable. Require zero writes during probing in both the boot image and every eligible
 recovery/fallback image. Test an existing ext4 layout, corrupt FAT and blank media separately. Only explicit
 provisioning may create a partition table. [Pinned block driver](https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/baseport/arm64/common/specific/a64_medblk.cpp#L96-L157)
 
@@ -396,8 +400,9 @@ runs (build's `build` workflow runs fshell on `virt`; e32-rs's `virt` workflow);
 
 At the original audit revision, the runner returned the empty-expectation test result. A controlled probe
 substituted a timeout launcher exiting 42 and observed exit 0 without a marker and 1 with a missing marker.
-The current runner propagates that launcher failure. A timed-out guest can still pass without a completion
-record. [Current runner](https://github.com/NeoSymbian/neoqemu/blob/f9e2369a4bb108e430c965878ef695743afb9983/tools/run-qemu.sh#L40-L46)
+The current runner propagates that launcher failure but accepts both exit 0 and the timeout (124). With no
+expected line a timed-out guest passes. With one, `grep -q` matches it anywhere in the serial log as a regex, so a
+guest that prints the marker and then panics or hangs still passes. [Current runner](https://github.com/NeoSymbian/neoqemu/blob/f9e2369a4bb108e430c965878ef695743afb9983/tools/run-qemu.sh#L40-L46)
 [runner](https://github.com/NeoSymbian/kernel/blob/792d36ef1a9169b3fc9084fcc494b209501a7487/baseport/arm64/tools/run-qemu.sh#L57-L59),
 [front end](https://github.com/NeoSymbian/build/blob/82be8e7a3a006bdf21325e374fa8b9b8299a12f0/neo#L44-L50).
 

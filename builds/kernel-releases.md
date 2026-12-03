@@ -1,6 +1,9 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 # Releasing a NeoSymbian kernel
 
-**Status** — proposed release procedure. The first public deliverable pairs a tagged kernel source archive with a QEMU `Image` for the `kernel-only` profile. A recipient with the published builder and pinned container should be able to unpack the archive in any directory, rebuild the same image, and run its AArch32 guest test. Implementation and qualification are tracked in [the builder migration](migration.md).
+Part of [Builds](README.md) · Status: plan · Updated: 2026-12-03
+
+Proposed release procedure. The first public deliverable pairs a tagged kernel source archive with a QEMU `Image` for the `kernel-only` profile. A recipient with the published builder and pinned container should be able to unpack the archive in any directory, rebuild the same image, and run its AArch32 guest test. Implementation and qualification are tracked in [the builder migration](migration.md).
 
 ## Prepare the candidate
 

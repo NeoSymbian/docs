@@ -1,6 +1,9 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 # Neo Builder architecture
 
-**Status:** Approved design for the successor repository. The commands and formats here are proposed interfaces. The [current baseline](current-build.md) describes the working shell and Python implementation.
+Part of [Builds](README.md) · Status: later (after NB1–NB5) · Updated: 2026-12-03
+
+**Later, after NB1–NB5** ([migration](migration.md)): the design for the successor repository. The commands and formats here are proposed interfaces. The [current baseline](current-build.md) describes the working shell and Python implementation.
 
 ## Repository and language boundaries
 

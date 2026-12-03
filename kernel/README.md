@@ -18,7 +18,7 @@ Start with the [architecture](architecture.md), [interactive folder comparison](
 | QEMU `virt` | Full ILP32 kernel and Classic user side | Required for dual ABI, high-memory and repeatable failure tests |
 | Pixel 3a XL (bonito) | Full ILP32 kernel and applications on the phone | Required for installed storage, USB, power and dual-ABI acceptance |
 | Pixel 3a (sargo) | Community board configuration | Report hardware results separately |
-| OnePlus 6T (fajita) | SDM845 port with device-specific bring-up evidence | Report hardware results separately |
+| OnePlus 6T (fajita) | SDM845 port: full kernel and apps, panel, battery and charging, LTE calls and SMS (OP8–OP10, kernel#50–#53) | Report hardware results separately |
 
 See the [device inventory](../hardware/devices/README.md) and [fajita run records](../hardware/devices/fajita.md).
 
