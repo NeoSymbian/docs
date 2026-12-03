@@ -1,12 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Settings: the Settings app (NEOSET)
 
-Part of [neoui shell](README.md) · Status: active · Updated: 2026-12-02
+Part of [neoui shell](README.md) · Status: active · Updated: 2026-12-03
 
 **Status:** SE0–SE4a and board parity V0–V2 were built and merged on 2026-11-26. The Settings run of 2026-11-27 built
 the data stages D1–D11 and D18 with TP2b and TP4 (docs#81). The finishing plan's W1–W3 (merged
 2026-12-02) built the rest of SE4–SE6: Tiles and the capabilities view, the lock pages over TP8/TP9, the D11 review
-fixes. Left: the display language (LG0–LG2, W4), V3 (the canvas sync), SE7 and the hardware stages D12–D17, D19;
+fixes. W4 (neoui#74 `94c9188`, merged 2026-12-02) built the display language, LG0–LG2: Armenian and Russian for
+the shell, NEOSET and the kit, Pixel-verified on 2026-12-02-heronbat. W5 (2026-12-03, in progress) brings the
+language to the apps outside neoui (LG3). Left: V3 (the canvas sync), SE7 and the hardware stages D12–D17, D19;
 owner-pending: the SIM PIN change test on a spare SIM (MODEMD's `PIN_CHANGES_ENABLED` is still `false`). Each stage is
 in the [Status](#status) block.
 
@@ -428,6 +430,11 @@ boot, and close and reopen it fast.
   - **LG1:** `ui.language`; wrap the SYSSTART, NEOSET and kit strings; a Rust-side catalogue (about 600 strings:
     rows, dates, plurals).
   - **LG2:** hy and ru translations; the Display language row goes live; NeoSans covers every glyph.
+  - **Built in W4** (neoui#74 `94c9188`, 2026-12-02): LG0–LG2 as above; on the Pixel, hy and ru switch live and
+    survive a reboot.
+  - **LG3 (W5, 2026-12-03, in progress):** the apps outside neoui. `neoui_kit` gets `compile_po`, `po::check` and
+    `i18n::tr_in`; phone, files, datetime and browser repin and call `watch_language`, so their kit text follows
+    the language. Each app's own text is its own later stage: LG-P, LG-F, LG-DT, LG-B.
 
 #### P. Panel, notifications, old apps (S, SE0; L, SE4/SE5)
 - **Panel & notifications** (`tp-settings`) sits at Device → Notifications in both roots. Apps → an app →
@@ -542,12 +549,13 @@ snapshot in neoui `snapshots/`, 2026-11-27): `bt-device`, `bt-pair`, `lock`, `lo
 | SE1 | Grid, search, zones, saved Wi-Fi, apps catalogue | done | 2026-11-26 | neoui#39 #40 #43 #44, neohw#18; SE1c-2 (hidden networks) continues as D12 |
 | SE2 | Sound profiles, tones, your sounds | done | 2026-11-27 | neoui#45 #46, neohw#19; WAV import built as D6 (neoui#61) |
 | SE2c-2 | Ringtones longer than 2 s | parked | 2026-11-26 | needs a kernel audio-buffer change; the owner's call |
-| SE3 | Battery, input, storage, font size, wallpaper | done | 2026-11-27 | neoui#47 #48; font size and colours as D7 (neoui#61); pictures wait (D7) |
+| SE3 | Battery, input, storage, font size, wallpaper | done | 2026-12-02 | neoui#47 #48; font size and colours as D7 (neoui#61); pictures in W1 (neoui#64 `bf9f947`) |
 | SE4 | Stop, Clear data, resets, notification pages | done | 2026-12-02 | SE4a neoui#49 neohw#20; TP4 + D9 neoui#61; TP7 Tiles rows and the capabilities view neoui#64 `bf9f947` |
-| SE5 | Language, SIM PIN, panel, navigation rows | done | 2026-12-02 | G3–G5 rows (D10); panel rows neoui#64; SIM PIN fixes neoui#70 `f624ade`, neohw#23 `aedd0e1`, e32-rs#20 `b52b2c9`, kernel#49 `d4b867f`; the language continues as LG0–LG2; PIN changes wait for the owner's spare-SIM test |
-| LG0 | Prove Slint `@tr` in our `no_std` build | active | 2026-12-02 | O2; bundled translations and a runtime switch through `neoui_kit::compile` |
-| LG1 | `ui.language` and the string catalogue | open | 2026-11-27 | O2; SYSSTART, NEOSET and kit strings; a Rust catalogue (~600 strings) |
-| LG2 | Armenian and Russian | open | 2026-11-27 | O2; hy + ru; the Display language row goes live; NeoSans glyph check |
+| SE5 | Language, SIM PIN, panel, navigation rows | done | 2026-12-02 | G3–G5 rows (D10); panel rows neoui#64; SIM PIN fixes neoui#70 `f624ade`, neohw#23 `aedd0e1`, e32-rs#20 `b52b2c9`, kernel#49 `d4b867f`; the language as LG0–LG2 (W4); PIN changes wait for the owner's spare-SIM test |
+| LG0 | Prove Slint `@tr` in our `no_std` build | done | 2026-12-02 | O2; bundled translations and a runtime switch through `neoui_kit::compile`; neoui#74 `94c9188` (W4); Pixel run on 2026-12-02-heronbat (slot b): hy and ru switch live and survive a reboot |
+| LG1 | `ui.language` and the string catalogue | done | 2026-12-02 | O2; `po/{hy,ru}/neoui.po`, the kit's bundled translations, `neoui_proto::i18n`, `App::watch_language`; neoui#74 `94c9188` (W4); Pixel run on 2026-12-02-heronbat (slot b): hy and ru switch live and survive a reboot |
+| LG2 | Armenian and Russian | done | 2026-12-02 | O2; hy + ru; Settings → Language & keyboard → Display language; neoui#74 `94c9188` (W4); Pixel run on 2026-12-02-heronbat (slot b): hy and ru switch live and survive a reboot |
+| LG3 | Language for apps outside neoui | active | 2026-12-03 | W5: `neoui_kit` `compile_po`, `po::check`, `i18n::tr_in`; phone, files, datetime and browser repin and call `watch_language`, so their kit text follows; each app's own text is its own later stage (LG-P, LG-F, LG-DT, LG-B) |
 | SE6 | Hardware pages and lock | done | 2026-12-02 | lock pages with TP8/TP9 neoui#70 `f624ade`; Not-yet pages for the blocked boards neoui#64 `bf9f947`; the hardware itself stays D12–D17 |
 | SE7 | Erase C: through recovery | open | — | waits for recovery support (D19) |
 | V0 | Board check tool | done | 2026-11-26 | neoui#53, docs#74 |
@@ -592,7 +600,9 @@ The data stages D1–D19 have their own block in [settings-data.md](settings-dat
     ([settings-data.md](settings-data.md#open-after-the-run-codex-review-2026-11-27)).
   - **Not run on the phone:** call/SMS-driven cards and banners (no network at the test spot), WAV import, Lanes.
   - **Deferred:** inline reply (`REPLY_TEXT`), Contacts/Messages touch feedback, display language strings, wallpaper
-    pictures, read-only app permissions.
+    pictures, read-only app permissions. Since built: inline reply (TP4, W2 neoui#70 `f624ade` with phone#13),
+    wallpaper pictures (W1 neoui#64 `bf9f947`), the display language strings (LG0–LG2, W4 neoui#74 `94c9188`). Still
+    deferred: Contacts/Messages touch feedback and read-only app permissions.
 - **The finishing plan, W1–W3 (2026-12-02, merged; W1–W2 Pixel-verified, W3's app items run on the phone in W4):** W1 neoui#64 `bf9f947` + #69 `279c0f4`
   (Tiles and "Tap on the status bar" rows, the capabilities view, Wi-Fi instances and scroll to a hit, the per-drive
   kinds page, wallpaper pictures, Not-yet pages); W2 neoui#70 `f624ade` (lock and PIN pages, power menu, the SIM PIN

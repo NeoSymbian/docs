@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Home pages and widgets
 
-Part of [neoui shell](README.md) · Status: done · Updated: 2026-12-02
+Part of [neoui shell](README.md) · Status: done · Updated: 2026-12-03
 
 **Status:** the home layout and its editor were built on 2026-11-27 with Settings' D10 (neoui#61): `neoui-proto::home`
 (4 × 6 packing, 1–5 pages, 4 dock slots, a version-1 `home.layout`, a damaged one falls back to the default), and edit
@@ -52,7 +52,8 @@ Item   = Shortcut(AppKey)                                   // 1×1
 
 ### Pin and unpin
 - In the Apps menu, a long-press on an app opens the kit's `Menu` at the finger (`ui/components/menu.slint`; v2
-  retired the Options sheet; not built yet, finishing plan W1). It offers:
+  retired the Options sheet). Built in W1 (neoui `917dfde`, neoui#64 `bf9f947`): the menu offers Add to home, or
+  Remove from home; the dock slots are set in the home editor (`e4bab9f`, neoui#61). The design offered:
   - "Add to home" (to the current home page, or the first page with room);
   - "Add to dock" (the first free slot, or replace one);
   - "Remove from home" when the app is already pinned.

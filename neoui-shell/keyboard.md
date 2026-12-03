@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # System keyboard and old-app key pads
 
-Part of [neoui shell](README.md) · Status: done · Updated: 2026-11-27
+Part of [neoui shell](README.md) · Status: done · Updated: 2026-12-03
 
 **Status: languages built 2026-11-12; Keyboard v2 boards (`kb2-*`) and the old-app key pads (`pad-*`) are on the
 canvas's Keyboard page.** Moved here from `neoui-shell.md` on 2026-11-21; the hub is [README.md](README.md).
@@ -86,10 +86,15 @@ If the language's font is not DejaVu Sans, import it in `shell.slint` and in eac
 With `keyboard.vibrate` on (Settings → Sounds), each key of the system keyboard gives one 12 ms pulse at amplitude 70
 (`neoui-proto/src/effects.rs` `key_pulse`, played through the shell's `haptic()`); neoui#47.
 
+### Built in W1 (2026-11-27, merged 2026-12-02)
+The finishing plan's W1 ([README.md](README.md#finishing-plan-2026-11-27)) built the keyboard extras: key repeat,
+long-press alternates (accents, ё/ъ for Russian), Ctrl, Western Armenian, word suggestions and keymaps for hardware
+keys (neoui `2b0122d`, review fixes `8f0c47d`: modifiers held once per key, no Ctrl+Q control code, no Copy/Cut
+from a shell password field). They merged with neoui#64 `bf9f947`. Translating the UI itself was W4
+([settings.md](settings.md#o-display-language-lg-se5) LG0–LG2, neoui#74 `94c9188`).
+
 ### Not yet
-Key repeat, long-press (accents, ё/ъ for Russian), Ctrl, suggestions, Western Armenian, layouts for hardware keys
-(all keyboard work in the finishing plan's W1, [README.md](README.md#finishing-plan-2026-11-27)), and translating the
-UI itself ([settings.md](settings.md#o-display-language-lg-se5) LG0–LG2).
+Nothing from the old list.
 
 
 ## Canvas: the Keyboard page (29 boards)
