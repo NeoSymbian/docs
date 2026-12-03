@@ -141,7 +141,7 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | OP9 | Battery | done | 2026-12-02 | bq27541 gauge (read only) + PMI8998 charger: 1 A FCC, ICL from APSD; 94 → 100 % (kernel#50, #52) |
 | OP10 | Modem | done | 2026-12-03 | LTE registration, calls and SMS both ways (kernel#53); no call audio until OP12 |
 | OP11 | Wi-Fi | done | 2026-12-03 | WPA2 join, DHCP and ping over Wi-Fi beside LTE (kernel#54, neohw#25) |
-| OP12 | Audio and haptics | active | — | a: ADSP, b: vibration done (kernel#55, neohw#26); next c: SLIMbus + WCD9340, d: call audio, e: speaker (capped) |
+| OP12 | Audio and haptics | active | — | a: ADSP, b: vibration (kernel#55, neohw#26), c: SLIMbus + WCD9340 (kernel#56, neohw#27) done; next d: call audio, e: speaker (capped) |
 | OP13 | Install | open | — | A/B install on UFS: the owner's call |
 | OP14 | USB-C headphones | open | — | FSA4480 switch + WCD9340 headset detection (no 3.5 mm jack on the 6T) |
 <!-- /stages -->
@@ -664,6 +664,19 @@ The owner's rules for this stage (2026-12-03):
 - Writes outside 0xc000–0xc0ff are refused in code.
 - The owner felt the incoming-call vibration. Key taps buzz only for the system keyboard, with Settings' keyboard
   vibration on, as on the Pixel.
+
+**OP12c, SLIMbus and the codec (kernel#56, neohw#27):**
+- **HWHUB:** when the ADSP announces QMI service 0x301, HWHUB sends SELECT_INSTANCE (instance 0; mode 2, the ADSP is
+  master), then POWER (active). It then calls HAL **SlimStart 0x4e2a** (0x4e29 is CpuBoost).
+- **The kernel's `qcom_slim_ngd.cpp`:**
+  - the codec's MCLK (`lnbclka2`) on, and its reset (GPIO 64) pulsed;
+  - the NGD (controller version 0x201, NGD at +0x1000) enabled in **register mode**, the fallback in OnePlus's
+    downstream driver. Mainline Linux only uses BAM DMA, so this needs no BAM driver;
+  - the ADSP's MASTER_CAPABILITY answered with REPORT_SATELLITE, after which the NGD has its logical address;
+  - ADDR_QUERY for the WCD9340's PGD (LA 0xcf) and IFD (0xce);
+  - value elements, with the codec's 16-bit registers paged through 0x800.
+- **Result, on the first boot:** **WCD934x chip ID major 0x108, minor 0x1**. The monitor's `audio slim [start | rd
+  REG]` shows the state and reads registers.
 
 ## Open questions
 
