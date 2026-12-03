@@ -22,6 +22,7 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 AREAS = [  # folder, track title (board order)
     ("kernel", "Kernel"),
+    ("builds", "Builds"),
     ("user-side", "User side"),
     ("storage", "Storage"),
     ("hardware", "Hardware"),

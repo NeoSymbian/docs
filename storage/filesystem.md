@@ -1,24 +1,26 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # File system plan: Symbian's storage on the Pixel 3a XL
 
-Part of [Storage](README.md) · Status: active · Updated: 2026-11-26
+Part of [Storage](README.md) · Status: active · Updated: 2026-11-28
 
 First written 2026-11-07 after H2.3; each stage's status is in [Stages](#stages). Android is not kept on the phone, so
 NeoSymbian owns the eMMC, except for the partitions listed under "Never touched".
 
-The design stays Symbian's own, from the 2010 sources:
+The current port uses the 2010 storage stack:
 - F32 with its file system plugins;
 - FAT32 on the writable drives;
 - ROFS and the composite file system for `Z:`.
 
-A new file system is written only if one of these fails in daily use (see "Later").
+The accepted Neo EPOC target adds journaled ext4 on each internal writable volume and a shared Phone storage view. Implementation and acceptance are pending.
 
 ## Where we start
 
 The state before FS1 (2026-11-07, after H2.3): F32 with Symbian's own plugins, `C:` as 2000 MB FAT16 from the obsolete
 `sfat`, `Z:` as the whole ROM in RAM. Moved to [history/filesystem-start.md](history/filesystem-start.md).
 
-## Target layout
+<a id="target-layout"></a>
+
+## Current bonito layout
 
 Partitions are found by their GPT name, as `qcom_sdhci.cpp` does now. The GPT itself is never rewritten. The one
 exception, the A/B slot attributes, is a gate in FS5b.
@@ -41,7 +43,7 @@ on 4 MiB boundaries of the whole disk, so FAT's data area can line up with the e
 
 `C:` sits at this offset from FS1 on, so FS3 only adds the MBR and `E:`, and the files on `C:` survive FS3.
 
-| Drive | Size | What | Exposed over USB |
+| Drive | Size | What | Eligible for the parked FS6 raw export |
 |---|---|---|---|
 | `Z:` | ROFS + core ROM | System binaries and resources, read-only | no |
 | `C:` | 8 GB | Settings, installed apps, `\private\<SID>`, `\sys\bin` for installed code. `FS_SYSTEM_DRIVE` | never |
@@ -81,6 +83,33 @@ the owner's explicit approval at the time (G1–G3 were given for FS4b and FS5b)
 | G3 | Changing the A/B slot attributes: GPT entry attribute bits, rewritten with both GPT copies and their CRCs, or `fastboot --set-active` from a PC | FS5b |
 | G4 | Writes to the radio partitions (`modemst1`, `modemst2`, `fsg`, `fsc`, `modemcal`, `persist`, `modem_a/b`), e.g. rmtfs persisting the modem's EFS | [modem.md](../hardware/modem.md) C12 |
 
+## Neo EPOC storage
+
+**Release target, 2026-11-28.** On bonito, keep the two bounded volumes inside `userdata`. Use ext4 for both the system drive (`C:`) and personal media (`E:`), and retain the read-only composite `Z:` and the temporary drive role where configured. A full media volume must leave system space available. Exchange media and existing FAT images still use the FAT provider. A/B rollback protects the boot and system images. Both slots share userdata, so recovery of personal files requires its own verified backup.
+
+### Known folders in F32
+
+F32 owns the mapping from a known folder to a volume identity, mount generation and directory. Files, pickers, the native runtime and USB transfer resolve the same binding for the requesting principal. Preserve the public Classic drive API, private-directory access rules, existing drive-relative behavior and spelling of existing folders. Apply access checks to the final resolved object, including after traversing a symlink. Shared folders retain Classic case-insensitive lookup. A dedicated native workspace supports case-sensitive names. Keep privileged directories outside the USB export.
+
+On bonito the proposed Downloads binding maps `~/Downloads/report.txt`, Phone storage → Downloads → report.txt and `E:\Downloads\report.txt` to the same file. Bind personal folders to persistent `C:` at provisioning on boards without a media volume. Record the chosen volume and keep old `C:\Data` contents and bookmarks accessible. A missing configured volume reports offline. A RAM-only target labels writes temporary. Show free bytes for the actual destination. A new mount generation invalidates stale operations and grants. Across volumes, native rename returns `EXDEV`; a user-requested move copies and verifies the destination before deleting the source. [Files behavior](../apps/files/README.md#phone-storage) · [Fajita board](../hardware/devices/fajita.md)
+
+### Filesystem and recovery implementation order
+
+Migrate first-party writers alongside the new picker. The browser currently saves downloads under
+`C:/Data/Downloads`. Resolve the Downloads binding when starting a new transfer and retain the chosen
+volume and path for its temporary file, completion and resume. Continue to resolve existing saved paths on
+their original volume. Download a new file on bonito and compare its contents in Files, the native shell,
+an unchanged Classic client and MTP. Repeat on a persistent C:-only configuration using its own binding.
+[Browser download destination](https://github.com/NeoSymbian/browser/blob/ddf32c9666dfd38b50f191ea7c75b48ee55441aa/std/webengine/src/downloads.rs#L15)
+
+1. Make block discovery read-only in both release and recovery images. Current discovery accepts FAT layouts and writes a fresh MBR over anything that is not an all-FAT MBR, including a GPT protective MBR or an ext4 superblock ([KRN-007](../kernel/issues.md#krn-007-automatic-formatting-of-corruption)). NEK1 extracts one bounded, read-only MBR classifier that returns validated partition ranges or an error. Explicit provisioning owns writes. Propagate recovery failures and remove automatic format on corruption of persistent volumes. Keep one fixture corpus for valid FAT and intended ext4 layouts, overlaps, truncation, arithmetic bounds and unknown formats. Check byte-for-byte preservation on unknown layouts, I/O failure and interrupted mounts. Reuse the classifier contract and fixtures for Rust parity. Gate (QEMU, `run-qemu.sh` already takes `DISK=`): for each fixture (ext4, GPT protective MBR, superfloppy FAT, blank, valid two-FAT MBR) boot with `DISK=fixture`, then `cmp` the whole image against its copy: identical for all but explicit provisioning. Gate (bonito RAM boot; this path mounts the live C: and E:): hash `userdata` sector 0 and both FAT boot sectors over the debug link before and after; C: and E: mount with their files; a deliberately unknown sector 0 on a disposable window yields no drives, not a write. [Block discovery](https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/baseport/arm64/common/specific/a64_medblk.cpp#L96-L157) · [Current drive flags](https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/baseport/arm64/common/estart.txt#L2-L7) · [Rust qualification](../kernel/design/rust.md#qualify-the-nek1-partition-classifier)
+2. Reuse the existing `RFile::Flush()` API and ordinals. F32 drains its dirty file cache and calls the plugin's `FlushDataL()` when the file is marked modified. Carry durable ordering and device-cache flushes from the plugin through media requests and the block window to each release backend. The current ARM64 block interface has no flush operation. Verify that file flush, native `fsync` and directory durability after create or rename propagate write and flush failures. Cover F32's clean-file fast path so any outstanding device writes still meet the caller's durability contract. After a recorded device-cache flush, interrupt power and verify the acknowledged data. Track durable and buffered writes separately in the recovery oracle. [F32 flush API](https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/userlibandfileserver/fileserver/sfsrv/cl_file.cpp#L1479-L1497) · [F32 flush handler](https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/userlibandfileserver/fileserver/sfile/sf_file.cpp#L1481-L1512) · [Block interface](https://github.com/NeoSymbian/kernel/blob/563d7a77bf298e921421d9deb1a693c71cc6b438/baseport/arm64/common/inc/a64_blk.h#L11-L22)
+3. Add an ext4 `.fsy` in the user-side file server. Put filesystem logic in Rust behind C++ adapters for `CFileSystem`, `CMountCB`, `CFileCB` and `CDirCB`. Begin with host-generated fixtures and read-only mounts, then journal replay, ordered data and metadata updates, and durable flush. Pin the mkfs feature profile in the build. Reject unsupported incompatible features and allow read-only-compatible unknown features only on a read-only mount. Exercise Classic file attributes, case collisions, Unicode, private data, cancellations and 64-bit offsets through F32.
+4. Qualify migration on disposable images. Quiesce both volumes. Store off-volume backups of their original layouts, contents and attributes, verify digests and rehearse restoration. Install compatible recovery and ensure every bootable slot preserves the new layout before provisioning either volume. Format only the explicitly selected ranges, restore and verify both volume manifests, then activate. Persist migration progress outside the destination volumes. On interruption, recovery resumes from a verified checkpoint or restores the capture. Untouched partitions must compare byte-for-byte.
+5. Before device migration, run at least 100 recorded interruptions across provisioning, copy, verification, activation, journal commit and replay. Record injected I/O and flush failures, `e2fsck` results and hashes for data acknowledged durable. Require rollback to the FAT32 backups to pass, including restoration of names, attributes, directory layout and app-private contents. Then qualify a disposable bonito installation and retain separate hardware results. [KM1 recovery gates](../kernel/modernization.md#km1-preserve-persistent-data-and-repair-honestly)
+
+**Release evidence.** On QEMU and bonito, fill the personal volume and verify a system settings update remains durable. Round-trip a file larger than 4 GiB through `RFile64`, native file APIs and Files on both targets. On installed bonito, transfer that file over MTP with matching size and digest. Exercise read-only system files, absent media, unplug mid-upload and cross-volume operations. The installed USB modes and cold-boot acceptance are specified in [USB connection modes](../developer-tools/usb-modes.md).
+
 ## Stages
 
 Each stage is usable on its own. FS1–FS3 complete roadmap stage H2 (storage).
@@ -95,7 +124,7 @@ Each stage is usable on its own. FS1–FS3 complete roadmap stage H2 (storage).
 | FS5 | Block hashes and A/B updates | done | 2026-11-08 | kernel 20b8f44 (FS5a), 5b0ba6b (FS5b); a bad update rolls back |
 | FS6 | USB mass storage for E: | parked | 2026-11-08 | researched; blocked on USB power on a normal boot (known issues) |
 | FS7 | Install a big Z: | active | 2026-11-26 | step 0 done (ROFS=ramdisk, kernel#45); plan steps 2–4 open |
-| Later | Encryption, journaled C:, exFAT, MTP, paging, CQHCI | open | — | each when needed; encryption before personal data (KRN-016) |
+| Later | Encryption, exchange formats, paging, CQHCI | open | 2026-11-28 | encryption before personal data (KRN-016); ext4 and file-level USB now have Neo EPOC release gates |
 <!-- /stages -->
 
 Every stage is tested on QEMU first (virtio-blk disk), then on the phone with a RAM boot, with the watchdog armed and
@@ -258,6 +287,8 @@ on the phone; `a64_sha256.S`, self-tested at boot, the C one as fallback), so th
 
 ### FS6: USB mass storage
 
+The following is the 2026-11-08 compatibility design for raw export. The Neo EPOC release uses [file-level transfers](../developer-tools/usb-modes.md).
+
 **Status 2026-11-08:**
 - **Decided:** Symbian's own stack, reused unchanged: usbcc + the usbc LDD + smassstorage (MSFS.FSY), with a new
   DWC3 PSL derived from `bsptemplate/.../pa_usbc.cpp`. `USBMS.EXE share|unshare` and a "Share E:" switch in the Dev
@@ -357,11 +388,9 @@ about updates from the running system rather than a blocker.
 | Item | Plan | When |
 |---|---|---|
 | Encryption | AES-XTS as a media driver extension on `userdata`, with the key derived from the user's PIN. The SDM670's inline crypto engine (ICE) speeds it up later. A hardware keystore through TrustZone is a separate, large job. | Before the phone holds personal data |
-| Journaled `C:` | Only if rugged FAT fails in daily use. A new `.fsy` plugin: plugins run inside the user-side file server, so it can be mostly Rust behind a thin C++ layer (`CFileSystem`, `CMountCB`, `CFileCB`, `CDirCB`). ext4 is the pick: it has a journal, files over 4 GB and hashed directories, and Linux tools (`mkfs.ext4`, `e2fsck`, `debugfs`, mounting on the build server) build and check the images. littlefs is power-safe but slow on large volumes; F2FS is too complex. | Only if needed |
-| exFAT on `E:` | For files over 4 GB (video). Not in the 2010 sources; a new plugin. | When FAT32's 4 GB file limit matters |
-| MTP | Replaces mass storage so `E:` stays mounted on the phone too. Symbian's MTP framework (`mw.mtpfws`) was deleted from the org; re-fork it from SymbianSource if this is taken up. | After FS6 |
 | Demand paging | EKA2 pages code in from ROFS (and data, with a swap partition such as `vendor_x`), so `Z:` code needn't stay resident in RAM. | With M4 (performance), if RAM is short |
 | Command queue (CQHCI) | Several requests in flight on the eMMC; needs interrupts instead of polling. | If FS2's speed is not enough under load |
+| exFAT | Exchange media (SD cards, USB drives) use the FAT provider, so a file over 4 GiB cannot go on them; an exFAT provider lifts that. | When exchange media need files over 4 GiB |
 
 ## Check before the stage that needs it
 

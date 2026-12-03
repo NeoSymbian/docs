@@ -17,11 +17,11 @@ How this page works:
 
 | Decision | Made by | Choice |
 |---|---|---|
-| Kernel | existing | The 2010 SMP EKA2 (kernelhwsrv `201043_12`) as an ILP32 AArch64 kernel ([kernel/](kernel/README.md)). |
+| Kernel | owner, 2026-11-28 (confirmed 2026-12-03) | Current EKA2 runs AArch64 ILP32. Neo EPOC targets LP64 with Classic E32 and native ELF64 on QEMU and bonito: GCC 15 deprecated ILP32, Rust ILP32 is tier 3 only, and cores from 2022 on have no AArch32 EL0. High RAM (NEK3) comes first, on ILP32. Through NEK7 the file server, loader and UI stay Classic, so a board still needs AArch32 EL0 on one core; SoCs without it wait for native system services (NEK8). [Delivery milestones](kernel/modernization.md#neo-epoc-delivery) |
 | User side | owner | The 2010 Symbian user side at AArch32 EL0, built as one ARMv8-A AArch32 softfp flavour ([user-side/](user-side/README.md), US2–US5); old ARMv5/v6 S60 apps run unchanged. |
 | UI | owner | A new Rust UI server (neoui, Slint software renderer) replaces the window server; system apps are Rust ([neoui-shell/](neoui-shell/README.md)). |
 | Old apps | owner (2026-11-14) | Unmodified S60 `.sis` apps run in one guest window server inside neoui ([user-side/legacy.md](user-side/legacy.md)). |
-| Driver language | lead | Timing-critical code, or anything needed before the user side boots: C++ in the kernel. Protocol logic and policy: Rust on the user side ([hardware/](hardware/README.md)). Rust has no ILP32 target, so there is no Rust in the kernel. |
+| Driver language | owner, 2026-11-28 (confirmed 2026-12-03) | Current privileged drivers use C++ and assembly; user-side services use Rust. Kernel Rust is qualified on LP64 (`aarch64-unknown-none-softfloat`, tier 2), then replaces bounded kernel components after parity and timing tests. ILP32 Rust works through a custom target (2026-11-21 study) but is not the plan. [Rust design](kernel/design/rust.md) |
 | Hardware reference | lead | Mainline Linux, postmarketOS and freedreno are read for register layouts and behaviour only; no code is copied (GPL vs EPL/Apache). |
 | Release gates | audit (2026-11-09) | A supported release also needs the modernization gates KM0–KM6 ([kernel/modernization.md](kernel/modernization.md)). |
 
@@ -36,7 +36,7 @@ board below, so check the board when they differ.
 | 2 | A day on battery | [D8](hardware/README.md), [D2](hardware/README.md), [C12](hardware/modem.md) | open / active | Suspend and resume, overnight idle (D8); fuel policy and thermal shutdown (D2) |
 | 3 | Calls that hold up | [C7](hardware/modem.md) | done | Its exit test, a 24-hour run, was never done |
 | 4 | Install a big system image | [FS7](storage/filesystem.md) | active | Step 2: `fastboot flash system_b` on the inactive slot (owner's OK) |
-| 5 | USB on an installed boot (debug console, `E:` on a PC) | [DA6](developer-tools/debug-access.md), [FS6](storage/filesystem.md) | parked | The host never sees the phone after an installed cold boot (KRN-027) |
+| 5 | USB on installed bonito for charging, files, photos and authorized debugging | [USB modes](developer-tools/usb-modes.md), [NEK6](kernel/modernization.md#neo-epoc-delivery) | open | Qualify enumeration after installed cold boot (KRN-027). Raw disk export (FS6) is parked |
 | 6 | Top panel: control centre, lock screen | [TP7–TP9](neoui-shell/top-panel.md) | done | Built in the finishing plan's W1–W2, Pixel-verified 2026-12-02 |
 | 7 | Settings complete | [LG0–LG2, V3](neoui-shell/settings.md), [D11](neoui-shell/settings-data.md) | active | W4: the display language (hy, ru); V3 canvas sync; the SIM PIN change test on a spare SIM (owner) |
 | 8 | Media: background play, video | [TP3](neoui-shell/top-panel.md), [FA9 M1b, FA12, FA12b](apps/files/README.md) | active (TP3, FA9 M1b done) | FA12b step 1: check files `fb90512` on the Pixel ([video-sync.md](apps/files/video-sync.md)) |
@@ -46,7 +46,7 @@ board below, so check the board when they differ.
 | 12 | Bluetooth | [B0](hardware/bluetooth.md) | open | GENI UART and HCI: a valid version answer after a cold boot |
 | 13 | GNSS first fix | [GN3, GN5](hardware/gnss.md) | parked | Paused by the owner; GN3's phone re-test first |
 | 14 | The OnePlus 6T | [OP7+](hardware/devices/fajita.md) | open | New firmware since 2026-11-27 (OxygenOS 11, /e/OS); our kernel boots on it. OP7 (C: and E: on UFS) is the owner's call |
-| 15 | Release readiness | [KM0–KM6](kernel/modernization.md) | open | KM0: gates that fail when a test doesn't report (KRN-022) |
+| 15 | Release readiness | [NEK0–NEK7](kernel/modernization.md#neo-epoc-delivery) | open | NEK0 qualifies test gates that fail when a guest omits results (KRN-022) |
 | 16 | NeoStore | [ST0–ST2](apps/store.md) | open / active | ST0 platform checks remain. ST1 has one verified release and two deferred. ST2 website live, console OAuth pending. |
 
 ## The board
@@ -57,16 +57,44 @@ board below, so check the board when they differ.
 | Stage | What | State | Updated | Next / evidence | Doc |
 |---|---|---|---|---|---|
 | M1 | nkernsa clean on the phone | ✅ done | 2026-11-06 | Pixel: whole suite failures 0x0, skmpar too; rare QEMU-only failures are KRN-018 | [kernel/](kernel/README.md) |
-| M2 | Full kernel (ekern) on QEMU and the phone | ✅ done | 2026-11-06 | ekern-backend M4.2–M4.7: 8 CPUs, user mode, 2010 user side; e32test groups wait for KM0 | [kernel/](kernel/README.md) |
+| M2 | Full kernel (ekern) on QEMU and the phone | ✅ done | 2026-11-06 | ekern-backend M4.2–M4.7: 8 CPUs, user mode, 2010 user side; NEK0 qualifies e32test groups | [kernel/](kernel/README.md) |
 | M3 | The 2010 user side boots | ✅ done | 2026-11-06 | eshell on the phone screen (7f63ec2), then neoui as the shell (366f63d) | [kernel/](kernel/README.md) |
-| M4 | Performance | 🔵 active | 2026-11-26 | done: big.LITTLE balancing, DTB RAM map, CPU boost HAL (kernel#44); open: tickless idle, governor, 64-bit TPhysAddr | [kernel/](kernel/README.md) |
-| KM0 | Reproducible baseline and trustworthy gates | ⬜ open | 2026-11-25 | KRN-022 open: no marker still exits 0; Syborg CI gone, virt CI runs user-side tests | [kernel/modernization](kernel/modernization.md) |
-| KM1 | Preserve persistent data, honest repair | ⬜ open | 2026-11-09 | KRN-007–010 open; C: and E: still FS_FORMAT_CORRUPT | [kernel/modernization](kernel/modernization.md) |
-| KM2 | Least privilege and end-to-end trust | ⬜ open | 2026-11-17 | KRN-003 partly: seeded secure RNG (kernel c2b9c6e7); the rest open | [kernel/modernization](kernel/modernization.md) |
-| KM3 | Time, SMP, VM and legacy ABI | ⬜ open | 2026-11-21 | done on the way: user FP/NEON (kernel#19), global-page TLB fix (kernel#36); KRN-017/018/020/033 open | [kernel/modernization](kernel/modernization.md) |
-| KM4 | Hardware lifecycle and recovery | ⬜ open | 2026-11-22 | KRN-029 fixed; modem restart fixed with follow-ups (KRN-037); USB cold boot parked (KRN-027) | [kernel/modernization](kernel/modernization.md) |
-| KM5 | Measured performance, maintainable board support | ⬜ open | 2026-11-25 | KRN-031 fixed (QEMU screenshot); KRN-025/026/028/035 open | [kernel/modernization](kernel/modernization.md) |
-| KM6 | Complete audits, operate a supported release | ⬜ open | 2026-11-09 | KRN-023/034 open | [kernel/modernization](kernel/modernization.md) |
+| M4 | Performance | 🔵 active | 2026-11-26 | done: big.LITTLE balancing, DTB RAM map, CPU boost HAL (kernel#44); open: tickless idle, governor (64-bit TPhysAddr moved to NEK3) | [kernel/](kernel/README.md) |
+| NEK0 | Reproducible baseline | ⬜ open | 2026-11-28 | KM0, KRN-022. Delivered by NB1 (runner, kernel CI), NB2 (stamps, map, object names) and BLD0 (inventory); closes when those are done and the Classic workload, image hashes, expected counts and negative runner controls are captured | [kernel/modernization](kernel/modernization.md) |
+| NEK1 | Read-only disk discovery and durable I/O | ⬜ open | 2026-11-28 | KM1, KRN-007–010. Extract one MBR classifier. Verify zero probe writes and device flush errors through existing F32 APIs | [kernel/modernization](kernel/modernization.md) |
+| NEK2a | Layout prep, no file moves | ⬜ open | 2026-12-03 | KM4/5, KRN-026. After NB2. Per-board source manifest and `-MMD` dependency files in both builds (CI fails on a built file the layout drops), path-derived object names, one kernel path map for build, legacy, e32-rs and browser, the 25 identical Qualcomm files shared; boot parity | [kernel/modernization](kernel/modernization.md) |
+| NEK2b | Move to the Neo EPOC layout | ⬜ open | 2026-12-03 | KM5. After NB4, before NEK4. Tag `pre-layout-v2`, delete what the dependency files prove unused, then move one component per commit to the Neo EPOC layout (`kernel/structure.html`); unify the 18 per-SoC Qualcomm pairs; `board.toml` last. Identical build inputs at every step | [kernel/modernization](kernel/modernization.md) |
+| NEK3a | High physical frames on the ILP32 kernel | ⬜ open | 2026-12-03 | KM2/3, KRN-014. Frames above 4 GiB usable, total still under the 2 GiB clamp; gate: patterns hold in frames above 4 GiB, bonito reports about 2,047 MB | [kernel/modernization](kernel/modernization.md) |
+| NEK3b | Retire the 2 GiB clamp | ⬜ open | 2026-12-03 | KM2/3, KRN-033. 64-bit RAM accounting and Classic saturation; gate: more than 2 GiB committed | [kernel/modernization](kernel/modernization.md) |
+| NEK4a | LP64 nanokernel | ⬜ open | 2026-12-03 | KM3. nkernsa at SMP 1/2/8 on QEMU prints `failures: 0x0` and QEMU exits 0; then on bonito | [kernel/modernization](kernel/modernization.md) |
+| NEK4b | LP64 ekern, no user side | ⬜ open | 2026-12-03 | KM2/3, KRN-011/012. The `USERSIDE=0` image prints the a32test `[user] PASS` line at SMP 1/2/8 | [kernel/modernization](kernel/modernization.md) |
+| NEK4c | LP64 ekern with the unchanged Classic ROM | ⬜ open | 2026-12-03 | KM2/3, KRN-019/033. `test-fshell-qemu: PASS`, STDTEST 7 ok ×3, `e32-hashes.txt` identical to the ILP32 build's; boot time, free RAM and IPC round trip within budget of the NEK0 baseline | [kernel/modernization](kernel/modernization.md) |
+| NEK4d | LP64 on bonito | ⬜ open | 2026-12-03 | KM4. RAM boot: UI up, modem registers, Frozen Bubble and X-plore run, cancelled IPC | [kernel/modernization](kernel/modernization.md) |
+| NEK4e | Kernel in the upper half (TTBR1) | ⬜ open | 2026-12-03 | KM2/3, KRN-013. NEK4's exit: the kernel links and runs from TTBR1, TTBR0 is per process, then NEK4a–d pass again so any truncated kernel pointer faults | [kernel/modernization](kernel/modernization.md) |
+| NEK5 | Native ELF64 alongside Classic | ⬜ open | 2026-11-28 | KM2/3. Prove image identity, shared libraries, mixed-ABI IPC, native pointers above 4 GiB and Rust linkage. Decide and record the native libc base (an LP64 EUSER + EFSRV + P.I.P.S. port, or a new libc over the native executive and F32/ESOCK IPC) before NEK6c starts | [kernel/modernization](kernel/modernization.md) |
+| NEK6p | POSIX suite on Classic first | ⬜ open | 2026-12-03 | KM3. On the ILP32 kernel, before NEK5: the NEK6c test suite and a spawn-only shell run on today's P.I.P.S. in NeoTerm; fix the process-group and signal stubs where they are used today | [kernel/modernization](kernel/modernization.md) |
+| NEK6a | ext4 and known folders | ⬜ open | 2026-12-03 | KM1. Migrate and restore both volumes, a file above 4 GiB; gate: the storage release evidence in filesystem.md | [kernel/modernization](kernel/modernization.md) |
+| NEK6b | USB modes | ⬜ open | 2026-12-03 | KM4, KRN-027. First step can start now: the host enumerates ACM on 20 consecutive installed cold boots; then usb-modes.md acceptance | [kernel/modernization](kernel/modernization.md) |
+| NEK6c | Native spawn, exec, wait, signals and job control | ⬜ open | 2026-12-03 | KM3. A native `sh` with pipelines and job control from NeoTerm, on spawn only (no fork in pipelines, subshells or command substitution) | [kernel/modernization](kernel/modernization.md) |
+| NEK6d | fork with copy-on-write | ⬜ open | 2026-12-03 | KM3. The fork scenarios in posix.md | [kernel/modernization](kernel/modernization.md) |
+| NEK7 | Supported release | ⬜ open | 2026-11-28 | KM0–6. Independent review of release manifests, board-specific results, soaks, power, trust and recovery | [kernel/modernization](kernel/modernization.md) |
+| NEK8 | Native system services | ⏸ parked | 2026-12-03 | After the first release. EFILE/F32, ESTART and the UI server as ELF64, so SoCs without AArch32 EL0 can boot; until then a new board must report AArch32 EL0 on at least one core | [kernel/modernization](kernel/modernization.md) |
+
+### Builds
+
+| Stage | What | State | Updated | Next / evidence | Doc |
+|---|---|---|---|---|---|
+| NB1 | Kernel CI and an honest runner | ⬜ open | 2026-12-03 | kernel `.github/workflows` (none today) runs nkernsa and `USERSIDE=0` at SMP 1/2/8 plus KM0's negative controls in the toolchain image. neoqemu `run-qemu.sh`: `EXPECT` must be the last matching line class, `EXIT=poweroff` requires QEMU exit 0 (nkernsa powers off when done, so a timeout fails), a fixed fault string from the kernel's fault path fails the run, `MEM=` replaces the hard-coded `-m 512` (NEK3 needs at least 5 GiB). `neo qemu SECS [what] [EXPECT]` forwards `SMP`, `MEM`, `EXIT`. nkernsa must print `failures: 0x0`. Ships through the neoqemu image → toolchain digest → `images.sh` re-pin | [builds/migration](builds/migration.md) |
+| NB2 | Reproducible stamps, link map, unique objects | ⬜ open | 2026-12-03 | `SOURCE_DATE_EPOCH` replaces the UTC minute in `build-ekern.sh`'s `NEO_BUILD` and the file times and volume serial in `mkfat.py`; `-Map` on the kernel link; path-derived object names instead of basenames | [builds/migration](builds/migration.md) |
+| NB3 | `neo rust`: Rust EXEs without the hand copy | ⬜ open | 2026-12-03 | runs `cargo arm` in each app repo and gathers its `symbian/exes.txt` lines and `lib*.a` into `rust/`; the three CI consumers use it instead of their own copy steps | [builds/migration](builds/migration.md) |
+| NB4 | Cross-repo pin check | ⬜ open | 2026-12-03 | one check that e32, neoui and Slint revisions and the target-JSON hash agree across e32-rs (the canonical target JSON), neoui, phone, files, datetime, neoterm, neohw, browser and legacy; consumers pin build by ref instead of `main` | [builds/migration](builds/migration.md) |
+| NB5 | arm64 build hosts | ⬜ open | 2026-12-03 | port rcomp, rofsbuild and readimage off `-m32` (`hosttools/build.sh`), then build the toolchain and neoqemu images for amd64 and arm64 so Apple Silicon builds natively | [builds/migration](builds/migration.md) |
+| BLD0 | Record the existing build | ⬜ open | 2026-11-29 | Freeze matched inputs, capture cold and warm inventories and enumerate consumers | [builds/migration](builds/migration.md) |
+| BLD1 | Install neo and build a standalone kernel | ⏸ parked | 2026-12-03 | after NB1–NB5. Boot a QEMU kernel-only image from an extracted source tree on every advertised host | [builds/migration](builds/migration.md) |
+| BLD2 | Reproduce the full Classic image | ⏸ parked | 2026-12-03 | after NB1–NB5. Match E32 and ROM inventories and run fshell with clean, warm and prebuilt inputs | [builds/migration](builds/migration.md) |
+| BLD3 | Release kernel source and the QEMU image | ⏸ parked | 2026-12-03 | after NB1–NB5. Rebuild the tagged archive twice, check guest results and verify published artifact identity | [builds/migration](builds/migration.md) |
+| BLD4 | Migrate downstream projects | ⏸ parked | 2026-12-03 | after NB1–NB5. Pin the builder and recipes in consuming jobs and exercise the cold fallback | [builds/migration](builds/migration.md) |
+| BLD5 | Archive the original build repo | ⏸ parked | 2026-12-03 | after NB1–NB5. Complete two matched release-candidate cycles, reproduce a named build and rehearse rollback | [builds/migration](builds/migration.md) |
 
 ### User side
 
@@ -116,7 +144,7 @@ board below, so check the board when they differ.
 | FS5 | Block hashes and A/B updates | ✅ done | 2026-11-08 | kernel 20b8f44 (FS5a), 5b0ba6b (FS5b); a bad update rolls back | [storage/filesystem](storage/filesystem.md) |
 | FS6 | USB mass storage for E: | ⏸ parked | 2026-11-08 | researched; blocked on USB power on a normal boot (known issues) | [storage/filesystem](storage/filesystem.md) |
 | FS7 | Install a big Z: | 🔵 active | 2026-11-26 | step 0 done (ROFS=ramdisk, kernel#45); plan steps 2–4 open | [storage/filesystem](storage/filesystem.md) |
-| Later | Encryption, journaled C:, exFAT, MTP, paging, CQHCI | ⬜ open | — | each when needed; encryption before personal data (KRN-016) | [storage/filesystem](storage/filesystem.md) |
+| Later | Encryption, exchange formats, paging, CQHCI | ⬜ open | 2026-11-28 | encryption before personal data (KRN-016); ext4 and file-level USB now have Neo EPOC release gates | [storage/filesystem](storage/filesystem.md) |
 
 ### Hardware
 
@@ -228,7 +256,7 @@ board below, so check the board when they differ.
 | G5 | Lanes home: Events, Home, Open apps | ✅ done | 2026-11-27 | neoui#61 (D10): `home.style`; not run on the phone yet | [neoui-shell/navigation](neoui-shell/navigation.md) |
 | D1 | Shared row values, search, both roots | ✅ done | 2026-11-27 | neoui#61: one row model; left: dynamic instances, scroll to a hit | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D2 | Wi-Fi details, console overlay, slot | ✅ done | 2026-11-27 | neoui#61: WIFID link record, HAL 0x4e02/03, active slot | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
-| D3 | Drive totals, per-drive kinds, C: free | ✅ done | 2026-11-27 | neoui#61; left: the per-drive kinds page, shell work (finishing plan W1), not FS6 (that is USB sharing, D17) | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
+| D3 | Drive totals, per-drive kinds, C: free | ✅ done | 2026-11-27 | neoui#61; left: the per-drive kinds page, shell work (finishing plan W1), USB modes are tracked under D17 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D4 | App identity, size by owner, Clear data | ✅ done | 2026-12-02 | neoui#61 (INFO 8, OWNER_REPORT, INFO 13); owners phone#13, files#19, datetime#2, browser#19, neoui#72 `689e057`; Messages waits for a MODEMD delete-all | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D5 | Screen-on time since full charge | ✅ done | 2026-11-27 | neoui#61: charge-cycle recorder, INFO 9 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D6 | Profile feedback, previews, your own ringtones | ✅ done | 2026-11-27 | neoui#61, neohw#21 (modem-ipc 2.8, NeoAudio 1.1); WAV import not run on the phone | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
@@ -242,7 +270,7 @@ board below, so check the board when they differ.
 | D14 | Bluetooth discovery, pairing, profiles | ⬜ open | 2026-11-27 | "Not yet" row; waits for B0–B8 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D15 | Lock policy, device PIN, double-tap wake | ✅ done | 2026-12-02 | TP8/TP9 neoui#70 `f624ade` (W2); double-tap wake stays "Not yet" (needs the kernel's touch wake) | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D16 | Attributed battery estimates | ⬜ open | 2026-11-27 | "Not yet" row; after D5 and radio instrumentation | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
-| D17 | Eject E: and share over USB | ⬜ open | 2026-11-27 | "Not yet" row; waits for FS6 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
+| D17 | USB connection chooser | ⬜ open | 2026-11-28 | requires installed cold-boot USB and file/photo transfer services | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D18 | Check for OS updates | 🔵 active | 2026-11-27 | status row built ("Update service unavailable"); a signed feed is open | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D19 | Network reset extensions, Erase C: | ⬜ open | 2026-11-27 | "Not yet" row; after D13/D14, then recovery (SE7) | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | SE0 | NEOSET app, out of the shell | ✅ done | 2026-11-26 | neoui#38, e32-rs#16, neohw#17; three Pixel runs | [neoui-shell/settings](neoui-shell/settings.md) |
@@ -324,7 +352,7 @@ board below, so check the board when they differ.
 | FA11 | PDF viewer (hayro fork) | ✅ done | 2026-11-25 | files#14, docs#64; Pixel-tested except pinch | [apps/files/](apps/files/README.md) |
 | FA12 | Video player: H.264, VP8, VP9 | 🔵 active | 2026-11-26 | neoui#52, files#16; 720p30 plays on the Pixel; V5, V6, release layout open | [apps/files/](apps/files/README.md) |
 | FA12b | A/V sync and speed fixes | ⬜ open | 2026-11-26 | seven steps in video-sync.md (FA12b plan); step 1 verifies files `fb90512` on the Pixel | [apps/files/](apps/files/README.md) |
-| FA13 | Outside Files: USB, Bluetooth, MMS, .sis | ⬜ open | — | each in its owner's stages (FS6, B5, C10, ST10) | [apps/files/](apps/files/README.md) |
+| FA13 | Outside Files: USB, Bluetooth, MMS, .sis | ⬜ open | 2026-11-28 | USB chooser, B5, C10 and ST10 in their owning areas | [apps/files/](apps/files/README.md) |
 | ST0 | Spikes: PlatSec on C:, HTTP, SIS enums | ⬜ open | — | first; answers go into this doc | [apps/store](apps/store.md) |
 | ST1 | The Go server on Atlas | 🔵 active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. | [apps/store](apps/store.md) |
 | ST2 | Public catalogue and publishing console | 🔵 active | 2026-12-01 | Public website live on Atlas. Console OAuth and live role checks pending. | [apps/store](apps/store.md) |

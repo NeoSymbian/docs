@@ -86,7 +86,7 @@ below.
   - **Phone:** it moves to Apps → Phone & Contacts. There is no root shortcut.
   - **Stop:** hidden for NEOPHONE, NEOMSG and Settings itself.
   - **Banner time:** 5 s by default (`notify.bannert`); the boards said 4 s in one place and 5 s in another.
-  - **Share E::** a QUERY first. It suspends USB debugging while E: is shared, then restores it.
+  - **USB connection:** choosing a data mode requires an unlocked device. Developer debugging also requires Developer options and a connection-specific authorization.
   - **Lock PIN vs SIM PIN:** two separate things. The phone PIN's verifier lives in the UI server's `\private\`,
     never in the store. The SIM PIN stays on the SIM (MODEMD).
   - **Per-app keys:** typed pattern rows in the registry (`notify.<app>.on`, `.banner`, `<app>.default_page`), see
@@ -170,7 +170,7 @@ below.
   - later: the notification channels (TP4, a new kind).
 - **`SETTINGS_ACTION = 41`** `[kind, Des8 request]` asks the shell to act:
   - kind 1 signs in to the current network;
-  - later: profile switch (SE2), reset jobs (SE4), share E: (SE6).
+  - later: profile switch (SE2), reset jobs (SE4), choose USB connection mode (SE6).
   - The shell checks every request against its own state.
 - **Event 27 `SettingsInfo { kind, rev }`** is reserved for when polling a visible page isn't enough. It isn't used
   in SE0.
@@ -238,7 +238,7 @@ Each board, the page that builds it, the keys it reads or adds, and its stage. "
 | `set2-notifications`, `-notify-app`, `tp-settings`, `nt-settings` | Notifications, per app, Panel & notifications | **notify.<app>.on/.banner**, **notify.dnd**, **lock.notify**, top-panel keys | SE4 (masters) ↑ SE5 (with TP1–TP7) |
 | `set2-battery` | Battery | **battery.saver**, **battery.show_percent** | SE0 (chart) ↑ SE3 |
 | `set2-battery-usage` | Battery usage (observed discharge, D4) | — | SE3 |
-| `set2-storage`, `-storage-drive` | Storage, a drive | **usb.share** | SE3 (totals, scan) ↑ SE6 (FS6) |
+| `set2-storage`, `-storage-drive` | Phone storage, advanced volumes | effective USB mode | SE3 (totals, scan) ↑ SE6 (D17) |
 | `set2-lock`, `-lock-pin` | Lock screen & security, PIN | **lock.style**, **lock.double_tap**, **lock.pin_set** | SE6 (TP8, TP9) |
 | `set2-datetime`, `-timezone`, `-dateformat` | Date & time, city sheet, format sheet | time.*, clock.24h, status.seconds, shade.date | SE0 |
 | `set2-language` | Language & keyboard | keyboard.*; **ui.language** | SE0 ↑ SE5 |
@@ -356,12 +356,8 @@ boot, and close and reopen it fast.
   - drive totals at once (e32 `drives`/`volume`); a cancellable worker scan of C: and E: by kind;
   - app data by owner through the app catalogue. It never deletes or sizes `\private\<uid>` blindly: the contacts
     book lives under Phone's UID and the SMS in MODEMD;
-  - "Open in Files" goes to a drive page.
-- **SE6, Share E: = FS6** ([filesystem.md](../storage/filesystem.md)):
-  - one SYSSTART operation that QUERYs first, suspends USB debugging, refuses a busy E:, flushes and dismounts, and
-    exports E: only;
-  - after the host ejects, it remounts and restores debugging;
-  - `usb.share` is the request; the page shows the acknowledged state. Nothing is exported on boot.
+  - Neo EPOC’s “Open in Files” goes to Phone storage. Advanced volumes keeps the per-drive details.
+- **SE6 / D17** provides the cable notification and Settings chooser for Charge only, File transfer, Photo transfer and Developer debugging. Show the effective mode after service acknowledgment. Use the [USB connection contract](../developer-tools/usb-modes.md) for mode switching, session authorization and installed cold-boot acceptance.
 
 #### I. Battery (S, SE0; M, SE3)
 - **SE0** ports the real chart: 24 h of minute samples with gaps, from SYSSTART's recorder.
@@ -458,7 +454,7 @@ Each stage ends with a gate:
 | **SE3** appearance and device data | Font size, wallpaper, storage, battery saver, show %, battery usage, Show touches, keyboard vibration | neoui, files (picker) | sizes switched with Phone and Files open; a bad picture leaves the old wallpaper |
 | **SE4** management | Stop, Clear data, Reset network / settings, notification masters, clipboard-read toast, capabilities view | neoui, neohw, phone | a reset keeps contacts, SMS and files; a disabled app's NOTIFY is refused |
 | **SE5** language, SIM, panel | Display language (O2: LG0–LG2); SIM PIN lock and change; Panel & notifications as TP1–TP7 land; G3/G4/G5 rows | neoui, neohw, apps | Armenian UI through a reboot; SIM PIN on a spare SIM |
-| **SE6** hardware pages and lock | Lock (TP8, TP9 PIN); Bluetooth B3/B6–B8; C10 mobile data; FS6 Share E:; Check for updates | neoui, neohw, kernel, build | each owner's own device gate |
+| **SE6** hardware pages and lock | Lock (TP8, TP9 PIN); Bluetooth B3/B6–B8; C10 mobile data; D17 USB mode chooser; Check for updates | neoui, neohw, kernel, build | each owner's own device gate |
 | **SE7** erase | Erase C: through recovery | kernel, build, neoui | on a disposable C: image first |
 
 **Order:** SE0 comes first and alone, because it fixes Open apps and the dead rows. SE1–SE4 can follow in any order.

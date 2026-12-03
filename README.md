@@ -20,7 +20,8 @@ and long bring-up logs are in the area's `history/` folder.
 
 | Area | What |
 |---|---|
-| [kernel/](kernel/README.md) | The AArch64 EKA2 port: the port map, the ekern backend, the KRN issue register, modernization KM0–KM6, the 2026-11-09 audit |
+| [kernel/](kernel/README.md) | Running EKA2 port and Neo EPOC design, interactive folder map, release milestones, issue register and source audits |
+| [builds/](builds/README.md) | Current build inventory and the plan for an installable Neo Builder, kernel source releases and board images |
 | [user-side/](user-side/README.md) | The 2010 user side on ARMv8-A AArch32: the ABI rules, SMP safety and the ISA (US0–US6), Rust on the user side (R stages), old S60 apps (L stages) |
 | [storage/](storage/README.md) | Drives, flash layout, F32 plugins, ROFS, A/B updates, installing a big Z: (FS1–FS7) |
 | [hardware/](hardware/README.md) | Every driver (kernel C++ and neohw Rust): modem, Wi-Fi, audio, Bluetooth, battery, GNSS; devices and ports (fajita); run records |
@@ -40,7 +41,8 @@ Every stage ID has one owning document; its status lives in that document's `sta
 | Prefix | Owner | Note |
 |---|---|---|
 | M1–M4, H0–H6, U1–U4, P1–P5 | [kernel/](kernel/README.md) (M); [history/roadmap-log-2026-11.md](history/roadmap-log-2026-11.md) (H, U, P) | The first roadmap's tracks. Roadmap M2 = ekern-backend's steps M4.2–M4.7; roadmap M4 = performance |
-| KM0–KM6 | [kernel/modernization.md](kernel/modernization.md) | |
+| NEK0–NEK7 | [kernel/modernization.md](kernel/modernization.md#neo-epoc-delivery) | Neo EPOC delivery milestones. KM0–KM6 define the acceptance criteria |
+| NB1–NB5, BLD0–BLD5 | [builds/migration.md](builds/migration.md) | NB: fixes to `neo` and the build repo, first; BLD: Neo Builder, release qualification and retirement of the original build repo, parked after NB |
 | KRN-001… | [kernel/issues.md](kernel/issues.md) | Findings; their fixes are recorded in [known-issues.md](known-issues.md) |
 | US0–US6 | [user-side/user-side-smp.md](user-side/user-side-smp.md) | |
 | R0–R10, H3a | [user-side/rust-integration.md](user-side/rust-integration.md) | |
