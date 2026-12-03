@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Rust adoption in the runtime and kernel
 
-Part of [Neo EPOC architecture](../architecture.md) · Status: plan · Updated: 2026-11-28
+Part of [Neo EPOC architecture](../architecture.md) · Status: plan · Updated: 2026-12-03
 
 Rust replacement follows subsystem ownership. A file-format parser belongs to the filesystem, a queue to its driver, and a user service to its owning repository. Every replacement has a named C or C++ boundary, a comparison implementation and a qualification workload. The [modernization roadmap](../modernization.md) owns delivery and release status.
 
@@ -12,6 +12,17 @@ Rust replacement follows subsystem ownership. A file-format parser belongs to th
 | Classic user process, AArch32 | Existing project target, Rust services and C++ IPC clients. Keep this SDK and its tests as a compatibility fixture. Use it immediately for user-side FAT migration tooling, filesystem logic and service implementations behind existing interfaces. [Rust on Symbian](../../user-side/rust-integration.md) |
 | Existing ILP32 EKERN | The project toolchain investigation records AArch64 ILP32 object generation. Current EKERN uses a freestanding ILP32 GNU build, general-register-only C++ and a static linker script. Producing an object proves only its format. A `no_std` Rust build works through a custom spec derived from `aarch64-unknown-linux-gnu_ilp32` (tier 3), but GCC 15 deprecated ILP32 and the image has no ILP32 `libgcc`/`libsupc++`, so the production kernel Rust qualification target is LP64 (owner, 2026-11-28). [User-side target investigation](../../user-side/user-side-smp.md#parked-a-64-bit-user-side) · [EKERN flags and link](https://github.com/NeoSymbian/kernel/blob/a83641aedc987154522818a749218742bdd43aac/baseport/arm64/tools/build-ekern.sh#L29) |
 | LP64 kernel and native user processes | Qualify `aarch64-unknown-none-softfloat` as the starting point for privileged `no_std` code. Native user programs need separate startup, ELF identity metadata and runtime bindings to the native executive. The Classic target remains available alongside both. [Rust bare-metal Arm targets](https://doc.rust-lang.org/rustc/platform-support/aarch64-unknown-none.html) · [Native loader contract](memory-and-abi.md) |
+
+**Why not the Rust fork's Symbian target for the kernel.** [`fork/rust`](https://github.com/NeoSymbian/rust/tree/neosymbian)
+adds `target_os = "symbian"` and its `std` (on P.I.P.S., in the unix family) for AArch32 user programs; the targets
+themselves are JSON files such as the browser's `armv8a-symbian-eabi.json`. Kernel code is the opposite: AArch64,
+`no_std` (`core`, and `alloc` where allowed), no OS underneath, and no FP/SIMD registers, because the kernel saves FP
+state lazily per thread. `aarch64-unknown-none-softfloat` is exactly that, and it is tier 2, so `core` and `alloc`
+come prebuilt and tested upstream. If the kernel needs settings it lacks (code or relocation model, BTI and pointer
+authentication, flags matching the C++ kernel), derive a JSON target from it, e.g. `aarch64-neosymbian-kernel.json`,
+the same pattern as the user side's `armv8a-neosymbian-eabi.json`: a target file, not a fork change. The fork is the
+home for NEK5's native programs instead: an AArch64 `target_os = "symbian"` target with `std` on the native libc
+extends its existing `std/symbian` work from AArch32 to AArch64.
 
 ## Start in user space
 
