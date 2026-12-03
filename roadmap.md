@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Roadmap: EKA2 on the Pixel 3a XL, to a daily phone with a Rust UI
 
-Part of [the docs](README.md) · Status: active · Updated: 2026-11-27
+Part of [the docs](README.md) · Status: active · Updated: 2026-12-02
 
 **Goal:** a daily phone: calls, SMS, mobile data, Wi-Fi, a touch UI, and a battery that lasts a day.
 
@@ -37,9 +37,9 @@ board below, so check the board when they differ.
 | 3 | Calls that hold up | [C7](hardware/modem.md) | done | Its exit test, a 24-hour run, was never done |
 | 4 | Install a big system image | [FS7](storage/filesystem.md) | active | Step 2: `fastboot flash system_b` on the inactive slot (owner's OK) |
 | 5 | USB on installed bonito for charging, files, photos and authorized debugging | [USB modes](developer-tools/usb-modes.md), [NEK6](kernel/modernization.md#neo-epoc-delivery) | open | Qualify enumeration after installed cold boot (KRN-027). Raw disk export (FS6) is parked |
-| 6 | Top panel: control centre, lock screen | [TP7–TP9](neoui-shell/top-panel.md) | open | TP7 is next; its numbers are reserved in the protocol |
-| 7 | Settings complete | [SE4, SE5, V3](neoui-shell/settings.md), [D7, D11](neoui-shell/settings-data.md) | active | SIM PIN changes held back until the review's fixes; V3 canvas sync |
-| 8 | Media: background play, video | [TP3](neoui-shell/top-panel.md), [FA9 M1b, FA12, FA12b](apps/files/README.md) | active | FA12b step 1: check files `fb90512` on the Pixel ([video-sync.md](apps/files/video-sync.md)) |
+| 6 | Top panel: control centre, lock screen | [TP7–TP9](neoui-shell/top-panel.md) | done | Built in the finishing plan's W1–W2, Pixel-verified 2026-12-02 |
+| 7 | Settings complete | [LG0–LG2, V3](neoui-shell/settings.md), [D11](neoui-shell/settings-data.md) | active | W4: the display language (hy, ru); V3 canvas sync; the SIM PIN change test on a spare SIM (owner) |
+| 8 | Media: background play, video | [TP3](neoui-shell/top-panel.md), [FA9 M1b, FA12, FA12b](apps/files/README.md) | active (TP3, FA9 M1b done) | FA12b step 1: check files `fb90512` on the Pixel ([video-sync.md](apps/files/video-sync.md)) |
 | 9 | Browser services | [WB6](apps/browser/README.md) | active | Certificate store, cookie rule, saved passwords |
 | 10 | Old S60 apps | [L1, L2, L5](user-side/legacy.md) | active | The explicit guest handshake; X-plore copy and rename |
 | 11 | Smoothness | [S5](neoui-shell/smooth-ui.md), [M4](kernel/README.md) | open / active | Display processor (vsync, planes); tickless idle and a CPU governor |
@@ -47,7 +47,7 @@ board below, so check the board when they differ.
 | 13 | GNSS first fix | [GN3, GN5](hardware/gnss.md) | parked | Paused by the owner; GN3's phone re-test first |
 | 14 | The OnePlus 6T | [OP7+](hardware/devices/fajita.md) | open | New firmware since 2026-11-27 (OxygenOS 11, /e/OS); our kernel boots on it. OP7 (C: and E: on UFS) is the owner's call |
 | 15 | Release readiness | [NEK0–NEK7](kernel/modernization.md#neo-epoc-delivery) | open | NEK0 qualifies test gates that fail when a guest omits results (KRN-022) |
-| 16 | NeoStore | [ST0](apps/store.md) | open | Spikes: PlatSec on C:, HTTP, SIS enums |
+| 16 | NeoStore | [ST0–ST2](apps/store.md) | open / active | ST0 platform checks remain. ST1 has one verified release and two deferred. ST2 website live, console OAuth pending. |
 
 ## The board
 
@@ -183,9 +183,9 @@ board below, so check the board when they differ.
 | U5 | UFS: guarded writes, C: on `system_b` | ✅ done | 2026-11-27 | guard + wtest; a file survives 3 reboots; 392 MB/s (kernel 18afb83c, 8f21452e) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | U6 | UFS: error recovery, own init by default | ✅ done | 2026-11-27 | 4 injected faults recovered, data intact (kernel afc16193) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP7 | C: on UFS | ✅ done | 2026-11-27 | C: on `system_b` (2.79 GB); formats only blank space or our own MBR (kernel f762cbec) | [hardware/devices/fajita](hardware/devices/fajita.md) |
-| OP8 | Panel | ⬜ open | — | DCS to the S6E3FC2X01 | [hardware/devices/fajita](hardware/devices/fajita.md) |
-| OP9 | Battery | ⬜ open | — | bq27xxx gauge, PMI8998 charger | [hardware/devices/fajita](hardware/devices/fajita.md) |
-| OP10 | Modem | ⬜ open | — | LLCC slice table, then MSS on OnePlus firmware | [hardware/devices/fajita](hardware/devices/fajita.md) |
+| OP8 | Panel | ✅ done | 2026-12-02 | brightness, screen off and wake over DSI0 DCS (kernel#51) | [hardware/devices/fajita](hardware/devices/fajita.md) |
+| OP9 | Battery | ✅ done | 2026-12-02 | bq27541 gauge (read only) + PMI8998 charger: 1 A FCC, ICL from APSD; 94 → 100 % (kernel#50, #52) | [hardware/devices/fajita](hardware/devices/fajita.md) |
+| OP10 | Modem | ✅ done | 2026-12-03 | LTE registration, calls and SMS both ways (kernel#53); no call audio until OP12 | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP11 | Wi-Fi | ⬜ open | — | WCN3990 with OnePlus board data | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP12 | Audio and haptics | ⬜ open | — | SLIMbus, WCD9340, TFA9894, PMI8998 haptics | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP13 | Install | ⬜ open | — | A/B install on UFS: the owner's call | [hardware/devices/fajita](hardware/devices/fajita.md) |
@@ -223,35 +223,35 @@ board below, so check the board when they differ.
 
 | Stage | What | State | Updated | Next / evidence | Doc |
 |---|---|---|---|---|---|
-| Part 3 | Home pages, pin and unpin, dock, edit mode | 🔵 active | 2026-11-27 | layout and editor built (neoui#61, D10); left: Add to home from the menu | [neoui-shell/home](neoui-shell/home.md) |
-| Part 4 | Widgets: templates, catalogue, `WIDGET` | 🔵 active | 2026-11-27 | built-in Clock, Agenda, Favourites, Media in a catalogue; app widgets open | [neoui-shell/home](neoui-shell/home.md) |
+| Part 3 | Home pages, pin and unpin, dock, edit mode | ✅ done | 2026-12-02 | layout and editor neoui#61 (D10); Add to home from the menu neoui#64 `bf9f947` (W1) | [neoui-shell/home](neoui-shell/home.md) |
+| Part 4 | Widgets: templates, catalogue, `WIDGET` | ✅ done | 2026-12-02 | neoui#64 `bf9f947` (2×2 widgets, app widgets via `WIDGET`); `clock.next` datetime#2 `80722b3`; live Media card with TP3 | [neoui-shell/home](neoui-shell/home.md) |
 | A1 | The kit, tokens, glyphs, gallery | ✅ done | 2026-11-17 | `snapshots/kit-*.png`; installed on slot a 2026-11-17 | [neoui-shell/kit](neoui-shell/kit.md) |
 | A2–A3 | Apps and the shell's screens on the kit | ✅ done | 2026-11-17 | Clock, Files, Dev tools, Terminal, NEOKIT, NEOPHONE ported | [neoui-shell/kit](neoui-shell/kit.md) |
 | A5 | Protocol 1.8, `nav.mode` 0..=2 | ✅ done | 2026-11-17 | with Navigation v2 (NV1) | [neoui-shell/kit](neoui-shell/kit.md) |
-| MV1 | Terminal moves to NeoSymbian/neoterm | ⬜ open | 2026-11-27 | O3: `NEOTERM.EXE` 0xE0002003, crate `neoui-term` (GPL), history kept; neoui's `virt-taps` clones it | [neoui-shell/kit](neoui-shell/kit.md) |
-| MV2 | Old apps become Classic apps in legacy | ⬜ open | 2026-11-27 | O3: kit app `CLASSIC.EXE` reads INFO kind 4, opens with `ACTION_OPEN_ENTRY`; the shell keeps the entries | [neoui-shell/kit](neoui-shell/kit.md) |
+| MV1 | Terminal moves to NeoSymbian/neoterm | ✅ done | 2026-12-02 | neoui#63 `adc3b99` (W0, history kept), neoterm#1 `acd6e8c` (repin to 1.22); neoui's `virt-taps` clones it | [neoui-shell/kit](neoui-shell/kit.md) |
+| MV2 | Old apps become Classic apps in legacy | ✅ done | 2026-12-02 | legacy#9 `8aece84` (`CLASSIC.EXE` 0xE0002008), neoui#63 `adc3b99` (the shell keeps the entries) | [neoui-shell/kit](neoui-shell/kit.md) |
 | G1 | Edge recognizer and gesture mode | ✅ done | 2026-11-16 | Back, Open apps, Home, Apps menu by edge swipe; an edge hint | [neoui-shell/navigation](neoui-shell/navigation.md) |
 | P | v1 Five places: strip and Page API | ✅ done | 2026-11-17 | built 2026-11-16, replaced by Navigation v2 on 2026-11-17 | [neoui-shell/navigation](neoui-shell/navigation.md) |
 | NV1–NV12 | Navigation v2, Gestures the default | ✅ done | 2026-11-17 | protocol 1.8, kit header, key row and band, both maps; installed on slot a | [neoui-shell/navigation](neoui-shell/navigation.md) |
-| G2 | N9 peek: the screen follows the finger | ⬜ open | — | design below; not started | [neoui-shell/navigation](neoui-shell/navigation.md) |
+| G2 | N9 peek: the screen follows the finger | ✅ done | 2026-12-02 | neoui#64 `bf9f947` (W1: peek, pause-to-cards, n9 flick, Back page slide), neoui#69 `279c0f4` (no peek over the shade); Pixel-verified | [neoui-shell/navigation](neoui-shell/navigation.md) |
 | G3 | Open apps thumbnails, columns, close mode | ✅ done | 2026-11-27 | neoui#61 (D10): `nav.switcher_cols`, a 500 ms hold shows × on every card | [neoui-shell/navigation](neoui-shell/navigation.md) |
 | G4 | Swipe down from the top closes the app | ✅ done | 2026-11-27 | neoui#61 (D10): `nav.swipe_close`; virt-taps closes Settings with it | [neoui-shell/navigation](neoui-shell/navigation.md) |
 | G5 | Lanes home: Events, Home, Open apps | ✅ done | 2026-11-27 | neoui#61 (D10): `home.style`; not run on the phone yet | [neoui-shell/navigation](neoui-shell/navigation.md) |
 | D1 | Shared row values, search, both roots | ✅ done | 2026-11-27 | neoui#61: one row model; left: dynamic instances, scroll to a hit | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D2 | Wi-Fi details, console overlay, slot | ✅ done | 2026-11-27 | neoui#61: WIFID link record, HAL 0x4e02/03, active slot | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D3 | Drive totals, per-drive kinds, C: free | ✅ done | 2026-11-27 | neoui#61; left: the per-drive kinds page, shell work (finishing plan W1), USB modes are tracked under D17 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
-| D4 | App identity, size by owner, Clear data | ✅ done | 2026-11-27 | neoui#61 (INFO 8, OWNER_REPORT, INFO 13); owners in other apps left | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
+| D4 | App identity, size by owner, Clear data | ✅ done | 2026-12-02 | neoui#61 (INFO 8, OWNER_REPORT, INFO 13); owners phone#13, files#19, datetime#2, browser#19, neoui#72 `689e057`; Messages waits for a MODEMD delete-all | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D5 | Screen-on time since full charge | ✅ done | 2026-11-27 | neoui#61: charge-cycle recorder, INFO 9 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D6 | Profile feedback, previews, your own ringtones | ✅ done | 2026-11-27 | neoui#61, neohw#21 (modem-ipc 2.8, NeoAudio 1.1); WAV import not run on the phone | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
-| D7 | Wallpaper, font scale, display language | 🔵 active | 2026-11-27 | colours and font size built; left: pictures (INSTALL_WALLPAPER, protocol 1.22), language strings (settings.md LG0–LG2), other apps' font scale | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
+| D7 | Wallpaper, font scale, display language | ✅ done | 2026-12-02 | pictures neoui#64 `bf9f947` (INSTALL_WALLPAPER); other apps' font scale phone#13, files#19, datetime#2, browser#19 `7cb1bb6`; the language strings continue as settings.md LG0–LG2 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D8 | Clipboard notice, permissions, diagnostics | ✅ done | 2026-11-27 | toast and diagnostics built; read-only app permissions deferred | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
-| D9 | Notification policy and pages | ✅ done | 2026-11-27 | with TP4, protocol 1.21; left: MODEMD's alert policy, inline reply | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
-| D10 | Navigation settings and Edit home | ✅ done | 2026-11-27 | G3–G5 and the home editor; left: Add to home from the menu, 2×2 widgets | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
-| D11 | SIM lock and attempts left | 🔵 active | 2026-11-27 | page reads the card; PIN changes held back until the review's fixes (below) | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
+| D9 | Notification policy and pages | ✅ done | 2026-12-02 | with TP4, protocol 1.21; MODEMD's alert policy neohw#24 `231a7a1` (modem-ipc 2.10), pushed by phone#13; inline reply neoui#70 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
+| D10 | Navigation settings and Edit home | ✅ done | 2026-12-02 | G3–G5 and the home editor; Add to home from the menu and 2×2 widgets neoui#64 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
+| D11 | SIM lock and attempts left | ✅ done | 2026-12-02 | review fixes neoui#70 `f624ade`, neohw#23 `aedd0e1`, e32-rs#20 `b52b2c9`, kernel#49 `d4b867f`; owner-pending: the spare-SIM PIN change test (`PIN_CHANGES_ENABLED` false) | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D12 | Hidden Wi-Fi join | ⬜ open | 2026-11-27 | "Not yet" row; needs the kernel's directed scan (SE1c-2) | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D13 | Mobile bearer, mode, APNs, traffic | ⬜ open | 2026-11-27 | "Not yet" row; waits for C10 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D14 | Bluetooth discovery, pairing, profiles | ⬜ open | 2026-11-27 | "Not yet" row; waits for B0–B8 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
-| D15 | Lock policy, device PIN, double-tap wake | ⬜ open | 2026-11-27 | "Not yet" row; TP8/TP9 are shell software (finishing plan W2); only double-tap wake needs the kernel | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
+| D15 | Lock policy, device PIN, double-tap wake | ✅ done | 2026-12-02 | TP8/TP9 neoui#70 `f624ade` (W2); double-tap wake stays "Not yet" (needs the kernel's touch wake) | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D16 | Attributed battery estimates | ⬜ open | 2026-11-27 | "Not yet" row; after D5 and radio instrumentation | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D17 | USB connection chooser | ⬜ open | 2026-11-28 | requires installed cold-boot USB and file/photo transfer services | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D18 | Check for OS updates | 🔵 active | 2026-11-27 | status row built ("Update service unavailable"); a signed feed is open | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
@@ -261,12 +261,12 @@ board below, so check the board when they differ.
 | SE2 | Sound profiles, tones, your sounds | ✅ done | 2026-11-27 | neoui#45 #46, neohw#19; WAV import built as D6 (neoui#61) | [neoui-shell/settings](neoui-shell/settings.md) |
 | SE2c-2 | Ringtones longer than 2 s | ⏸ parked | 2026-11-26 | needs a kernel audio-buffer change; the owner's call | [neoui-shell/settings](neoui-shell/settings.md) |
 | SE3 | Battery, input, storage, font size, wallpaper | ✅ done | 2026-11-27 | neoui#47 #48; font size and colours as D7 (neoui#61); pictures wait (D7) | [neoui-shell/settings](neoui-shell/settings.md) |
-| SE4 | Stop, Clear data, resets, notification pages | 🔵 active | 2026-11-27 | SE4a neoui#49 neohw#20; TP4 + D9 neoui#61; left: TP7, the capabilities view | [neoui-shell/settings](neoui-shell/settings.md) |
-| SE5 | Language, SIM PIN, panel, navigation rows | 🔵 active | 2026-11-27 | G3–G5 rows (D10), SIM lock page read-only (D11); left: display language (LG0–LG2), PIN changes | [neoui-shell/settings](neoui-shell/settings.md) |
-| LG0 | Prove Slint `@tr` in our `no_std` build | ⬜ open | 2026-11-27 | O2; bundled translations and a runtime switch through `neoui_kit::compile` | [neoui-shell/settings](neoui-shell/settings.md) |
+| SE4 | Stop, Clear data, resets, notification pages | ✅ done | 2026-12-02 | SE4a neoui#49 neohw#20; TP4 + D9 neoui#61; TP7 Tiles rows and the capabilities view neoui#64 `bf9f947` | [neoui-shell/settings](neoui-shell/settings.md) |
+| SE5 | Language, SIM PIN, panel, navigation rows | ✅ done | 2026-12-02 | G3–G5 rows (D10); panel rows neoui#64; SIM PIN fixes neoui#70 `f624ade`, neohw#23 `aedd0e1`, e32-rs#20 `b52b2c9`, kernel#49 `d4b867f`; the language continues as LG0–LG2; PIN changes wait for the owner's spare-SIM test | [neoui-shell/settings](neoui-shell/settings.md) |
+| LG0 | Prove Slint `@tr` in our `no_std` build | 🔵 active | 2026-12-02 | O2; bundled translations and a runtime switch through `neoui_kit::compile` | [neoui-shell/settings](neoui-shell/settings.md) |
 | LG1 | `ui.language` and the string catalogue | ⬜ open | 2026-11-27 | O2; SYSSTART, NEOSET and kit strings; a Rust catalogue (~600 strings) | [neoui-shell/settings](neoui-shell/settings.md) |
 | LG2 | Armenian and Russian | ⬜ open | 2026-11-27 | O2; hy + ru; the Display language row goes live; NeoSans glyph check | [neoui-shell/settings](neoui-shell/settings.md) |
-| SE6 | Hardware pages and lock | ⬜ open | 2026-11-28 | update status row only (D18); waits for TP8/TP9, B3, C10, D17 | [neoui-shell/settings](neoui-shell/settings.md) |
+| SE6 | Hardware pages and lock | ✅ done | 2026-12-02 | lock pages with TP8/TP9 neoui#70 `f624ade`; Not-yet pages for the blocked boards neoui#64 `bf9f947`; the hardware itself stays D12–D17 | [neoui-shell/settings](neoui-shell/settings.md) |
 | SE7 | Erase C: through recovery | ⬜ open | — | waits for recovery support (D19) | [neoui-shell/settings](neoui-shell/settings.md) |
 | V0 | Board check tool | ✅ done | 2026-11-26 | neoui#53, docs#74 | [neoui-shell/settings](neoui-shell/settings.md) |
 | V1 | Kit parts A1–A9 | ✅ done | 2026-11-26 | neoui#54 | [neoui-shell/settings](neoui-shell/settings.md) |
@@ -281,15 +281,15 @@ board below, so check the board when they differ.
 | TP0 | Docs and canvas boards | ✅ done | 2026-11-21 | canvas version 67; this folder | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 | TP1 | Status bar v2 and the shade's first stop | ✅ done | 2026-11-26 | neoui#50; Pixel run on image 33 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 | TP2 | Cards; Phone and Messages post their own | ✅ done | 2026-11-27 | TP2a neoui#51 (protocol 1.18); TP2b neoui#61, phone#12 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
-| TP2c | Files' copy job as Progress style | ⬜ open | 2026-11-27 | needs a Files repin to 1.22 (files is at neoui 4e50da2 = 1.17); files#15 is merged | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
-| TP3 | Media session, background playback | ⬜ open | — | with Files FA9 M1b | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
-| TP4 | Channels, banners, DND, Settings pages | ✅ done | 2026-11-27 | neoui#61, phone#12 (protocol 1.21, with D9); inline reply deferred | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
-| TP5 | Calls in the panel | ⬜ open | — | uses TP2/TP4 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
-| TP6 | Live island | ⬜ open | — | not started | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
-| TP7 | Control centre and tiles | ⬜ open | 2026-11-27 | next; its numbers are reserved in protocol.md (TP7 tiles) | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
-| TP8 | Lock screen | ⬜ open | — | replaces Navigation G6 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
-| TP9 | Screen-lock PIN | ⬜ open | — | after TP8 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
-| POWER | Power menu v2: the full-screen sheet | ⬜ open | 2026-11-27 | board `sh-power-menu-v2` (O5); the design is in top-panel.md, Power menu v2 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
+| TP2c | Files' copy job as Progress style | ✅ done | 2026-12-02 | files#19 `122f204` (repin to 1.22, Progress card + activity); neoui#72 `689e057` (reap ends a dead app's ongoing cards) | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
+| TP3 | Media session, background playback | ✅ done | 2026-12-02 | neoui#64 `bf9f947` (W1), files#19 `122f204` (FA9 M1b); Files' background play gets its phone run in W4 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
+| TP4 | Channels, banners, DND, Settings pages | ✅ done | 2026-12-02 | neoui#61, phone#12 (protocol 1.21, with D9); inline reply neoui#70 `f624ade`, phone#13 `8a1dd4f` | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
+| TP5 | Calls in the panel | ✅ done | 2026-12-02 | neoui#70 `f624ade` (W2, `SHELL_CALL_KEYS` set), neoui#71 `d0261e6`, phone#13 `8a1dd4f` | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
+| TP6 | Live island | ✅ done | 2026-12-02 | neoui#70 `f624ade`, neoui#72 `689e057`; producers phone#13, files#19, datetime#2 `80722b3` | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
+| TP7 | Control centre and tiles | ✅ done | 2026-12-02 | neoui#64 `bf9f947` (W1), neoui#69 `279c0f4` (Pixel-run fixes) | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
+| TP8 | Lock screen | ✅ done | 2026-12-02 | neoui#70 `f624ade` (W2); replaces Navigation G6 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
+| TP9 | Screen-lock PIN | ✅ done | 2026-12-02 | neoui#70 `f624ade` (W2) | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
+| POWER | Power menu v2: the full-screen sheet | ✅ done | 2026-12-02 | neoui#70 `f624ade` (W2, board `sh-power-menu-v2`, O5); no Recovery button yet (owner-pending, see Power menu v2) | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 
 ### Apps
 
@@ -329,15 +329,16 @@ board below, so check the board when they differ.
 | FA7 | vCard, iCal, fonts, certificates, hex | ✅ done | 2026-11-20 | files#8, phone#7; Add to Calendar later in files#18 (DT6) | [apps/files/](apps/files/README.md) |
 | FA8 | Open with, share, file picker | ✅ done | 2026-11-20 | e32-rs#7, neohw#11, neoui#27, files#9 | [apps/files/](apps/files/README.md) |
 | FA9 M0–M1 | Audio player and WAV | ✅ done | 2026-11-21 | files#10; the incoming-call test not run | [apps/files/](apps/files/README.md) |
-| FA9 M1b–M6 | Background play, MP3 to MIDI | ⬜ open | 2026-11-21 | next: decoder choices, then M2 (MP3); M1b needs top panel TP3 | [apps/files/](apps/files/README.md) |
+| FA9 M1b | Background play: the media session | ✅ done | 2026-12-02 | files#19 `122f204` with top panel TP3 (neoui#64); shade and home controls | [apps/files/](apps/files/README.md) |
+| FA9 M2–M6 | MP3 to MIDI | ⬜ open | 2026-12-02 | next: decoder choices, then M2 (MP3) | [apps/files/](apps/files/README.md) |
 | FA10 | EPUB, docx, odt, rtf, xlsx | ✅ done | 2026-11-21 | files#11; Pixel-tested except pinch | [apps/files/](apps/files/README.md) |
 | FA11 | PDF viewer (hayro fork) | ✅ done | 2026-11-25 | files#14, docs#64; Pixel-tested except pinch | [apps/files/](apps/files/README.md) |
 | FA12 | Video player: H.264, VP8, VP9 | 🔵 active | 2026-11-26 | neoui#52, files#16; 720p30 plays on the Pixel; V5, V6, release layout open | [apps/files/](apps/files/README.md) |
 | FA12b | A/V sync and speed fixes | ⬜ open | 2026-11-26 | seven steps in video-sync.md (FA12b plan); step 1 verifies files `fb90512` on the Pixel | [apps/files/](apps/files/README.md) |
 | FA13 | Outside Files: USB, Bluetooth, MMS, .sis | ⬜ open | 2026-11-28 | USB chooser, B5, C10 and ST10 in their owning areas | [apps/files/](apps/files/README.md) |
 | ST0 | Spikes: PlatSec on C:, HTTP, SIS enums | ⬜ open | — | first; answers go into this doc | [apps/store](apps/store.md) |
-| ST1 | The Go server on atlas | ⬜ open | — | can start at once; needs the `neosymbian.org` zone check | [apps/store](apps/store.md) |
-| ST2 | The developer and admin console | ⬜ open | — | after ST1 | [apps/store](apps/store.md) |
+| ST1 | The Go server on Atlas | 🔵 active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. | [apps/store](apps/store.md) |
+| ST2 | Public catalogue and publishing console | 🔵 active | 2026-12-01 | Public website live on Atlas. Console OAuth and live role checks pending. | [apps/store](apps/store.md) |
 | ST3 | The `.npk` format and `npk-pack` | ⬜ open | — | starts the `.npk` line | [apps/store](apps/store.md) |
 | ST4 | The app registry in neoui | ⬜ open | — | after ST3; opcodes reserved in protocol.md | [apps/store](apps/store.md) |
 | ST5 | NEOINST for `.npk` | ⬜ open | — | after ST4 | [apps/store](apps/store.md) |

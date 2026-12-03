@@ -1,20 +1,22 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Home pages and widgets
 
-Part of [neoui shell](README.md) · Status: active · Updated: 2026-11-27
+Part of [neoui shell](README.md) · Status: done · Updated: 2026-12-02
 
 **Status:** the home layout and its editor were built on 2026-11-27 with Settings' D10 (neoui#61): `neoui-proto::home`
 (4 × 6 packing, 1–5 pages, 4 dock slots, a version-1 `home.layout`, a damaged one falls back to the default), and edit
 mode (long press → Edit home, or Settings: ×, drag to a cell, a 400 ms edge hold to the page beside, Add with widgets
 and apps, dock slots; Done or Back saves once). The Favourites and Media cards show empty states instead of mock data.
-Not built yet: "Add to home" from the Apps menu, 2×2 widgets, and Part 4's app widgets (`WIDGET`). Moved here from
+The finishing plan's W1 (neoui#64, 2026-12-02) built the rest: "Add to home" and Remove from the Apps menu (with a
+size choice), 2×2 Agenda, Music and Favourites, and app widgets through `WIDGET` (Text, Count, People; the first is
+Clock's `clock.next`, datetime#2). Moved here from
 `neoui-shell.md` Parts 3 and 4 on 2026-11-21; the hub is [README.md](README.md).
 
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
-| Part 3 | Home pages, pin and unpin, dock, edit mode | active | 2026-11-27 | layout and editor built (neoui#61, D10); left: Add to home from the menu |
-| Part 4 | Widgets: templates, catalogue, `WIDGET` | active | 2026-11-27 | built-in Clock, Agenda, Favourites, Media in a catalogue; app widgets open |
+| Part 3 | Home pages, pin and unpin, dock, edit mode | done | 2026-12-02 | layout and editor neoui#61 (D10); Add to home from the menu neoui#64 `bf9f947` (W1) |
+| Part 4 | Widgets: templates, catalogue, `WIDGET` | done | 2026-12-02 | neoui#64 `bf9f947` (2×2 widgets, app widgets via `WIDGET`); `clock.next` datetime#2 `80722b3`; live Media card with TP3 |
 <!-- /stages -->
 
 The home **Media** card goes live with the media session ([top-panel.md](top-panel.md) TP3); the Agenda card with

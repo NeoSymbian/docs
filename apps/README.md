@@ -1,9 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Apps
 
-The phone's own apps, each in its own NeoSymbian repo and each built on the neoui kit
-([../neoui-shell/kit.md](../neoui-shell/kit.md)): Phone, Contacts and Messages; Files; Clock and Calendar; the web
-browser; and the planned NeoStore. The shell itself (SYSSTART, Settings, the top panel, the protocol) is in
+The phone apps use the [neoui kit](../neoui-shell/kit.md) and live in their own NeoSymbian repos. This area also
+tracks NeoStore, whose catalogue server is live on Atlas. The shell (SYSSTART, Settings, the top panel, the protocol) is in
 [../neoui-shell/README.md](../neoui-shell/README.md); the hardware daemons the apps talk to (MODEMD, AUDIOD, NEONET)
 are in [../hardware/README.md](../hardware/README.md). Each document below owns its stages; the roadmap's board
 collects them.
@@ -17,7 +16,7 @@ collects them.
 | [files/video-sync.md](files/video-sync.md) | How other players keep picture and sound together; the FA12b plan | research |
 | [files/history/decisions.md](files/history/decisions.md) | Files' build records and the decisions taken while building FA1–FA11 | record |
 | [datetime.md](datetime.md) | Clock, Calendar and their server DTSRV, phases DT0–DT7 | done |
-| [store.md](store.md) | NeoStore: the store server, the phone app, the installer, the `.npk` format | plan |
+| [store.md](store.md) | NeoStore's catalogue server, website and console, plus the planned phone app, installer and `.npk` format | active |
 | [browser/README.md](browser/README.md) | The web browser (Servo): the hub and the stage tracker | active |
 | [browser/design.md](browser/design.md) | The choice of engine (2026-11-15): every candidate, why Servo | reference |
 | [browser/architecture.md](browser/architecture.md) | The browser's repositories, forks, processes and platform prerequisites | reference |
@@ -42,6 +41,6 @@ collects them.
 | Files | [NeoSymbian/files](https://github.com/NeoSymbian/files) | NEOFILES |
 | Clock, Calendar | [NeoSymbian/datetime](https://github.com/NeoSymbian/datetime) | NEOCLOCK, NEOCAL, DTSRV |
 | Web browser | [NeoSymbian/browser](https://github.com/NeoSymbian/browser) (Servo and its dependencies: forks on branch `neosymbian`) | NEOWEB, NEOWEBE |
-| NeoStore | `NeoSymbian/store` (planned, not created) | NEOSTORE, NEOINST, SISREGSRV |
+| NeoStore | [NeoSymbian/store](https://github.com/NeoSymbian/store) | `neostore` server live. NEOSTORE, NEOINST and SISREGSRV planned. |
 
 The apps pin e32, neoui and Slint by git rev; the pins must match neoui's `symbian/Cargo.toml`.

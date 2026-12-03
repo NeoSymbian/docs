@@ -105,9 +105,9 @@ reference only. No code was copied.
 | DWC3 0xa600000, QUSB2 v2 PHY 0x88e2000, qscratch 0xa6f8800 | the same | as is (we keep ABL's PHY values) |
 | RPMh 0x179e0000, cmd-db 0x85fe0000, SMEM 0x86000000, TCSR mutex, QMP 0xc300000, SMP2P items | the same | as is; PM8998 rail names differ |
 | cpufreq (OSM, L3 0x17d41000) | the same block | 4 + 4 cores, new step tables |
-| LLCC | 4 banks + broadcast (SDM670: 2) | a new slice table |
+| LLCC | 4 banks + broadcast (SDM670: 2) | a new slice table (OP10: done) |
 | TSENS | the same addresses | check the sensor count |
-| MSS 0x4080000, IPA v3.5.1, WCN3990 0x18800000, ADSP | the same IP | new carve-outs; the modem's SMEM board record (134) may need OnePlus values (unverified) |
+| MSS 0x4080000, IPA v3.5.1, WCN3990 0x18800000, ADSP | the same IP | new carve-outs (OP10); no SMEM 134 board record needed (ABL leaves none, the modem runs without it) |
 | eMMC (`qcom_sdhci`) | not fitted | replaced by UFS: host 0x1d84000, QMP UFS PHY v3 0x1d87000, ICE 0x1d90000 |
 | TLMM | the same tiles, other GPIO numbers | new pin numbers |
 | Keys | power = PM8998 PON; volume = PM8998 GPIO 5/6 (not RESIN); the alert slider on TLMM 126/52/24 | small changes |
@@ -137,9 +137,9 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | U5 | UFS: guarded writes, C: on `system_b` | done | 2026-11-27 | guard + wtest; a file survives 3 reboots; 392 MB/s (kernel 18afb83c, 8f21452e) |
 | U6 | UFS: error recovery, own init by default | done | 2026-11-27 | 4 injected faults recovered, data intact (kernel afc16193) |
 | OP7 | C: on UFS | done | 2026-11-27 | C: on `system_b` (2.79 GB); formats only blank space or our own MBR (kernel f762cbec) |
-| OP8 | Panel | open | — | DCS to the S6E3FC2X01 |
-| OP9 | Battery | open | — | bq27xxx gauge, PMI8998 charger |
-| OP10 | Modem | open | — | LLCC slice table, then MSS on OnePlus firmware |
+| OP8 | Panel | done | 2026-12-02 | brightness, screen off and wake over DSI0 DCS (kernel#51) |
+| OP9 | Battery | done | 2026-12-02 | bq27541 gauge (read only) + PMI8998 charger: 1 A FCC, ICL from APSD; 94 → 100 % (kernel#50, #52) |
+| OP10 | Modem | done | 2026-12-03 | LTE registration, calls and SMS both ways (kernel#53); no call audio until OP12 |
 | OP11 | Wi-Fi | open | — | WCN3990 with OnePlus board data |
 | OP12 | Audio and haptics | open | — | SLIMbus, WCD9340, TFA9894, PMI8998 haptics |
 | OP13 | Install | open | — | A/B install on UFS: the owner's call |
@@ -261,7 +261,8 @@ presses and releases with 0 errors.
   must stay under **~49.5 MB**. Past that, `fastboot boot` says OKAY and the phone silently stays in fastboot. Google's
   ABL on the Pixel takes the full 67.7 MB image.
 - **The trimmed image:** `fajita-ui/build/rust/exes.txt` is the full list (kept as `exes.full.txt`) minus NEOFILES
-  (11.8 MB), NEOPHONE, NEOCONT, NEOMSG (9.4 MB together) and NEOWEB/NEOWEBE. That makes the image 41.7 MB. Their
+  (11.8 MB), NEOPHONE, NEOCONT, NEOMSG (9.4 MB together) and NEOWEB/NEOWEBE (NEOFILES and the phone apps came back
+  later through the ramdisk route and OP10). That makes the image 41.7 MB. Their
   launcher icons stay, and tapping them does nothing.
 - **The hardware daemons** (MODEMD, HWHUB, AUDIOD, WIFID, NEONET, GNSSD) start and cope with no hardware: HWHUB
   reports "no hardware", NEONET falls back to loopback. The status bar shows "Starting modem…".
@@ -428,6 +429,170 @@ AUTOFASTBOOT=1500 DTB=…/fajita.dtb neo kernel fajita`.
   Mac (probably /e/OS running; not confirmed); our writes on C: leave it unchanged (hashed before and after).
 
 **Not done:** UNMAP (`shortcut:` in `ufshcd.cpp`), E:, Z: on UFS.
+
+### OP8: panel brightness, screen off and wake (2026-12-02, kernel#51)
+
+The Pixel's D2 ([hardware README](../README.md)) again, with the 6T's panel commands. neoui's brightness slider,
+Power key and screen timeout use the generic display HAL (`a64_display.cpp`), so only the two board parts are new:
+- **`sdm845_assp/qcom_dsi.cpp`:** a copy of the Pixel's DCS writer over DSI0's command DMA. Read on the 6T: DSI0 is
+  v2.2 (`HW_VERSION` `0x20020001`), and ABL leaves it in command mode (CTRL `0x1f5`), as on the Pixel. ABL's packet
+  page is `0x9c0e1000` (DMA_BASE at handoff), outside our kernel bank and heap. The DSI DMA reads through the SMMU, so
+  we reuse that page (on the Pixel, a page elsewhere did nothing).
+- **`fajita_variant/specific/panel_s6e3fc2x01.cpp`:** the sequences come from the phone's device tree
+  (`dsi_samsung_s6e3fc2x01_cmd`):
+  - brightness: DCS `51`, 10 bits, high byte first (`bl_ctrl_dcs`, levels 1–1023);
+  - off: the DT's off-command as it is. `28`, then a vendor write (`b0 50`, `b9 82`), then `10`, then another
+    (`b0 05`, `f4 01`), 150 ms;
+  - wake: sleep out `11`, TE on `35 00`, display on `29`;
+  - every standard command sits inside Samsung's key pair `9f a5 a5` … `9f 5a 5a`;
+  - supplies (`pm8998_l14`, VCI GPIO 26) and reset (GPIO 6) stay ABL's;
+  - `shortcut:` wake doesn't resend the DT's vendor init: sleep-in keeps the panel's registers while its supplies
+    stay on. Send the full on-command if wake ever shows wrong colours.
+
+**Checked on the 6T:**
+- monitor `panel bright 5` / `1023` / `400` visibly change the screen;
+- `panel off` goes black and `panel on` brings the UI back; ten off/on cycles all return 0;
+- the Power key turns the screen off and on, and touch works after;
+- the Settings brightness slider works;
+- no faults and no DMA timeouts in the log.
+
+Not done: HBM (above 1023), AOD, colour modes, the ESD register check.
+
+### OP9: battery level and charging state (2026-12-02, kernel#50)
+
+`fajita_variant/specific/fajita_battery.cpp` fills the Pixel's eight battery words (HAL `0x4e1a`,
+[battery.md](../battery.md)), so neoui's top panel, Settings → Battery and Dev tools work unchanged.
+
+- **The gauge:** a TI bq27xxx at I2C 0x55 on QUP SE10 (`0xa88000`). OnePlus marks PMI8998's own gauge
+  `oem,use_external_fg`, so this chip is the real one. ABL leaves SE10 clocked and loaded with I2C firmware, and
+  `I2c_Open` finds it ready. The chip type comes from the DEVICE_TYPE control subcommand: on this 6T, `0x0541`, a
+  bq27541.
+
+  | Chip | temperature | voltage | flags | average current | SOC |
+  |---|---|---|---|---|---|
+  | bq27541 | 0x06 | 0x08 | 0x0a | 0x14 | 0x2c |
+  | bq27411 | 0x02 | 0x04 | 0x06 | 0x10 | 0x1c |
+
+- **The charger:** PMI8998's SMB2 block at SPMI SID 2 (type `0x51`, subtype `0x15`, read on the phone), the same
+  registers as the Pixel's PM660. The present, online, phase and fault logic is copied from the Pixel driver.
+- **Read only:** the one write on the bus is the gauge's DEVICE_TYPE subcommand (`00 01 00`); one function builds
+  every gauge read and refuses any other register. No other I2C address is touched: the SMB1355 chargers at
+  0x08/0x0c and the Dash MCU at 0x26 share the bus. PMI8998 is never written.
+
+**Checked on the 6T** (monitor `battery`):
+- the gauge reads 4160 mV, 22.4 °C, flags `0x100`, SOC 93 %; PMI8998's unprofiled FG reads 4155 mV, within 5 mV;
+- the charger watchdog is off after ABL (`WD_CFG` `0x00`), as on the Pixel, so nothing needs to pet it;
+- the HAL returns valid `0x3f`, present, 93 %, 4 160 000 µV, USB present and online, state 2 (charging);
+- the top panel shows a green 93 % battery with the charging bolt; Settings → Battery shows "Charging · USB
+  Connected" and 4.160 V. That page's line "Reported by the PMIC · battery profile unverified" is the Pixel's
+  wording, which neoui shows on every board.
+
+**Charging (2026-12-02, kernel#52).** On our first image the battery held 92 % on USB at 0 mA: no drain, no
+charge. Reading PMI8998's charger registers gave the cause.
+
+| Register | Left by ABL | Meaning |
+|---|---|---|
+| `0x1061` FAST_CHARGE_CURRENT_CFG | **`0x00`** | charge current **0 mA**: ABL sets this again on every boot |
+| `0x1051` CHGR_CFG2 | `0xc2` | charging is enabled by the hardware pin, which is on (phase FULLON) |
+| `0x1070` FLOAT_VOLTAGE_CFG | `0x73` | 4.3425 V (`(uV − 3487500)/7500 + 1`) |
+| `0x1370` USBIN_CURRENT_LIMIT_CFG | `0x14` | USB input limit 500 mA |
+| `0x1308` APSD result | `0x04` | the Mac's port is a CDP |
+
+Android's OnePlus driver programs the charge current (the live DT's `ibatmax-*`, `op,sw-*`); with no such driver
+it stays 0.
+
+Setting `0x1061` to 1 A from the monitor made the battery take +306 mA at once. PMI8998's own IBATT (`0x41a2/3`)
+agreed with the gauge.
+
+**The fix.** The owner allowed charger writes, conservatively: about 1 A, at most 4.35 V. `fajita_charger.cpp`
+runs `ChargerTick` (`fajita_battery.cpp`) at boot and every 10 s, on its own DFC queue:
+- **charge current:** 1 A (Linux's `qcom_pmi8998_charger.c` caps the OnePlus 6/6T at 1 A too) while the bq27541
+  reads 2–43 °C. It goes back to 0 (ABL's own setting) at ≤ 0 °C or ≥ 45 °C (the DT's warm limit), or when the
+  gauge can't be read, with 2 °C of hysteresis;
+- **USB input limit:** from APSD, 1.5 A for a CDP or DCP, 500 mA for anything else.
+
+These are the only two writes. The float voltage, enable pin, recharge and watchdog stay ABL's, and the SMB1355s and
+Dash are never touched. `shortcut:` there is no step charging or software full detection; the charger hardware
+terminates by itself.
+
+**The run** (screen off, the Mac's USB port):
+
+| Time | SOC | Voltage | Current | Charger phase | HAL state |
+|---|---|---|---|---|---|
+| boot | 93 % | — | — | the tick: `0 -> 1000 mA`, input limit `500 -> 1500 mA` | — |
+| 10:53 | 94 % | 4293 mV | +679 mA | TAPER | 2 (charging) |
+| 11:02 | 96 % | 4308 mV | +504 mA | TAPER | 2 |
+| 11:25 | 99 % | 4330 mV | +250 mA | TAPER | 2 |
+| 11:43 | 100 % | 4338 mV | +155 mA | TAPER | 2 |
+| 12:01 | 100 % | 4342 mV | +104 mA | TAPER | 2 |
+| 12:17 | 100 % | 4324 mV | 0 mA | TERMINATE (`0x45`) | **4 (full)**; gauge flag FC |
+
+- It reached 100 % with ABL's 4.3425 V float voltage.
+- The top panel showed the full battery with the bolt.
+- After an unplug and replug, APSD said SDP (`0x1`). The tick set the input limit to 500 mA, and charging resumed
+  at +213 mA to top up.
+- PMI8998's status-2 bit 7 (`0x80`) reads "input current limited", not a fault.
+
+Not tested: a cold or hot battery (covered by the host test only), a wall charger (DCP), and charging from low
+SOC.
+
+Temperature and current are in the `battery` dump only: HAL layout v1 has no field for them.
+
+### OP10: the modem (2026-12-03, kernel#53)
+
+The Pixel's telephony drivers were copied into `sdm845_assp`, following that folder's rule. Only the 6T's facts
+differ, read from its live DTB (`private/fajita/fajita-live.dtb`). Every MSS register, reset, halt port, IRQ and
+doorbell bit is the same as the Pixel's, and so are SMEM, QMP, IPA and the SMP2P bits.
+
+| | Pixel (SDM670) | 6T (SDM845) |
+|---|---|---|
+| mpss | 0x8b000000, 152 MB | **0x8e000000, 120 MB** |
+| mba | 0x95600000, 2 MB | **0x96500000**, 2 MB |
+| adsp | 0x95800000, 34 MB | **0x8c500000**, 26 MB |
+| ipa-fw | 0x97a00000 | **0x8c400000** |
+| WLAN MSA | 0x94d00000 | **0x8df00000** |
+| rmtfs | 0xfc201000 (DTB) | 0xfc201000: the 6T's tree allocates it at run time (`sharedmem-uio`); it is free DDR here (no reserved node, ABL loads below 0x85700000) |
+| ADSP doorbell bits (GLINK, SMP2P) | 24, 26 | **8, 10** (24/26 are the SLPI's on SDM845) |
+| LLCC | sdm670 table, 2 banks | **sdm845 table, 18 slices, 4 banks.** Linux's `skip_llcc_cfg` only skips the secure DIS_CAP_ALLOC/PCB_ACT writes, so ATTR0/1 and activation run as on the Pixel. The modem's slice read 0 before (unprogrammed). |
+| SMEM 134 board record | written (Google's `modemsmem`) | not written: OnePlus's tree has none, ABL leaves none, and the modem runs without it |
+| Wi-Fi supplies, WCN3990 driver | voted at modem boot | OP11 (weak stubs until then) |
+
+The firmware is on the UFS, not the eMMC. The partitions are now found by GPT name on any LUN, read only:
+`ufshcd.cpp` `Ufs_FindPart`/`Ufs_ReadPart`, and the monitor command `blk part NAME`. The write path and `blk lun` are
+untouched.
+
+| Partition | LUN | 512-byte sectors | Size |
+|---|---|---|---|
+| `modem_a` (FAT16, `IMAGE/`: 348 files, 112 MB) | 4 | 6192 + 245760 | 120 MB |
+| `vendor_a` | 4 | 544176 + 2097152 | 1 GB |
+| `modemst1`, `modemst2`, `fsg` | 5 | 256, 4352, 8448 (+ 4096 each) | 2 MB each |
+| `fsc` | 5 | 12544 + 256 | 128 KB |
+
+The EFS sizes match HWHUB's `PART_SIZES`. The modem's EFS writes stay in rmtfs RAM: the UFS write guard only reaches
+`system_b`.
+
+**Runs (3 RAM boots, the same each time):**
+- **Boot:** IPA through PAS 15, then the EFS images from LUN 5. The modem firmware is MPSS.AT.4.0.c2.15 (Aug 2019,
+  OxygenOS 11.1.2.2's `modem`). 125 MB loads in 17 s. MBA comes up, the headers and then MPSS are authenticated, and
+  the modem is **running 18 s after boot**.
+- **Services:** QRTR comes up (rmtfs, the locator, TFTP, the IPA handshake, SSCTL), and HWHUB's existing code serves it
+  unchanged.
+- **Network:** registered on 283-01 at 21 s, on LTE with 4 bars, and the clock is set from the network (NITZ).
+- **Owner:** an outgoing call connects, an incoming call rings and can be answered, and SMS works both ways. There is
+  no audio or mic (OP12).
+- **Stability:** no recovery (`tel stop generations 0/0`) after 6 minutes, and the IPCRTR traffic keeps flowing.
+- **Image:** the phone apps are back in the 6T's image. They were added to the core ROM:
+  `ROFS_CORE='(?i)\.dll$|neofiles\.exe$|neo(phone|cont|msg)\.exe$'`, with NEOPHONE, NEOCONT and NEOMSG in the
+  workspace's `rust/exes.txt`. The boot image is 40.2 MB (kernel 15.1 MB, ramdisk 25.2 MB).
+- **Gates:** `neo kernel bonito`, `neo kernel qemu`, and `neo qemu 60` (neoui up, probe PASS).
+
+**Open:**
+- **ADSP:** not started (`adsp: no start (-20)`). HWHUB reads `firmware/adsp.mdt` from `vendor_a`, but on the 6T the
+  ADSP firmware is in `modem_a` `IMAGE/ADSP.*`. This belongs to OP12 (call audio).
+- **Operator name:** the 2019 firmware's own table names 283-01 "Beeline AM" (now Team). MODEMD prefers that long
+  name over the SIM's SPN. A MODEMD change is needed, and it affects the Pixel too.
+- **Mobile data** through IPA is not built (as on the Pixel).
+- **Wi-Fi:** the modem's WLAN domain asks for `wlanmdsp.mbn` over TFTP and is refused (OP11).
 
 ## Open questions
 
