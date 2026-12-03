@@ -141,8 +141,9 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | OP9 | Battery | done | 2026-12-02 | bq27541 gauge (read only) + PMI8998 charger: 1 A FCC, ICL from APSD; 94 → 100 % (kernel#50, #52) |
 | OP10 | Modem | done | 2026-12-03 | LTE registration, calls and SMS both ways (kernel#53); no call audio until OP12 |
 | OP11 | Wi-Fi | done | 2026-12-03 | WPA2 join, DHCP and ping over Wi-Fi beside LTE (kernel#54, neohw#25) |
-| OP12 | Audio and haptics | open | — | SLIMbus, WCD9340, TFA9894, PMI8998 haptics |
+| OP12 | Audio and haptics | active | — | a: ADSP, b: vibration done (kernel#55, neohw#26); next c: SLIMbus + WCD9340, d: call audio, e: speaker (capped) |
 | OP13 | Install | open | — | A/B install on UFS: the owner's call |
+| OP14 | USB-C headphones | open | — | FSA4480 switch + WCD9340 headset detection (no 3.5 mm jack on the 6T) |
 <!-- /stages -->
 
 | Stage | Work | Exit |
@@ -159,7 +160,8 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | **OP9** battery | the bq27xxx gauge, the PMI8998 charger at SID 2 | percentage and charging state in the top panel |
 | **OP10** modem | the LLCC slice table (4 banks on SDM845), then MSS on OnePlus firmware: carve-outs, rmtfs, the SMEM board record | the modem registers; a call and an SMS |
 | **OP11** Wi-Fi | WCN3990 with OnePlus board data | joins a WPA2 network |
-| **OP12** audio and haptics | SLIMbus + WCD9340, the TFA9894 amp, the jack; PMI8998 haptics | call audio, the speaker, headphones; a vibration |
+| **OP12** audio and haptics | a ADSP firmware from modem_a; b PMI8998 haptics; c SLIMbus NGD + WCD9340; d earpiece + mic; e TFA9894 speaker, DSP bypassed, capped at about −20 dBFS | call audio, the speaker (capped); a vibration |
+| **OP14** USB-C headphones | the FSA4480 analog switch on USB-C, WCD9340 headset detection; the USB debug console shares the port | headphones and the headset mic |
 | **OP13** install | A/B install on UFS, like FS4/FS5 on the Pixel: **the owner's call** | the phone boots NeoSymbian by itself |
 
 ## Results
@@ -630,6 +632,38 @@ boot that hangs, check `fastboot getvar current-slot` and the `slot-unbootable` 
 - fshell (`phone.py sh`) doesn't answer on this image, so a NEOGET download over Wi-Fi isn't measured yet.
 - Board data: the firmware says board 0, so the generic `BDWLAN.BIN` is used. Which of OnePlus's `.Bxx` files fits
   the 6T, and its regulatory domain, is still to check.
+
+### OP12: audio and haptics (in progress, 2026-12-03)
+
+The Pixel's audio stack (AUDIOD's APR, NeoAudio, MODEMD's call intents, HALs Audio 0x4e18, AudioMem 0x4e26 and
+Haptic 0x4e27) carries over; the board below it differs:
+
+| | Pixel | 6T |
+|---|---|---|
+| ADSP firmware | vendor_a `firmware/adsp.*` | modem_a `IMAGE/ADSP.*` (vendor_a doesn't read here) |
+| Audio SMMU stream | 0x1801 | **0x1821** (`qcom,msm-audio-ion`) |
+| Earpiece, mics | CS35L36 + RT5514 on TDM | **WCD9340 on SLIMbus**: NGD 0x171c0000, reset GPIO 64, MCLK = LN_BB_CLK2 9.6 MHz, IRQ GPIO 54 |
+| Loudspeaker | CS35L36 | **TFA9894** at I2C 0x34 on QUP0 SE4, reset GPIO 69, quaternary MI2S; no mainline driver |
+| Vibration | DRV2624 on I2C10 | **PMI8998 LRA haptics**, SPMI SID 3 at 0xc000 |
+| Headphones | 3.5 mm jack | none: USB-C through an FSA4480 (OP14) |
+
+The owner's rules for this stage (2026-12-03):
+- PMI8998 writes are allowed in the haptics block 0xc000–0xc0ff only.
+- The loudspeaker runs with its DSP bypassed and a hard cap at about −20 dBFS.
+- USB-C headphones are a later stage (OP14).
+
+**OP12a, the ADSP (kernel#55, neohw#26):**
+- HWHUB tries vendor_a first, then modem_a `IMAGE/ADSP.MDT`/`.Bnn` through FwRead.
+- It loaded 11.1 MB, and the ADSP runs with IPCRTR, APR, `apr_voice_svc` and `glink_ssr` open. The locator serves
+  `avs/audio`, and AUDIOD is connected.
+- The modem still registers, at 25 s (21 s before, as the ADSP now loads first).
+
+**OP12b, vibration (kernel#55):** `fajita_haptics.cpp`.
+- The block arrives configured as the DTB asks (LRA, sine, direct mode, VMAX 2088 mV, ILIM 400 mA, rate 4255 µs). A
+  pulse sets VMAX by amplitude (at most 2088 mV), then EN_CTL and PLAY; a timer stops it.
+- Writes outside 0xc000–0xc0ff are refused in code.
+- The owner felt the incoming-call vibration. Key taps buzz only for the system keyboard, with Settings' keyboard
+  vibration on, as on the Pixel.
 
 ## Open questions
 
