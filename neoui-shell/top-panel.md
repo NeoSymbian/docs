@@ -150,7 +150,7 @@ Reply with message, labelled "Message" (a label is at most 16 bytes, `page::ACTI
 - A history keeps 24 h of dismissed cards (TP2: RAM only; surviving a reboot is later).
 - **W5 (merged 2026-12-05, neoui#76 `fde284d`): TP10.** The 24 h history is stored so it survives a reboot, and a History sheet
   opens it from the shade and through `SETTINGS_ACTION` 13 `OPEN_HISTORY` (protocol 1.23, feature `SHELL_HISTORY`;
-  [protocol.md](protocol.md#protocol-123-w5-in-progress)). Expiry and `NotifyGone` why 3 stay later.
+  [protocol.md](protocol.md#protocol-123-w5)). Expiry and `NotifyGone` why 3 stay later.
 
 ### Channels and importance (TP4)
 An app declares channels (`CHANNEL`: id, name ≤ 32 B, importance); the user's choice wins after the first post.
