@@ -277,9 +277,9 @@ board below, so check the board when they differ.
 | TP6 | Live island | ✅ done | 2026-12-02 | neoui#70 `f624ade`, neoui#72 `689e057`; producers phone#13, files#19, datetime#2 `80722b3` | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 | TP7 | Control centre and tiles | ✅ done | 2026-12-02 | neoui#64 `bf9f947` (W1), neoui#69 `279c0f4` (Pixel-run fixes) | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 | TP8 | Lock screen | ✅ done | 2026-12-02 | neoui#70 `f624ade` (W2); replaces Navigation G6 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
-| TP8b | Quick launch on the lock screen | 🔵 active | 2026-12-03 | W5: the dock's 4 apps on a short bottom swipe; PIN first when set | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
+| TP8b | Quick launch on the lock screen | ✅ done | 2026-12-05 | W5, neoui#76 `fde284d`: the dock's 4 apps on a short bottom swipe; PIN first when set. Pixel 2026-12-03: `unlocked (PIN)` then `lock quick opens phone` | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 | TP9 | Screen-lock PIN | ✅ done | 2026-12-02 | neoui#70 `f624ade` (W2) | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
-| TP10 | Notification history | 🔵 active | 2026-12-03 | W5: 24 h store that survives a reboot, History sheet, action 13 `OPEN_HISTORY`, protocol 1.23 `SHELL_HISTORY` | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
+| TP10 | Notification history | ✅ done | 2026-12-05 | W5, neoui#76 `fde284d`: 24 h store (`history.dat`), History sheet in the shade footer, action 13 `OPEN_HISTORY`, protocol 1.23 `SHELL_HISTORY` = 2. Pixel 2026-12-03: 5 entries listed, `history read (5 entries)` after a reboot. Open: a Settings row that opens it | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 | POWER | Power menu v2: the full-screen sheet | ✅ done | 2026-12-02 | neoui#70 `f624ade` (W2, board `sh-power-menu-v2`, O5); no Recovery button yet (owner-pending, see Power menu v2) | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 
 ### Apps

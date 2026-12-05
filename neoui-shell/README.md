@@ -132,9 +132,7 @@ and [settings.md](settings.md#o-display-language-lg-se5) (O2).
 build#75 `b59a9fb` + build#76, docs#89 `3e8991f`, .github#24 `3650417`. The named build 2026-12-02-heronbat went on
 the Pixel's slot b on 2026-12-02: hy and ru switch live and survive a reboot, and W3's app items passed in the same
 run (Files' background WAV and shade controls, the copy card and the island's %, Clock's timer in the island and its
-ring, `clock.next` on home, Browser following the font size). W5 started on 2026-12-03 and is in progress (TP10,
-TP8b, LG3; the W4 phone-run fixes, gesture pulses on a pinch, a lane switch, the shade and unlock, and the Browser
-engine's client storage: SQLite was handed a `C:/…` path, the Servo fork now strips the drive letter). Owner-pending, each its own stage later: the SIM PIN change
+ring, `clock.next` on home, Browser following the font size). W5 merged on 2026-12-05 (neoui#76 `fde284d`, README neoui#75 `0bd3378`) and was Pixel-tested on 2026-12-03: TP10 (the history survives a reboot), TP8b (with and without a PIN), the W4 phone-run fixes (labels wrap) and the gesture pulses on a pinch, a lane switch, the shade and unlock. Still open in W5: LG3 (phone, files, datetime and browser repin and follow the language), the Browser engine's client storage (SQLite was handed a `C:/…` path and P.I.P.S. has no read locks; fixed in the Servo fork's `w5-storage`, not yet built into an engine), and a Settings row for History. Owner-pending, each its own stage later: the SIM PIN change
 test on a spare SIM ([settings-data.md](settings-data.md#open-after-the-run-codex-review-2026-11-27)), what the power
 menu's Recovery button should mean ([top-panel.md](top-panel.md#power-menu-v2-power)), and the SID-spoofing gap
 (unprotected 0xE… SIDs; in the same settings-data.md section).
