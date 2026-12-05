@@ -1,12 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Top panel: status bar, shade, notifications, media, calls and messages, live island, control centre, lock screen
 
-Part of [neoui shell](README.md) · Status: done · Updated: 2026-12-02
+Part of [neoui shell](README.md) · Status: active · Updated: 2026-12-03
 
-**Status:** designed 2026-11-21; every phase is built. TP0–TP2b and TP4 came first (TP2b and TP4 in the Settings run
+**Status:** designed 2026-11-21; every phase of that design is built. TP0–TP2b and TP4 came first (TP2b and TP4 in the Settings run
 of 2026-11-27); the finishing plan's waves W1–W3 built the rest (media session, control centre, lock screen and PIN,
 calls in the panel, the live island, inline reply, power menu v2), merged on 2026-12-02 (the W3 app items get their
-phone run in W4). Each phase
+phone run in W4, done 2026-12-02 on 2026-12-02-heronbat). W5 (merged 2026-12-05, neoui#76 `fde284d`) added TP8b (quick launch on
+the lock screen) and TP10 (the notification history). Each phase
 is in the [Phases](#phases) block. The design comes from the canvas page **Top panel &
 notifications** (18 boards) plus the related boards on the Shell, Navigation, Phone, Messages, Clock, Files, Store,
 Browser and Settings pages. The screen map is at the [end](#screen-map). It replaces the old hub's (`neoui-shell.md`) Part 2 (the
@@ -22,7 +23,7 @@ Canvas: https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ (page "Top panel & not
 | # | Decision |
 |---|---|
 | TPD1 | All shell docs live in `docs/neoui-shell/` with `neoui-shell.md` as the hub |
-| TPD2 | Lock screen: swipe to unlock first; the screen-lock PIN is a later phase (TP9) |
+| TPD2 | Lock screen: swipe to unlock first; the screen-lock PIN is a later phase (TP9; built in W2, neoui#70) |
 | TPD3 | An incoming call while the phone is in use is a **heads-up banner** (Answer · Reject · Reply). With the screen off or locked it stays full screen |
 | TPD4 | **Background playback:** audio keeps playing when the user leaves the player; the panel, the island, the lock screen and the home Media card control it |
 | TPD5 | Build order: **media early** (TP3 right after the cards), so Files FA9 M1b can land |
@@ -147,6 +148,9 @@ Reply with message, labelled "Message" (a label is at most 16 bytes, `page::ACTI
   **Silent** folded at the bottom ("3 silent · Store, Files, Terminal").
 - Opening an app doesn't clear its cards; the app cancels them when they are dealt with.
 - A history keeps 24 h of dismissed cards (TP2: RAM only; surviving a reboot is later).
+- **W5 (merged 2026-12-05, neoui#76 `fde284d`): TP10.** The 24 h history is stored so it survives a reboot, and a History sheet
+  opens it from the shade and through `SETTINGS_ACTION` 13 `OPEN_HISTORY` (protocol 1.23, feature `SHELL_HISTORY`;
+  [protocol.md](protocol.md#protocol-123-w5)). Expiry and `NotifyGone` why 3 stay later.
 
 ### Channels and importance (TP4)
 An app declares channels (`CHANNEL`: id, name ≤ 32 B, importance); the user's choice wins after the first post.
@@ -231,8 +235,11 @@ Rules:
   DTSRV's `OPEN_WAKE`), an Urgent card (only with `notify.lock` = show).
 - A ringing alarm or call shows full screen **over** the lock screen; ending it returns to the lock screen.
 - Double-tap to wake needs the touch controller awake with the panel off (kernel `a64_touch.cpp`); later.
-- **The screen-lock PIN (TP9)** is designed but not built first: a PIN pad over the lock screen, attempts with
-  back-off, the PIN's salted verifier in the shell's private folder (not a settings key).
+- **The screen-lock PIN (TP9)** came after the lock screen and is built (W2, neoui#70 `f624ade`, Pixel-verified
+  2026-12-02): a PIN pad over the lock screen, attempts with back-off, the PIN's salted verifier in the shell's
+  private folder (not a settings key).
+- **Quick launch (TP8b, W5, neoui#76 `fde284d`):** a short bottom swipe on the lock screen shows the dock's 4 apps (the N9's
+  quick-launch bar, Navigation's old G6 sketch); with a PIN set, the PIN is asked first.
 
 ## Calls and messages from the panel
 
@@ -313,7 +320,9 @@ neoui (Apache, such as neohw) encode with `neoui-proto` and do not link the GPL 
 | TP6 | Live island | done | 2026-12-02 | neoui#70 `f624ade`, neoui#72 `689e057`; producers phone#13, files#19, datetime#2 `80722b3` |
 | TP7 | Control centre and tiles | done | 2026-12-02 | neoui#64 `bf9f947` (W1), neoui#69 `279c0f4` (Pixel-run fixes) |
 | TP8 | Lock screen | done | 2026-12-02 | neoui#70 `f624ade` (W2); replaces Navigation G6 |
+| TP8b | Quick launch on the lock screen | done | 2026-12-05 | W5, neoui#76 `fde284d`: the dock's 4 apps on a short bottom swipe; PIN first when set. Pixel 2026-12-03: `unlocked (PIN)` then `lock quick opens phone` |
 | TP9 | Screen-lock PIN | done | 2026-12-02 | neoui#70 `f624ade` (W2) |
+| TP10 | Notification history | done | 2026-12-05 | W5, neoui#76 `fde284d`: 24 h store (`history.dat`), History sheet in the shade footer, action 13 `OPEN_HISTORY`, protocol 1.23 `SHELL_HISTORY` = 2. Pixel 2026-12-03: 5 entries listed, `history read (5 entries)` after a reboot. Open: a Settings row that opens it |
 | POWER | Power menu v2: the full-screen sheet | done | 2026-12-02 | neoui#70 `f624ade` (W2, board `sh-power-menu-v2`, O5); no Recovery button yet (owner-pending, see Power menu v2) |
 <!-- /stages -->
 
@@ -331,9 +340,11 @@ Each phase ends on the Pixel, with neoui host snapshots for every new board and 
 | **TP6** | Live island | ACTIVITY; compact, two, expanded (a Call kind gets the shell's Mute · Keypad · Speaker · End, O1); transient alerts; the order and permission rules; `island.*`. **Producers:** NEOPHONE (the call, `di-call`), the media session (derived), Files (copies), later Clock/DTSRV timers and Browser downloads | 36 / 25 | neoui-proto, neoui, phone, files | in a call, Files shows the green island; a hold gives Mute/Speaker/End; music shows as the circle |
 | **TP7** | Control centre | The second stop; wide tiles; details (Wi-Fi first); edit mode; `shell.tiles`; TILE for apps; only backed tiles show | 37 / 26 | neoui-proto, neoui | `tp-control`, `tp-edit` and `tp-wifi` match on the phone; the order survives a reboot |
 | **TP8** | Lock screen | Shown at screen-on; cards by `notify.lock`; the activity and the media player; swipe to unlock (any edge in Gestures/N9); alarm wake; ringing over the lock screen; Settings → Lock screen | — | neoui, datetime (alarm wake) | the phone wakes into `nt-lock`; an alarm wakes the screen and rings over it |
-| **TP9** | Screen-lock PIN (later) | PIN pad, back-off, a hashed key; asked on wake | — | neoui | — |
+| **TP8b** | Quick launch on the lock screen (W5) | The dock's 4 apps on a short bottom swipe on the lock screen; the PIN first when one is set | — | neoui | a short swipe up on `nt-lock` shows the 4 apps; a tap opens one (after the PIN) |
+| **TP9** | Screen-lock PIN | PIN pad, back-off, a hashed key; asked on wake. Built in W2 (neoui#70) | 14 `LOCK_DIALOG` | neoui | the PIN is asked on wake; wrong PINs back off |
+| **TP10** | Notification history (W5) | The 24 h history stored so it survives a reboot; a History sheet from the shade; `SETTINGS_ACTION` 13 `OPEN_HISTORY`; feature `SHELL_HISTORY`. Expiry and `NotifyGone` why 3 later | 1.23 | neoui-proto, neoui | a dismissed card is in History after a reboot |
 
-**Order:** TP0 → TP1 → TP2 → TP3 → TP4 → TP5 → TP6 → TP7 → TP8 (→ TP9). TP3 is early so Files FA9 M1b can land;
+**Order:** TP0 → TP1 → TP2 → TP3 → TP4 → TP5 → TP6 → TP7 → TP8 → TP9; TP8b and TP10 came in W5. TP3 is early so Files FA9 M1b can land;
 TP7 and TP8 can swap.
 
 **Who else waits on this:**
@@ -478,7 +489,7 @@ Drawn on 2026-11-21 (canvas version 67, the Top panel page's "TP0" row). The sam
 | `nt-call-banner` | the incoming-call heads-up banner over an app (Answer · Reject · Reply) | TP5 |
 | `nt-volume` | the volume HUD under the status bar (media and call) | TP3 |
 | `tp-shade-buttons`, `tp-control-buttons`, `nt-headsup-buttons` | the first stop, the control centre and a banner in Buttons mode (56 dp key row) | TP1, TP4, TP7 |
-| `nt-lock-pin` | the PIN pad over the lock screen (marked Later) | TP9 |
+| `nt-lock-pin` | the PIN pad over the lock screen (marked Later; built in W2) | TP9 |
 | `nt-files-player` | the Files player with background play: the new footer, the session in the shade | TP3 |
 | `nt-home-media` | the home Media card live, from the session | TP3 |
 
@@ -528,7 +539,7 @@ replaced by the named phase.
 | `nt-call-banner` | TP5 | new in TP0 |
 | `nt-volume` | TP3 | new in TP0 |
 | `tp-shade-buttons`, `tp-control-buttons`, `nt-headsup-buttons` | TP1, TP7, TP4 | new in TP0: Buttons mode |
-| `nt-lock-pin` | TP9 | new in TP0 (later) |
+| `nt-lock-pin` | TP9 | new in TP0; built in W2 (neoui#70) |
 | `nt-files-player` | TP3 | new in TP0: Files with background play |
 | `nt-home-media` | TP3 | new in TP0: the live home Media card |
 
@@ -578,7 +589,7 @@ The rest of the Shell page maps to [kit.md](kit.md), [home.md](home.md), [naviga
 Closed since: clock alarms wake the screen (protocol 1.19, DTSRV's `OPEN` with `OPEN_WAKE`).
 
 ## Not in this design (later)
-- Notifications that survive a reboot.
+- Notification expiry (cards that go by themselves, `NotifyGone` why 3). Surviving a reboot moved into TP10 (W5).
 - App-drawn notification views (P02 says no).
 - Wear or second-screen mirroring.
 - Notification sounds per app beyond the channel's tone.

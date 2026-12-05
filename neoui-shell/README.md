@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # neoui shell
 
-Part of [NeoSymbian docs](../README.md) · Status: reference · Updated: 2026-12-02
+Part of [NeoSymbian docs](../README.md) · Status: reference · Updated: 2026-12-03
 
 Everything the shell (`SYSSTART.EXE`, NeoSymbian/neoui) draws and serves, and how apps talk to it: the protocol, the
 kit and app API, navigation, the keyboard, the top panel, home, the settings store and the Settings app, system time,
@@ -17,7 +17,7 @@ settings, notifications, home pages, widgets) and 2026-11-27 (finished plans mov
 | [kit.md](kit.md) | The kit (shared Slint components), the app API `neoapp`, creating an app | done |
 | [navigation.md](navigation.md) | Navigation v2: Buttons, Gestures (Thumb map), N9; the recognizer; Open apps, peek, Lanes | done |
 | [keyboard.md](keyboard.md) | The system keyboard (en, hy, ru, pads, terminal) and the old apps' key pads | done |
-| [top-panel.md](top-panel.md) | Status bar, shade, notifications, banners, media session, calls and messages from the panel, live island, control centre, lock screen | done |
+| [top-panel.md](top-panel.md) | Status bar, shade, notifications, banners, media session, calls and messages from the panel, live island, control centre, lock screen | active |
 | [home.md](home.md) | Home pages, pin and unpin, the dock, the home editor, widgets | done |
 | [settings.md](settings.md) | The Settings app `NEOSET.EXE`: pages, `SETTINGS_INFO`/`ACTION`, who may write what, board parity | active |
 | [settings-data.md](settings-data.md) | The data every Settings board shows: who produces it, the protocol, gates and feasibility | active |
@@ -123,12 +123,16 @@ and [settings.md](settings.md#o-display-language-lg-se5) (O2).
 | W2 | The shell, part 2 (neoui): lock screen and PIN; calls, island and inline reply; power menu v2 | TP8, TP9, TP5, TP6, TP4 reply, POWER |
 | W3 | Producers and repins (phone, files, datetime, neohw, browser); the D11 fixes and SIM PIN changes | TP2c, TP5, TP6, FA9 M1b, D4, D9, D11 |
 | W4 | Display language, then the wrap-up (docs, canvas AS BUILT, a named build and a Pixel run) | LG0, LG1, LG2, SE5 |
+| W5 | Notification history, quick launch on the lock screen, the language for apps outside neoui; W4's phone-run fixes (hy/ru labels, size units), gesture pulses, the Browser engine's client storage | TP10, TP8b, LG3, fixes |
 
-**Progress (2026-12-02):** W0–W3 are merged and Pixel-verified (W3's app items, such as Files' background play and
-Clock's timer in the island, get their phone run in W4): W0 neoui#63 `adc3b99`, legacy#9, neoterm; W1 neoui#64
+**Progress (2026-12-03):** W0–W4 are merged and Pixel-verified: W0 neoui#63 `adc3b99`, legacy#9, neoterm; W1 neoui#64
 `bf9f947` + #69 `279c0f4`; W2 neoui#70 `f624ade` (with neohw#23, e32-rs#20, kernel#49); W3 phone#13 `8a1dd4f`, files#19
 `122f204`, datetime#2 `80722b3`, browser#19 `7cb1bb6`, neohw#24 `231a7a1`, neoterm#1 `acd6e8c`, neoui#71 #72 #73
-(`747cd20`, protocol 1.22). W4 is in progress (LG0 first). Owner-pending, each its own stage later: the SIM PIN change
+(`747cd20`, protocol 1.22); W4 neoui#74 `94c9188` (hy and ru for the shell, NEOSET and the kit), neoterm#2 `7323697`,
+build#75 `b59a9fb` + build#76, docs#89 `3e8991f`, .github#24 `3650417`. The named build 2026-12-02-heronbat went on
+the Pixel's slot b on 2026-12-02: hy and ru switch live and survive a reboot, and W3's app items passed in the same
+run (Files' background WAV and shade controls, the copy card and the island's %, Clock's timer in the island and its
+ring, `clock.next` on home, Browser following the font size). W5 merged on 2026-12-05 (neoui#76 `fde284d`, README neoui#75 `0bd3378`) and was Pixel-tested on 2026-12-03: TP10 (the history survives a reboot), TP8b (with and without a PIN), the W4 phone-run fixes (labels wrap) and the gesture pulses on a pinch, a lane switch, the shade and unlock. Still open in W5: LG3 (phone, files, datetime and browser repin and follow the language), the Browser engine's client storage (SQLite was handed a `C:/…` path and P.I.P.S. has no read locks; fixed in the Servo fork's `w5-storage`, not yet built into an engine), and a Settings row for History. Owner-pending, each its own stage later: the SIM PIN change
 test on a spare SIM ([settings-data.md](settings-data.md#open-after-the-run-codex-review-2026-11-27)), what the power
 menu's Recovery button should mean ([top-panel.md](top-panel.md#power-menu-v2-power)), and the SID-spoofing gap
 (unprotected 0xE… SIDs; in the same settings-data.md section).

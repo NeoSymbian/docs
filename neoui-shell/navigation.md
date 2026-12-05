@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Gesture navigation: Navigation v2 (and the N9 mix before it)
 
-Part of [neoui shell](README.md) · Status: done · Updated: 2026-12-02
+Part of [neoui shell](README.md) · Status: done · Updated: 2026-12-03
 
 **Status: Navigation v2 built 2026-11-17** on neoui `ui-v2`: three modes, the app-drawn header, the 639 / 679 dp
 surfaces; installed on slot a the same day ([filesystem.md](../storage/filesystem.md) FS5's install record). Open
@@ -283,17 +283,20 @@ unlock and double-tap wake are kept there. The notes below are the original G6 s
 - There is no lock screen today: `now.slint` only names it.
 - G6 adds one: the time, the date and notification counts.
   - Unlock by swiping in from any edge. The screen slides away in that direction, using G2's layer.
-  - The N9's quick-launch bar comes on a bottom swipe that stops short.
+  - The N9's quick-launch bar comes on a bottom swipe that stops short. This is now
+    [top-panel.md](top-panel.md#phases) TP8b (W5, in progress): the dock's 4 apps on a short bottom swipe.
 - **Double-tap to wake** needs the touchscreen to report taps while the display is dark. Today the kernel's
   touchscreen sleeps with the screen (`symbian/src/lib.rs`: "a dark screen takes no touches"). This needs work in the
   kernel's `sdm670_assp` touch driver, so it is a kernel item.
 
 ## Later
 - **Multi-touch:** since neoui `93a02a3` (2026-11-17) fingers after the first reach the app they pressed in (an old
-  app's Gamepad moves and fires at once); gestures and the shell's widgets still follow finger 0. A pinch on Open apps
-  (2 ↔ 3 columns) needs the shell to follow a second finger.
-- **Haptics** on commit: the vibrator works (`haptic()`, neoui `symbian/src/lib.rs:1669`; the keyboard's key pulse
-  uses it), so a pulse when a gesture commits is shell work (finishing plan W1, navigation).
+  app's Gamepad moves and fires at once). **Built in W1 (G2):** a pinch on Open apps and in peek switches 2 ↔ 3
+  columns (neoui `f018b48`, review fixes `6745f89`; merged with neoui#64 `bf9f947`). Other gestures still follow
+  finger 0.
+- **Haptics** on commit: **built in W1 for the edge gestures**: `peek::pulse` (neoui `symbian/src/peek.rs`, `f018b48`)
+  plays a short pulse through the shell's `haptic()` (`symbian/src/lib.rs`; the keyboard's key pulse uses it too)
+  when a gesture commits. W5 (in progress) adds pulses on a pinch, a lane switch, the shade opening and unlock.
 
 ## Gates for every stage
 - `neoui`: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`, plus

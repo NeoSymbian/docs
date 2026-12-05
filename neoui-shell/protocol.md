@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # The NeoUi protocol: every opcode and event
 
-Part of [neoui shell](README.md) · Status: reference · Updated: 2026-12-02
+Part of [neoui shell](README.md) · Status: reference · Updated: 2026-12-03
 
 The protocol between an app and the shell (`SYSSTART.EXE`, server `NeoUi`), in one table. The source of truth is
 `neoui/crates/neoui-proto/src/ipc.rs`: its module doc has the version history, and the constants have the wire
@@ -43,6 +43,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 1.20 | 2026-11-26 | Settings contracts: paged, revisioned `SETTINGS_INFO` kinds 8 `APP_DETAIL`, 9 `BATTERY_CYCLE` (built with their producers D4/D5 in the same run), 13 `JOBS`, 14 `FEATURES`; `SETTINGS_ACTION` 6 confirmed `CLEAR` and 7 `MEASURE_APP` (nonces, tickets); `OWNER_REPORT` = 42 (owner work); `ENTRY_THUMB` = 43; `CONTROL_FEEDBACK` = 44 (D6, touch and dial-key feedback); `REPAINT` = 45 (D2); sessions bound by SID and the spawned process id; `ACTION_PROFILE` tags 6–9 (D6: feedback, your sounds); events 27 `SettingsInfo`, 29 `OwnerWork`, 28 with a ticket (`ClearTicket`), only to 1.20 clients. Kinds 1–6 and the 1.17 event 28 are byte-identical | [Settings snapshots](#settings-snapshots-owner-reports-and-panel-policy-120-121) |
 | 1.21 | 2026-11-27 | Notification channels and the user's policy (TP4/D9): `CHANNEL` = 34; `SETTINGS_INFO` kind 7 `CHANNELS` (paged, Settings only); the registered `notify.*` and `n.<app>` keys; NOTIFY refused (`KErrPermissionDenied`) for an app or channel turned off, its cards gone with `NotifyGone(id, GONE_OFF)`; banners, the shell's chime, Do not disturb in the shell. `REPLY_TEXT`/event 24 stay reserved | [TP4 policy](#tp4-policy-121) |
 | 1.22 | 2026-11-27 | **Contract** for TP3–TP9 and home Part 4 (W0a): `MEDIA` 33 / event 23, `REPLY_TEXT` 35 / event 24, `ACTIVITY` 36 / event 25, `TILE` 37 / event 26, `WIDGET` 46, `SHELL_VERSION` 47 (built); INFO 12 `TILES`, ACTION 8 `INSTALL_WALLPAPER`, 12 `EDIT_TILES`, 14 `LOCK_DIALOG` codecs; NOTIFY flag `STICKY` (8) and the Call style's Answer/Reject (0xA0/0xA1); home layout v2 (app widgets); the keys `shell.tap`, `shell.media`, `shell.tiles`, `island.on`, `island.deny`, `lock.on`, `lock.pin_set`, `ui.language`, `power.style`. Landed as codecs, constants and `neoapp` helpers (W0a); **the shell side and the producers were built in W1–W3** (neoui#64, #70, #72; phone#13, files#19, datetime#2; 2026-12-02), and `SHELL_VERSION` now sets `SHELL_CALL_KEYS` | [Protocol 1.22](#protocol-122) |
+| 1.23 | 2026-12-05 | **W5 (neoui#76 `fde284d`):** feature `SHELL_HISTORY` = 2 (the shell keeps the 24 h notification history and shows it); `SETTINGS_ACTION` 13 `OPEN_HISTORY` becomes real | [Protocol 1.23](#protocol-123-w5) |
 
 ## Opcodes (app → shell)
 
@@ -177,7 +178,7 @@ duplicate identity, an invalid enum, a reserved bit, trailing bytes or an overfl
 | Minor | Interface | Slots or event words | State |
 |---|---|---|---|
 | 1.20 | `SETTINGS_INFO=40`, new kinds | `[kind, first_record, Des8 out, expected_rev]`. Kinds 1–6 keep their request and answer | built: 8, 9, 13, 14; 7 (1.21); 12 codec (1.22); 10, 11, 15 reserved (`KErrNotSupported`) |
-| 1.20 | `SETTINGS_ACTION=41` | `[subkind, DesC8 request, 0, 0]`. The older subkinds keep their completions | built: 6 confirmed `CLEAR`, 7 `MEASURE_APP`, 9 `EDIT_HOME`; 8, 12, 14 codecs (1.22); 10, 11, 13 reserved |
+| 1.20 | `SETTINGS_ACTION=41` | `[subkind, DesC8 request, 0, 0]`. The older subkinds keep their completions | built: 6 confirmed `CLEAR`, 7 `MEASURE_APP`, 9 `EDIT_HOME`; 8, 12, 14 codecs (1.22); 13 `OPEN_HISTORY` in 1.23 (W5, in progress); 10, 11 reserved |
 | 1.20 | `OWNER_REPORT=42` | `[mode, ticket, descriptor, 0]`: 0 register, 1 claim, 2 finish | built |
 | 1.20 | `ENTRY_THUMB=43` | `[entry_id, Des8 out, expected_app_detail_rev, 0]`, Settings only | built |
 | 1.20 | `REPAINT=45` (D2) | no arguments: a full repaint at the next frame | built |
@@ -272,7 +273,7 @@ completion is its ticket, `1..=i32::MAX`; NEOSET reads INFO 13 for the outcome (
 | **10 `VOLUME`** | `1:b, op:b, drive:b, reserved:b = 0, generation:w, nonce:q`. Ops 0 dismount, 1 remount, 2 export, 3 end export/remount. E: only (`drive = 4`); recheck the generation and busy state, confirm in SYSSTART, a ticket | reserved (D17) |
 | **11 `CHECK_UPDATE`** | `1:b, nonce:q`. Checks authenticated release metadata for the deployed board/build. A ticket, or `KErrNotSupported` without a configured verifier/feed. No install | reserved (D18) |
 | **12 `EDIT_TILES`**, 1.22 | Empty. Opens the control-centre editor; 0 once entered; Done commits the whole validated order | built with TP7 (`tiles::edit_tiles_request`, neoui#64) |
-| **13 `OPEN_HISTORY`**, 1.21 | Empty. Opens the shell's bounded 24-hour notification history once built. Search indexes the action's title only | reserved |
+| **13 `OPEN_HISTORY`**, 1.21 | Empty. Opens the shell's bounded 24-hour notification history (built in 1.23). Search indexes the action's title only | built 1.23 (TP10, neoui#76 `fde284d`) |
 | **14 `LOCK_DIALOG`**, TP9 | `1:b, mode:b`, 0 enrol, 1 change, 2 remove. Launches SYSSTART's trusted dialog; digits, verification and backoff stay there | built with TP9 (`wire::lock_dialog_request`, neoui#70) |
 
 `clear_scope` bits (`wire::scope`): **0** owner preferences approved for clearing, **1** cache, **2** owner logs, **3**
@@ -495,6 +496,14 @@ file load, and a refused SET keeps the value before),
 Str ≤ 8 (`en`; `hy`, `ru`; anything else shows English), `power.style` Int 0–1 (0 the full-screen sheet, O5; 1 the
 short list; owner, 2026-11-27). The font scale stays `display.font_size` (0–3): `neoapp::App::watch_font_scale` watches it (and returns the watch's error) and
 `neoapp::font_scale!(ui, app)` sets the kit's `Theme.font-size`.
+
+## Protocol 1.23 (W5)
+Started 2026-12-03 for [top-panel.md](top-panel.md#phases) TP10, the notification history:
+- the feature `SHELL_HISTORY`: the shell keeps 24 h of dismissed cards in a store that survives a reboot and shows
+  them in a History sheet opened from the shade;
+- `SETTINGS_ACTION` 13 `OPEN_HISTORY` ([above](#requested-settings-actions)) opens that sheet.
+
+Expiry and `NotifyGone` why 3 stay later. The numbers land with the W5 merge.
 
 ## Older numbering, now void
 

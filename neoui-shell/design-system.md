@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Design system
 
-Part of [neoui shell](README.md) · Status: done · Updated: 2026-11-27
+Part of [neoui shell](README.md) · Status: done · Updated: 2026-12-03
 
 **Status: built (UI v2, 2026-11-17).** It covers the tokens, layout, glyphs, display digits, app tiles and
 components every neoui screen and app uses. The canvas's **Design system** page (7 sheets) follows the code. This
@@ -49,12 +49,13 @@ page replaces `neoui/design/DESIGN.md` (2026-11-06, "Belle, modernized"), which 
 | Colours | `bg` #000, `bg-raised` #121417, `card` #15181c, `field` #1d2025, `sheet` #1b1e23, `toast` #2a2e35; text #fff / `text-secondary` #b9bec7 / `text-dim` #7d838c; `accent` #3d8bfd; `ok` #22b46a, `warn` #f59e0b, `danger` #e5484d; `scrim` #000000b3; `handle` #ffffff59 |
 | Motion | `fast` 150 ms, `open` 250, `close` 300, `popup` 250, `page` 350; out-quad (Belle's measured timings) |
 
-## Glyphs (`ds-glyphs`, `ui/icons/sys/`, 95 on 2026-11-27)
+## Glyphs (`ds-glyphs`, `ui/icons/sys/`, 103 on 2026-12-03)
 - **One grid and one weight:** 24 units, 1.8-unit strokes, round caps and joins; white, tinted in Slint with
   `colorize`.
 - **Rasterised at build time** at 96 px.
-- **Still missing (2026-11-27):** rotate, hotspot, cast, nfc, screen record, no-SIM, mark-read. They are drawn
-  with the control centre (TP7, finishing plan W1) through `tools/make_icons.py`. Drawn since: `plane` (TP1), `dnd` (TP4).
+- **Drawn in W1 (merged 2026-12-02, neoui#64):** `rotate`, `hotspot`, `cast`, `nfc`, `screen_record`, `no_sim`,
+  `mark_read`, the seven that were missing on 2026-11-27, with the control centre (TP7) through
+  `tools/make_icons.py`. Drawn before them: `plane` (TP1), `dnd` (TP4).
   `flash`, `battery_saver`, `bell`, `silent`, `vibrate`, `alarm`, `headset`, `charging`, `location`, `lock`,
   `privacy`, `bluetooth`, `wifi` and `data` exist too.
 
