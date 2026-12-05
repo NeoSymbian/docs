@@ -141,7 +141,7 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | OP9 | Battery | done | 2026-12-02 | bq27541 gauge (read only) + PMI8998 charger: 1 A FCC, ICL from APSD; 94 → 100 % (kernel#50, #52) |
 | OP10 | Modem | done | 2026-12-03 | LTE registration, calls and SMS both ways (kernel#53); no call audio until OP12 |
 | OP11 | Wi-Fi | done | 2026-12-03 | WPA2 join, DHCP and ping over Wi-Fi beside LTE (kernel#54, neohw#25) |
-| OP12 | Audio and haptics | active | — | a: ADSP, b: vibration (kernel#55, neohw#26), c: SLIMbus + WCD9340 (kernel#56, neohw#27), d: call audio (kernel#57, neohw#28) done; next e: speaker (capped); open: a Wi-Fi start crash |
+| OP12 | Audio and haptics | done | 2026-12-05 | a: ADSP, b: vibration (kernel#55, neohw#26), c: SLIMbus + WCD9340 (kernel#56, neohw#27), d: call audio (kernel#57, neohw#28), e: loudspeaker capped (kernel#58, neohw#29, build#82); the Wi-Fi start crash fixed (MSA in RAM, kernel#58) |
 | OP13 | Install | open | — | A/B install on UFS: the owner's call |
 | OP14 | USB-C headphones | open | — | FSA4480 switch + WCD9340 headset detection (no 3.5 mm jack on the 6T) |
 <!-- /stages -->
@@ -606,7 +606,7 @@ CE interrupts (SPI 0x19e–) and SMMU stream (0x40/1), so `sdm845_assp/qcom_wcn3
 | Supplies (RPMh votes before the modem boots) | PM660 `ldoa5`/`9`/`6`/`19` | **PM8998 `ldoa5` 800 mV, `ldoa7` 1800, `ldoa17` 1304, `ldoa25` 3300**; `rfclka2` on both |
 | `wlanmdsp.mbn` (TFTP from the modem) | `/readonly/vendor/firmware/` = vendor_a | **`/readonly/vendor/firmware_mnt/image/`** = modem_a `IMAGE/` (OnePlus's mount of the `modem` partition); HWHUB maps it |
 | Board data | vendor_a `firmware/bdwlan-bonito.bin` | **modem_a `IMAGE/BDWLAN.BIN`**: the firmware reports board 0, and there is no `BDWLAN.B00` (files `.B15`, `.B30`–`.B3F` are there too); WIFID falls back to FwRead |
-| MSA carve-out | 0x94d00000 | **0x8df00000**: WIFID asks the kernel (WlanMsa op 2) and keeps 0x94d00000 when the op is missing |
+| MSA carve-out | 0x94d00000 | **1 MB of ordinary RAM** the kernel allocates at WlanMsa op 2 (since kernel#58; 0x8df00000 crashed, see OP12). WIFID keeps 0x94d00000 when the op is missing |
 | Firmware | | WLAN.HL.2.0.c8-00041 (2019-07-12), chip 0x30214, WMI ABI 1.0.0.570, 2 RF chains |
 
 **Run** (RAM boot, `private/fajita/op11/b.log`):
@@ -633,7 +633,7 @@ boot that hangs, check `fastboot getvar current-slot` and the `slot-unbootable` 
 - Board data: the firmware says board 0, so the generic `BDWLAN.BIN` is used. Which of OnePlus's `.Bxx` files fits
   the 6T, and its regulatory domain, is still to check.
 
-### OP12: audio and haptics (in progress, 2026-12-03)
+### OP12: audio and haptics (done 2026-12-05)
 
 The Pixel's audio stack (AUDIOD's APR, NeoAudio, MODEMD's call intents, HALs Audio 0x4e18, AudioMem 0x4e26 and
 Haptic 0x4e27) carries over; the board below it differs:
@@ -697,18 +697,37 @@ The owner's rules for this stage (2026-12-03):
 - Facts are in `private/fajita/op12/op12d-spec.md` (Linux wcd934x, wcd-clsh-v2, q6afe and slimbus; OnePlus's
   downstream; the postmarketOS fajita UCM).
 
-**Open: the Wi-Fi start crash (since 2026-12-03 ~12:30).**
-- **What happens:** about 30 s into a RAM boot, during WIFID's first MSA assign (or just after MSA_INFO), the SoC
-  resets into Qualcomm crash-dump mode (`QUSB_BULK`). That happens although download mode is switched off at boot,
-  so it is a secure-side fatal.
-- **How often:** about half of the boots since then, the morning's OP12b image included (it had passed 3/3 boots
-  before).
-- **Without WIFID:** no crash on the one boot tried.
-- **Not the cause:**
-  - the codec's SLIMbus side (it now starts later);
-  - stale MSA contents (the MSA is now zeroed before the assign).
-- **Next:** boots with the ADSP not started, the main change since the clean runs. Each crash needs a Power + Volume
-  Down reset.
+**OP12e, the loudspeaker (kernel#58, neohw#29):**
+- **Path:** QUATERNARY_MI2S_RX (AFE port 0x1006, clock 0x106 at 1.536 MHz, I2S on SD1; pins gpio58–61, function 1)
+  → the TFA9894 at I2C 0x34 on QUP0 SE4 (I2C engine 2; pins gpio89/90 in the south tile; reset gpio69, east).
+- **The amp:** its protection DSP is held in reset (bypass: CFE, AMPC, AMPINSEL, DCINSEL 0, HPF bypassed); boost in
+  follower mode; input at −6 dB; TDM fields for 16-bit stereo, the left slot.
+- **The cap:** AUDIOD scales the speaker's PCM to −20 dBFS (Q15 3277) for ring and media, whatever the volume.
+- **Routes:** ringtone and media on the speaker; a call starts on the earpiece and moves to the speaker and back with
+  the Speaker button (AUDIOD restarts the call's ports).
+- **The owner's test:** the ringtone on the loudspeaker; speakerphone both ways; back to the earpiece.
+- **A first version** added GCC's base twice to the SE4 clock registers (`KGcc + 0x117004`). The I/O window was NULL,
+  so the kernel aborted when a ringtone started the amp.
+
+**Fixed: the crash at Wi-Fi start (2026-12-03 to 12-05, kernel#58).**
+- **Symptom:** about 2 boots in 3 since OP11 died about 20 ms after WIFID's WLFW MSA_READY. TrustZone logged
+  `MEM_NOC ERROR` (and once `SYSTEM_NOC`): error code 4 (security violation), 64-byte non-secure reads, extid
+  0x4304, at random addresses **inside the modem's MPSS** (0x8e77f900, 0x91dd9100, 0x957e0a40…), then `Fatal Error:
+  NOC_ERROR` and crash-dump (`QUSB_BULK`). The CPUs stop because TrustZone halts them (FIQ 15).
+- **Cause:** the MSA at mainline's `wlan_msa_mem` 0x8df00000, whose second region ends exactly at the MPSS base
+  0x8e000000. The stock 6T kernel never uses that region: its DT reserves `wlan_fw_region@8df00000` but nothing
+  refers to it, and icnss hands the firmware a `dmam_alloc_coherent` buffer.
+- **Fix:** `qcom_telhal.cpp` `MsaAlloc`: 1 MB of ordinary RAM (1 MB aligned, zeroed through an uncached window) at
+  the first WlanMsa op 2. With it, 5 of 5 boots were clean; at the old rate that is about 1 % likely by chance.
+- **Ruled out on the phone, one boot each with a crash dump:** a wait before the assign (Linux ath10k's 20 ms, and
+  200 ms); our SMMU identity map (MPSS left out of it: the same crash, so the master is not IPA or USB); the ADSP
+  (the OP11 image, with no ADSP, crashed too). Also ruled out from logs: the EFS, the slot, the firmware files (all
+  byte-identical between good and bad boots).
+- **How the dumps were read:** in crash-dump mode the phone speaks Sahara memory-debug. A small read-only client
+  (`private/tools/sahara_dump.py`, facts from bkerler/edl) reads the TZ log (OCIMEM 0x14680000, text near +0x14000)
+  and our kernel's log ring (0x9f7e0000), then sends the Sahara reset. SMEM and AOP code RAM can't be read that way.
+- **Timestamps:** TZ ticks at 19.2 MHz. The last `SMMU_TZ_Tlb_Over_Inval` before a crash is the MPSS hand-over at
+  the end of the modem load, not the MSA assign.
 
 ## Open questions
 
