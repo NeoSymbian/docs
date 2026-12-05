@@ -142,7 +142,7 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | OP10 | Modem | done | 2026-12-03 | LTE registration, calls and SMS both ways (kernel#53); no call audio until OP12 |
 | OP11 | Wi-Fi | done | 2026-12-03 | WPA2 join, DHCP and ping over Wi-Fi beside LTE (kernel#54, neohw#25) |
 | OP12 | Audio and haptics | done | 2026-12-05 | a: ADSP, b: vibration (kernel#55, neohw#26), c: SLIMbus + WCD9340 (kernel#56, neohw#27), d: call audio (kernel#57, neohw#28), e: loudspeaker capped (kernel#58, neohw#29, build#82); the Wi-Fi start crash fixed (MSA in RAM, kernel#58) |
-| OP13 | Install | open | — | A/B install on UFS: the owner's call |
+| OP13 | Install | done | 2026-12-05 | NeoSymbian in `boot_b`, slot b active and marked successful by the launcher; Sailfish stays on slot a (kernel#59, build#83) |
 | OP14 | USB-C headphones | open | — | FSA4480 switch + WCD9340 headset detection (no 3.5 mm jack on the 6T) |
 <!-- /stages -->
 
@@ -162,7 +162,7 @@ CLAUDE.md apply too: the build on atlas, CI green, bonito unaffected.
 | **OP11** Wi-Fi | WCN3990 with OnePlus board data | joins a WPA2 network |
 | **OP12** audio and haptics | a ADSP firmware from modem_a; b PMI8998 haptics; c SLIMbus NGD + WCD9340; d earpiece + mic; e TFA9894 speaker, DSP bypassed, capped at about −20 dBFS | call audio, the speaker (capped); a vibration |
 | **OP14** USB-C headphones | the FSA4480 analog switch on USB-C, WCD9340 headset detection; the USB debug console shares the port | headphones and the headset mic |
-| **OP13** install | A/B install on UFS, like FS4/FS5 on the Pixel: **the owner's call** | the phone boots NeoSymbian by itself |
+| **OP13** install ✅ | A/B install on UFS, like FS4/FS5 on the Pixel: the owner chose slot b, active (2026-12-05) | the phone boots NeoSymbian by itself |
 
 ## Results
 
@@ -221,8 +221,8 @@ breadcrumbs pinned on screen and photographed, with the root-cause research by C
 
 - **Also fixed:** the aggregate USB AXI clock is at GCC `0x8201c` on SDM845, and the cold path no longer writes the
   shared clkref gates.
-- **Not needed on a RAM boot:** ABL leaves the USB GDSC and clocks on. The cold path (an installed boot, OP13) is still
-  untested.
+- **Not needed on a RAM boot:** ABL leaves the USB GDSC and clocks on. On the installed boots of OP13 it left them on
+  too (after `fastboot reboot`), so the cold path is still untested.
 - **The two-phone hazard:** both boards' consoles enumerate as "Symbian Pixel debug". With the Pixel also running,
   pass `--monitor-port /dev/cu.usbmodemN` (or `--device`). `ANDROID_SERIAL=<the 6T's serial>` only picks the fastboot device;
   `phone.py`'s fastboot wait honours it since OP3.
@@ -728,6 +728,32 @@ The owner's rules for this stage (2026-12-03):
   and our kernel's log ring (0x9f7e0000), then sends the Sahara reset. SMEM and AOP code RAM can't be read that way.
 - **Timestamps:** TZ ticks at 19.2 MHz. The last `SMMU_TZ_Tlb_Over_Inval` before a crash is the MPSS hand-over at
   the end of the modem load, not the MSA assign.
+
+### OP13, the install (2026-12-05, kernel#59)
+
+The owner's choices: NeoSymbian in slot b, active; Sailfish stays on slot a as the fallback; `boot_b`'s old
+contents were not kept.
+- **The image:** the RAM-boot image without AUTOFASTBOOT (`DISK_C=1 ROFS=ramdisk`, 50.0 MB: kernel + DTB 18.1 MB,
+  ramdisk 32.0 MB) in the 64 MB `boot_b`. Z: rides in the ramdisk and C: stays on `system_b`, so nothing else changed.
+  Installed with `fastboot flash boot_b`, then `fastboot set_active b`.
+- **The slot state:** `sdm845_assp/qcom_bootctrl.cpp` reads it as the Pixel does (FS5b): byte 54 of the `boot_a` /
+  `boot_b` GPT entries. On the 6T they are in UFS LUN 4's GPT, in 4 KB blocks, with the backup header at block 786431.
+  The monitor's `slot` command matches `fastboot getvar slot-*`.
+- **ABL counts the tries itself:** `set_active b` cleared slot b's "successful", and its retries went 6 → 5 over a
+  normal boot. On the Pixel, ABL counts only on RAM boots, and our kernel counts the rest. Here, without a mark,
+  slot b would have run out after a few boots and fallen back to slot a. So the kernel has no try counting on the 6T,
+  only the "successful" mark: neoui's `ENeoHalBootOk`, once the launcher is drawn.
+- **The one write to LUN 4:** `ufshcd.cpp` `Ufs_WriteGptSector`.
+  - **What may change:** the only bytes allowed to change are the slot byte of `boot_a`/`boot_b` and the two header
+    CRCs. They are checked against what is on the device.
+  - **What may be written:** `Build()` admits only that one block.
+  - **The order:** the backup copy first, then the primary, each read back with its CRCs.
+  - **The first boot:** 4 writes (entry and header, twice), 1 and 8 bytes each. Slot b read `77` (active, retries 6,
+    successful). After another normal boot `fastboot getvar` still says retries 6, successful.
+- **USB:** on the installed boots ABL left USB powered, so the debug console came up as on a RAM boot. The first boot
+  after flashing showed nothing on USB (not seen again).
+- **Switching back:** `fastboot set_active a` (Sailfish). Test images can still be RAM-booted: an image that reaches
+  the launcher marks the active slot successful.
 
 ## Open questions
 

@@ -204,7 +204,7 @@ board below, so check the board when they differ.
 | OP10 | Modem | ✅ done | 2026-12-03 | LTE registration, calls and SMS both ways (kernel#53); no call audio until OP12 | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP11 | Wi-Fi | ✅ done | 2026-12-03 | WPA2 join, DHCP and ping over Wi-Fi beside LTE (kernel#54, neohw#25) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP12 | Audio and haptics | ✅ done | 2026-12-05 | a: ADSP, b: vibration (kernel#55, neohw#26), c: SLIMbus + WCD9340 (kernel#56, neohw#27), d: call audio (kernel#57, neohw#28), e: loudspeaker capped (kernel#58, neohw#29, build#82); the Wi-Fi start crash fixed (MSA in RAM, kernel#58) | [hardware/devices/fajita](hardware/devices/fajita.md) |
-| OP13 | Install | ⬜ open | — | A/B install on UFS: the owner's call | [hardware/devices/fajita](hardware/devices/fajita.md) |
+| OP13 | Install | ✅ done | 2026-12-05 | NeoSymbian in `boot_b`, slot b active and marked successful by the launcher; Sailfish stays on slot a (kernel#59, build#83) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP14 | USB-C headphones | ⬜ open | — | FSA4480 switch + WCD9340 headset detection (no 3.5 mm jack on the 6T) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | GN0 | This design | ✅ done | 2026-11-20 | read by the owner | [hardware/gnss](hardware/gnss.md) |
 | GN1 | crates/loc; hub port 0x28 | ✅ done | 2026-11-20 | 18 host tests; neohw#10 | [hardware/gnss](hardware/gnss.md) |
