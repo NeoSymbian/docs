@@ -20,7 +20,7 @@ Part of [Apps](../README.md) · Status: active · Updated: 2026-11-22 · Neighbo
 | Site info from the lock: TLS version, the certificate, cookies with Clear | ✅ built (UI5; a second handshake, a shortcut) | `br2-siteinfo` |
 | No connection page with Retry and Check Wi-Fi (1.9 `OPEN` of Settings › Wi-Fi) | ✅ built (UI5) | `br2-offline` |
 | Wi-Fi sign-in: Sign in in Settings and the shade opens the login page in NEOWEB | ✅ built (UI5, neoui) | `br2-captive` |
-| Cookies and site storage on C:, kept across restarts | 🟡 Clear data works (WB5); persistence not checked | [architecture.md](architecture.md) (storage) |
+| Cookies and site storage on C:, kept across restarts | ✅ localStorage and IndexedDB on C:, kept across an engine restart (W6, servo#3 + browser#21, Pixel 2026-12-05); Clear data (WB5). Open: the engine lingers after it says it exits, so a second one can share the files | [architecture.md](architecture.md) (storage) |
 | The cookie rule (allow, block third-party) and the JavaScript switch applied | ⬜ (saved in Settings, Servo 0.8 has no switch) | `br2-settings` |
 | Saving passwords: needs a secure store (B11), shared with Wi-Fi keys later | ⬜ (the Save password sheet shows; Save is disabled) | `br2-login-save` |
 | Permission requests: deny by default | ⬜ | [ui.md](ui.md#architecture) |

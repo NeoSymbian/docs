@@ -7,8 +7,8 @@ Part of [neoui shell](README.md) · Status: active · Updated: 2026-12-03
 the data stages D1–D11 and D18 with TP2b and TP4 (docs#81). The finishing plan's W1–W3 (merged
 2026-12-02) built the rest of SE4–SE6: Tiles and the capabilities view, the lock pages over TP8/TP9, the D11 review
 fixes. W4 (neoui#74 `94c9188`, merged 2026-12-02) built the display language, LG0–LG2: Armenian and Russian for
-the shell, NEOSET and the kit, Pixel-verified on 2026-12-02-heronbat. W5 (2026-12-03, in progress) brings the
-language to the apps outside neoui (LG3). Left: V3 (the canvas sync), SE7 and the hardware stages D12–D17, D19;
+the shell, NEOSET and the kit, Pixel-verified on 2026-12-02-heronbat. W5 and W6 (merged 2026-12-05) brought the
+language to the apps outside neoui (LG3) and Notifications → Notification history. Left: V3 (the canvas sync), SE7 and the hardware stages D12–D17, D19;
 owner-pending: the SIM PIN change test on a spare SIM (MODEMD's `PIN_CHANGES_ENABLED` is still `false`). Each stage is
 in the [Status](#status) block.
 
@@ -428,9 +428,11 @@ boot, and close and reopen it fast.
   - **LG2:** hy and ru translations; the Display language row goes live; NeoSans covers every glyph.
   - **Built in W4** (neoui#74 `94c9188`, 2026-12-02): LG0–LG2 as above; on the Pixel, hy and ru switch live and
     survive a reboot.
-  - **LG3 (W5, 2026-12-03, in progress):** the apps outside neoui. `neoui_kit` gets `compile_po`, `po::check` and
-    `i18n::tr_in`; phone, files, datetime and browser repin and call `watch_language`, so their kit text follows
-    the language. Each app's own text is its own later stage: LG-P, LG-F, LG-DT, LG-B.
+  - **LG3 (built in W5 + W6 (2026-12-05: neoui#77 `6881caa`, phone#14 `550b4ca`, files#20 `00567a7`, datetime#3 `280f4ba`, browser#20 `6d1dc1f`)):** the apps outside neoui.
+    `neoui_kit` got `compile_po`, `po::check` and `i18n::tr_in` (W5); phone, files, datetime and browser repinned
+    to neoui `fde284d`, bundle the kit's translations and call `watch_language`, and DTSRV and Clock's Rust text
+    follow `ui.language` too (W6). On the Pixel (2026-12-05) the kit's text inside an app (Contacts' text menu)
+    switched live to Armenian. Each app's own text is its own later stage: LG-P, LG-F, LG-DT, LG-B.
 
 #### P. Panel, notifications, old apps (S, SE0; L, SE4/SE5)
 - **Panel & notifications** (`tp-settings`) sits at Device → Notifications in both roots. Apps → an app →
@@ -551,7 +553,7 @@ snapshot in neoui `snapshots/`, 2026-11-27): `bt-device`, `bt-pair`, `lock`, `lo
 | LG0 | Prove Slint `@tr` in our `no_std` build | done | 2026-12-02 | O2; bundled translations and a runtime switch through `neoui_kit::compile`; neoui#74 `94c9188` (W4); Pixel run on 2026-12-02-heronbat (slot b): hy and ru switch live and survive a reboot |
 | LG1 | `ui.language` and the string catalogue | done | 2026-12-02 | O2; `po/{hy,ru}/neoui.po`, the kit's bundled translations, `neoui_proto::i18n`, `App::watch_language`; neoui#74 `94c9188` (W4); Pixel run on 2026-12-02-heronbat (slot b): hy and ru switch live and survive a reboot |
 | LG2 | Armenian and Russian | done | 2026-12-02 | O2; hy + ru; Settings → Language & keyboard → Display language; neoui#74 `94c9188` (W4); Pixel run on 2026-12-02-heronbat (slot b): hy and ru switch live and survive a reboot |
-| LG3 | Language for apps outside neoui | active | 2026-12-03 | W5: `neoui_kit` `compile_po`, `po::check`, `i18n::tr_in`; phone, files, datetime and browser repin and call `watch_language`, so their kit text follows; each app's own text is its own later stage (LG-P, LG-F, LG-DT, LG-B) |
+| LG3 | Language for apps outside neoui | done | 2026-12-05 | W5+W6 (phone#14, files#20, datetime#3, browser#20; Pixel 2026-12-05): `neoui_kit` `compile_po`, `po::check`, `i18n::tr_in`; phone, files, datetime and browser repin and call `watch_language`, so their kit text follows; each app's own text is its own later stage (LG-P, LG-F, LG-DT, LG-B) |
 | SE6 | Hardware pages and lock | done | 2026-12-02 | lock pages with TP8/TP9 neoui#70 `f624ade`; Not-yet pages for the blocked boards neoui#64 `bf9f947`; the hardware itself stays D12–D17 |
 | SE7 | Erase C: through recovery | open | — | waits for recovery support (D19) |
 | V0 | Board check tool | done | 2026-11-26 | neoui#53, docs#74 |
