@@ -8,13 +8,17 @@ facts read from the phone, the decisions, and the stages OP0–OP13. The 6T was 
 [README.md](README.md#recommendation). The OnePlus 6 (enchilada) is the same board with another panel, so this
 port should serve it too (untested).
 
-**Status (2026-11-26):** OP0–OP6 done, and **neoui runs on the 6T** (RAM boot): the launcher, apps, touch, keys, the USB console, CPU clocks with touch boost, and temperatures all work. Since `ROFS=ramdisk` (kernel#45), Z:'s ROFS rides as the boot image's ramdisk, which takes the image past the bootloader's ~49.5 MB kernel limit: the Files app is back in it. UFS reads work (read-only, OP6).
+**Status (2026-12-05):** OP0–OP13 done. NeoSymbian is **installed in `boot_b`** and slot b is active, so the 6T
+boots it by itself; Sailfish OS stays on slot a (`fastboot set_active a` switches back). Open: OP14 (USB-C headphones).
+
+**Earlier status (2026-11-26):** OP0–OP6 done, and **neoui runs on the 6T** (RAM boot): the launcher, apps, touch, keys, the USB console, CPU clocks with touch boost, and temperatures all work. Since `ROFS=ramdisk` (kernel#45), Z:'s ROFS rides as the boot image's ramdisk, which takes the image past the bootloader's ~49.5 MB kernel limit: the Files app is back in it. UFS reads work (read-only, OP6).
 
 **UFS driver (2026-11-27):** U1–U6 done (kernel branch `fajita`, not pushed yet): our own UFS bring-up, 2 lanes at HS-G3, interrupts with an 8-slot queue (1 GB read at 392 MB/s), and guarded writes into `system_b` only. C: on `system_b` is the real C: since OP7 (it keeps files across reboots and never formats over another system's data), and the driver recovers from a dead host or a device reset mid-request (U6). Details: [The UFS driver](#the-ufs-driver-u1u6-2026-11-27).
 
 **The phone changed (2026-11-27).** It no longer runs Ubuntu Touch; the owner had it reinstalled:
 - **Software:** /e/OS 4.5.1 (Android 15, LineageOS-based) on slot a, active. Slot b holds OxygenOS 11.1.2.2 system and
   vendor, with the /e/OS recovery in `boot_b`.
+  Since then: Sailfish OS on slot a (2026-12-03); NeoSymbian in `boot_b`, slot b active (OP13, 2026-12-05).
 - **Firmware:** global OxygenOS 11.1.2.2 (Android 11) on both slots, `xbl`, `xbl_config`, `abl`, `tz`, `hyp`, `aop`,
   `modem` and `dsp` included. It was HydrogenOS 9.0.17.
 - **GPT:** back to the stock layout (`system_a` = `system_b` = 0xB2C00000); Ubuntu Touch's layout is gone.

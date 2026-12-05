@@ -45,7 +45,7 @@ board below, so check the board when they differ.
 | 11 | Smoothness | [S5](neoui-shell/smooth-ui.md), [M4](kernel/README.md) | open / active | Display processor (vsync, planes); tickless idle and a CPU governor |
 | 12 | Bluetooth | [B0](hardware/bluetooth.md) | open | GENI UART and HCI: a valid version answer after a cold boot |
 | 13 | GNSS first fix | [GN3, GN5](hardware/gnss.md) | parked | Paused by the owner; GN3's phone re-test first |
-| 14 | The OnePlus 6T | [OP7+](hardware/devices/fajita.md) | open | New firmware since 2026-11-27 (OxygenOS 11, /e/OS); our kernel boots on it. OP7 (C: and E: on UFS) is the owner's call |
+| 14 | The OnePlus 6T | [OP14](hardware/devices/fajita.md) | open | OP0–OP13 done: installed in slot b (2026-12-05), Sailfish kept on slot a; left: OP14 (USB-C headphones) |
 | 15 | Release readiness | [NEK0–NEK7](kernel/modernization.md#neo-epoc-delivery) | open | NEK0 qualifies test gates that fail when a guest omits results (KRN-022) |
 | 16 | NeoStore | [ST0–ST2](apps/store.md) | open / active | ST0 platform checks remain. ST1 has one verified release and two deferred. ST2 website live, console OAuth pending. |
 
