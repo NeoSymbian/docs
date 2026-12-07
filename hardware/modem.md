@@ -227,6 +227,15 @@ Reference for facts only: Linux `drivers/net/ipa` and `ipa_qmi.c`, libqmi, Modem
 
 Exit: ping and an HTTP fetch over LTE, and over 3G with LTE disabled, on IPv4 and IPv6. Also, D13's gate: Wi-Fi handover with an unchanged cellular count, month rollover, modem restart, denied roaming.
 
+**Pixel run without the SIM (2026-12-07):** a RAM-booted test image from the C10 branches.
+- **IPA:** the data endpoints come up (ch3 and ch6 allocated) and the IPA QMI handshake completes.
+- **Modem crashes:** 4 of 4 forced crashes (`mss fault`, a `TEL_DIAGNOSTICS=1` kernel) recovered.
+  - Each teardown was clean: `tables 0, exception reset 0, modem SRAM 0`.
+  - The modem was back in about 6.3 s and the handshake completed again. The GSI error log stayed 0.
+  - One recovery needed HWHUB's 5-minute retry, because the faults were less than 60 s apart.
+- **Wi-Fi through the new NEONET:** DHCP, the internet check and a `NEOGET` http download work.
+- **Not checked yet:** the Settings pages on the phone (they passed on QEMU), NEONET with Wi-Fi off, and the browser.
+
 ### C11: VoLTE (stretch, go/no-go)
 
 - **Question:** can the modem's internal IMS register when the carrier's MCFG profile is selected (QMI PDC), the IMS
