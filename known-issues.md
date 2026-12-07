@@ -1,13 +1,22 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Known issues
 
-Part of [the docs](README.md) · Status: active · Updated: 2026-11-25
+Part of [the docs](README.md) · Status: active · Updated: 2026-12-07
 
 Open problems seen on the phone, on QEMU or in CI. This page owns each issue's disposition (open, fixed and when, the
 fix). Fixed and obsolete entries move to [history/known-issues-fixed.md](history/known-issues-fixed.md), listed under
 [Fixed](#fixed) at the bottom. Kernel findings also have an ID in the [kernel issue register](kernel/issues.md), which
 keeps the source evidence and closure tests and links back here for the status; the
 [modernization roadmap](kernel/modernization.md) orders that work.
+
+## Phone: the browser engine lingers after its last client is gone (2026-12-05)
+
+**Status:** open, found in W6.
+- **What happens:** NEOWEBE logs "last client gone, exiting" but its process stays.
+  - A new engine then starts beside it and shares the same SQLite files.
+  - Once this wedged a tab ("LoadUrl for unknown browsing context").
+- **Workaround:** `kill` the old engine from fshell.
+- **Next:** W7: find what keeps the process alive after the exit log (threads or a pending request), and exit cleanly.
 
 ## Phone: fshell doesn't come back after USB debugging is switched off and on (2026-11-25)
 

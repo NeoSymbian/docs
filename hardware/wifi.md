@@ -125,6 +125,24 @@ in all.
 - Host tests run UDP and listen/accept over smoltcp's loopback device.
 - Shortcut: one waiting connection per listener (smoltcp has no backlog).
 
+**NeoNet API 1.2 (C10: cellular, IPv6, usage; neohw#30–#32, 2026-12-07).** NEONET runs one smoltcp interface per bearer:
+- **Wi-Fi:** Ethernet, DHCP, IPv4 only (shortcut: no SLAAC).
+- **Cellular:** `Medium::Ip` over the kernel's CellLink HAL `0x4e2b`, with static IPv4/IPv6 settings from MODEMD's WDS.
+- **Routing:** a new socket goes to Wi-Fi when it is up, otherwise to cellular. A socket stays on its interface and is aborted when that interface goes down.
+- **Compatibility:** 1.1 clients keep working, and an endpoint is decoded by its length (6 or 19 bytes).
+
+| Op | Arguments | Completes with |
+|---|---|---|
+| 1 `STATUS` | as 1.1 | `b[3]` is now the active bearer: 0 none, 1 Wi-Fi, 2 cellular |
+| 2 `RESOLVE` | out des ≥ 17 bytes gets an address `{family, addr[16]}`; arg 2 = the family wanted (0 = either, IPv4 preferred) | 0 |
+| 3 `CONNECT`, 8 `SEND_TO`, 9 `RECV_FROM`, 10 `LISTEN`, 11 `ACCEPT` | 19-byte endpoints `{family, port big-endian, addr[16]}`; `CONNECT` carries the family in arg 1's high half | as 1.1 |
+| 12 `CELL_LINK` | the cellular link: up, MTU, optional IPv4 {address, prefix, gateway, dns1, dns2} and IPv6 {the same} | 0; `KErrPermissionDenied` unless the caller is MODEMD (`0xE0003001`) |
+| 13 `USAGE` | out des | monthly cellular buckets {period start, rx u64, tx u64, partial}, kept in `C:\private\e0004001\usage.bin` |
+| 14 `STATUS6` | out des | the cellular IPv6 address, prefix and DNS |
+
+- **Usage:** bytes are counted once, at the cellular device. Wi-Fi traffic never counts.
+- **Old apps and P.I.P.S.:** `NEONET.DLL` and `NEONET.PRT` (build#84) speak 1.2 and take `KAfInet6`.
+
 **NEONET.DLL (C++)** (`build/apps/neonet/`): `RNeoNet` on `RSessionBase`. Each method is one NeoNet op, and the
 waiting ones complete a `TRequestStatus`. Its 12 exports are frozen in `eabi/neonetu.def`. `NEONETT.EXE` is the
 phone test: it waits for an address, resolves a name, fetches `generate_204` over TCP, and sends a DNS query to the

@@ -206,7 +206,13 @@ answers `KErrNotSupported`. SIM PIN changes stay off (`PIN_CHANGES_ENABLED`) unt
   - WDA sets the data format (raw IP, QMAP);
   - two WDS clients (IPv4, IPv6): bind mux, start network, runtime settings, packet-service indications;
   - APN profiles through WDS; network mode through NAS system selection;
-  - NeoModem 2.11 (ops 33 and up).
+  - NeoModem 2.11:
+    - ops 33 `SET_DATA` {enabled, roaming allowed}, 34 `SET_MODE` {auto, LTE+3G, 3G, 2G};
+    - ops 35 `APN_LIST`, 36 `APN_SAVE`, 37 `APN_DELETE`, 38 `APN_SELECT` (0 = the modem default);
+    - op 30 stays D4's.
+    - **Callers:** only SYSSTART may send 33–38; NEOSET may send only 35–37. The shell replays data, mode and APN at every connect, and MODEMD keeps data off until it does.
+    - **Status with arg 2 = 2** appends an 8-byte `DataStatus` (549 bytes): the bearer, v4/v6 up, the applied mode, the end reason and the selected profile. 533 and 541 byte replies are unchanged.
+    - **APN passwords** are write-only: never listed, never logged.
   - Gate before starting a bearer: data on, PS attached, roaming allowed or home, not airplane, IPA handshake done.
   - On a drop or a modem restart: CellLink stop, NEONET told, retry with backoff.
 - **C10c, NEONET:** one smoltcp interface per bearer (Wi-Fi Ethernet + DHCP, cellular `Medium::Ip` with static v4/v6 config from WDS):
