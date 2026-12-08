@@ -150,7 +150,8 @@ served over Wi-Fi from phonedrop):
 | `video-webm.html` (VP9 + Opus) | plays |
 | `mse.html` (fMP4: init + moof/mdat appends) | first frame from the init segment, then plays (frame 58 at 2.32 s) |
 | Inline frame rate | 3–7 fps: the engine paints at 120–435 ms a frame through WebRender (WB7c's direct path and WB7d are the fix) |
-| m.youtube.com | home in ~45 s, search with thumbnails; the watch page kills the engine (open, below) |
+| m.youtube.com | home in ~45 s, search with thumbnails; the watch page opens in 18 s and a tap on play starts Big Buck Bunny through MSE (`video/mp4; avc1.4D4015` + `audio/webm; opus`, NeoAudio 48 kHz stereo) within ~15 s; the picture keeps moving |
+| Screen | inline playback doesn't hold the screen awake: it goes off after a minute (WB7c's `Page{awake}` covers it) |
 
 **Found on the way:**
 - **Sockets hung** (NEOGET, STDTEST `smp_cross_thread_fd`) with WB7e's first P.I.P.S. change. An A/B image with the old
@@ -163,5 +164,11 @@ served over Wi-Fi from phonedrop):
 - **The engine then died `Killed 1` without a message.** That is P.I.P.S.'s `abort()` (`_exit(1)`, so no atexit and no
   output). ossrv `027166a0` makes it a null write, so the kernel's report names the caller; the engine also runs
   with `hard_fail: false` now and logs every panic.
+- **Main thread: SWGL's `assert(p.impl)`** (`gl.cc:1523`, `BindAttribLocation`). The null write put lr in
+  `__assert`; its registers named the file, line and expression. Servo asks WebRender for dithered gradients, but
+  SWGL builds no `DITHERING` shader variants, so `ps_quad_gradient_DITHERING` had no loader. The servo fork
+  (`07098f3a1b`) turns dithering off under software WebRender.
+- **A kernel BRK in `TScheduler::ReBalance`** under load: S3d's capacity-scaled share of heavy threads could exceed the
+  threads left, and the queue ran dry. kernel `lb-heavy` (`8f73a162`) caps the share; nkernsa on QEMU 94 OK, 0 FAIL.
 - **GitHub and BBC: `connect` failed with ERANGE.** NeoNet's 24 sockets per interface ran out (closed TCP sockets keep
   their slot while closing). neohw `wb7e`: 64 sockets, NEONET heap 16 MB.
