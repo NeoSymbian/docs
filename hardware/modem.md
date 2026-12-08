@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Modem: cellular calls, SMS and data on the Pixel 3a XL
 
-Part of [Hardware](README.md) · Status: active · Updated: 2026-12-02 · Neighbours: [audio](audio.md), [wifi](wifi.md), [gnss](gnss.md), [bluetooth](bluetooth.md), [battery](battery.md)
+Part of [Hardware](README.md) · Status: active · Updated: 2026-12-07 · Neighbours: [audio](audio.md), [wifi](wifi.md), [gnss](gnss.md), [bluetooth](bluetooth.md), [battery](battery.md)
 
 Written 2026-11-08 as the end-to-end runbook for roadmap Track P: from a silent modem to a phone that places and takes
 calls, sends SMS and uses mobile data. Calls, SMS and modem recovery work (C0–C9); mobile data, VoLTE and persistence
@@ -76,7 +76,7 @@ graph LR
   QMI --> MSRV[MODEMD] --> UI[phone apps]
   SCM --> ADSP[ADSP boot] --> APR --> VOICE[voice path] --> UI
   QMI --> WMS[SMS]
-  QMI --> WDS[data] --> IPA --> NIF[ESOCK NIF]
+  QMI --> WDS[WDS/WDA in MODEMD] --> IPA[IPA ch3/ch6, CellLink] --> NEONET[NEONET rmnet device]
 ```
 
 ## Stages
@@ -95,7 +95,11 @@ graph LR
 | C7 | Complete calls | done | 2026-11-21 | merged 2026-11-12; recovery accepted (kernel#38, neohw#14); 24-hour run not done |
 | C8 | Call log and contacts | done | 2026-11-14 | NEOPHONE in NeoSymbian/phone, installed on slot a |
 | C9 | SMS | done | 2026-11-16 | sent, delivered and received; installed on slot a |
-| C10 | Mobile data | open | — | IPA QMI handshake, modem data endpoints, IPA teardown on a modem stop |
+| C10a | IPA data endpoints, CellLink, teardown | active | 2026-12-07 | kernel: AP_MODEM_TX/RX (ch3→ep2, ch6→ep10), QMAP framing, HAL 0x4e2b CellLink, `ipa_modem_crashed` teardown |
+| C10b | WDA/WDS bearer in MODEMD | active | 2026-12-07 | neohw: WDA data format, two WDS clients (v4, v6), APN profiles, network mode, NeoModem 2.11 |
+| C10c | NEONET dual interface, IPv6 | active | 2026-12-07 | neohw + build: a cellular `Medium::Ip` interface beside Wi-Fi, IPv6 on cellular, usage counting, NeoNet 1.2 |
+| C10d | Settings and D13 | active | 2026-12-07 | neoui: Roaming, Network mode, APNs, Data usage, Mobile data tile, internet check on any bearer |
+| C10e | Phone exit | active | 2026-12-08 | SIM run passed on IPv4: LTE, 3G, Wi-Fi handover, modem restart, usage, APNs; open: IPv6 (carrier refuses it), call + SMS with data up |
 | C11 | VoLTE (stretch) | open | — | go/no-go after C10 |
 | C12 | Persistence, power, compatibility | open | — | G4 EFS writes need the owner's OK; suspend (H3) |
 <!-- /stages -->
@@ -181,25 +185,86 @@ answers `KErrNotSupported`. SIM PIN changes stay off (`PIN_CHANGES_ENABLED`) unt
 
 ### C10: mobile data
 
-- **Control:** QMI WDS (start network interface, APN from settings), WDA (QMAP data format), and the IPA QMI
-  handshake with the modem (Linux `ipa_qmi.c`).
-- **Data path, kernel C++:**
-  - the IPA hardware: load `ipa_fws.mbn` through PAS, GSI channels and rings, and the IPA SMMU context (stream IDs
-    0x720/0x722);
-  - rmnet/QMAP framing.
-  - Reference: Linux `drivers/net/ipa`.
-  - **Risk:** the first SMMU work in the port.
-  - C5b brought up the IPA firmware, the SMMU context and the command and LAN_RX channels. Left: the modem's data
-    endpoints (ch3/ch6), the rest of the IPA QMI handshake (half done at C5b) and Linux's IPA teardown
-    on a modem stop ([below](#modem-restart-and-the-adsp-fixed-2026-11-21-kernel38-neohw14)).
-- **Symbian side:** an ESOCK/TCPIP6 packet interface (NIF) over the rmnet device. It needs `commsfw`,
-  `networkingsrv` (ESOCK/TCPIP6) re-forked from `retired-repos.md`. **Decided 2026-11-12 (owner):** ESOCK/TCPIP6,
-  shared with Wi-Fi ([wifi.md](wifi.md)).
-- **Fallback:** a small Rust IP stack (smoltcp) behind our own socket API, if the 2010 stack costs too much.
-- **Wi-Fi went smoltcp first** (owner, 2026-11-12; [wifi.md](wifi.md) W5): NEONET.EXE and the NeoNet API. C10 picks
-  its stack when it starts: an rmnet device under NEONET is the short path.
+**Decided 2026-12-07 (owner):**
+- **Stack:** NEONET with an rmnet/QMAP raw-IP device, beside Wi-Fi. This replaces the 2026-11-12 ESOCK/TCPIP6 plan: one IP stack serves Wi-Fi and cellular. Old apps and the browser keep reaching it through ESOCK → `NEONET.PRT`.
+- **Scope:** C10 includes all of [D13](../neoui-shell/settings-data.md): Roaming, Network mode, APNs and Data usage.
+- **APN:** the first session uses the modem's default profile.
+- **IP:** IPv4 and IPv6 on cellular. Wi-Fi stays IPv4.
 
-Exit: ping and an HTTP fetch over LTE, and over 3G with LTE disabled.
+**Status before C10:**
+- C5b brought up the IPA firmware, the SMMU context, and the command and LAN_RX channels.
+- HWHUB completes the IPA QMI handshake: `INIT_DRIVER`, `DRIVER_INIT_COMPLETE`, `INDICATION_REGISTER`, `INIT_COMPLETE`.
+
+**Stages:**
+- **C10a, kernel C++** (`qcom_ipa.cpp`, both SoCs):
+  - the modem data endpoints AP_MODEM_TX (GSI ch3 → endpoint 2) and AP_MODEM_RX (ch6 → endpoint 10);
+  - QMAP framing and downlink de-aggregation in the kernel;
+  - HAL `0x4e2b` CellLink, with WlanLink's op numbers: 1 state, 2 start, 3 stop, 8 read, 9 write, 10 wait, 11 cancel;
+  - Linux's `ipa_modem_crashed` teardown on a modem stop ([below](#modem-restart-and-the-adsp-fixed-2026-11-21-kernel38-neohw14)).
+  - Checksum offload is off: smoltcp computes checksums.
+- **C10b, MODEMD:**
+  - WDA sets the data format (raw IP, QMAP);
+  - two WDS clients (IPv4, IPv6): bind mux, start network, runtime settings, packet-service indications;
+  - APN profiles through WDS; network mode through NAS system selection;
+  - NeoModem 2.11:
+    - ops 33 `SET_DATA` {enabled, roaming allowed}, 34 `SET_MODE` {auto, LTE+3G, 3G, 2G};
+    - ops 35 `APN_LIST`, 36 `APN_SAVE`, 37 `APN_DELETE`, 38 `APN_SELECT` (0 = the modem default);
+    - op 30 stays D4's.
+    - **Callers:** only SYSSTART may send 33–38; NEOSET may send only 35–37. The shell replays data, mode and APN at every connect, and MODEMD keeps data off until it does.
+    - **Status with arg 2 = 2** appends an 8-byte `DataStatus` (549 bytes): the bearer, v4/v6 up, the applied mode, the end reason and the selected profile. 533 and 541 byte replies are unchanged.
+    - **APN passwords** are write-only: never listed, never logged.
+  - Gate before starting a bearer: data on, PS attached, roaming allowed or home, not airplane, IPA handshake done.
+  - On a drop or a modem restart: CellLink stop, NEONET told, retry with backoff.
+- **C10c, NEONET:** one smoltcp interface per bearer (Wi-Fi Ethernet + DHCP, cellular `Medium::Ip` with static v4/v6 config from WDS):
+  - a new socket uses Wi-Fi when it is up, otherwise cellular;
+  - cellular bytes are counted at the device into monthly buckets;
+  - NeoNet 1.2: op 12 `CELL_LINK` (MODEMD only), 13 `USAGE`, 14 `STATUS6`, IPv6 endpoints.
+  - The build repo's `NEONET.DLL`/`NEONET.PRT` gain IPv6 (`KAfInet6`).
+- **C10d, neoui:** the D13 pages, the Mobile data tile, and the internet check on any bearer.
+- **C10e, the exit:** below.
+
+Reference for facts only: Linux `drivers/net/ipa` and `ipa_qmi.c`, libqmi, ModemManager.
+
+Exit: ping and an HTTP fetch over LTE, and over 3G with LTE disabled, on IPv4 and IPv6. Also, D13's gate: Wi-Fi handover with an unchanged cellular count, month rollover, modem restart, denied roaming.
+
+**Pixel run without the SIM (2026-12-07):** a RAM-booted test image from the C10 branches.
+- **IPA:** the data endpoints come up (ch3 and ch6 allocated) and the IPA QMI handshake completes.
+- **Modem crashes:** 4 of 4 forced crashes (`mss fault`, a `TEL_DIAGNOSTICS=1` kernel) recovered.
+  - Each teardown was clean: `tables 0, exception reset 0, modem SRAM 0`.
+  - The modem was back in about 6.3 s and the handshake completed again. The GSI error log stayed 0.
+  - One recovery needed HWHUB's 5-minute retry, because the faults were less than 60 s apart.
+- **Wi-Fi through the new NEONET:** DHCP, the internet check and a `NEOGET` http download work.
+- **Not checked yet:** the Settings pages on the phone (they passed on QEMU), NEONET with Wi-Fi off, and the browser.
+
+**Pixel run with the SIM (2026-12-07/08):** RAM-booted test images from the C10 branches, a prepaid SIM on LTE.
+- **Found and fixed on the phone:**
+  - The modem refused WDA's data format (QMI error 70) until QMI DPM opened the IPA data port first (Open Port,
+    service 0x2F); MODEMD now sends it before WDA (neohw `c10-modem`).
+  - No data after Mobile data off/on or a modem restart: GSI channel 6 had its 32 buffers posted and IPA never filled
+    them. Our data stop also RESET the channels; Linux only stops them (`ipa_endpoint_disable_one`). The stop no longer
+    resets, and the rings and their buffers carry over (kernel `c10-ipa-data`).
+  - A kernel alignment fault in `IpaPoll` loading a web page: a QMAP frame at an odd offset in the uncached receive
+    buffer. Each buffer is now copied to cached RAM before it is split.
+  - 8 KB TCP windows capped a download at about 57 KB/s. NEONET now has 64 KB receive buffers (16 KB send, a 3 MB heap).
+  - A saved or deleted APN showed in Settings only after reopening the page: MODEMD now answers once its list is read
+    again.
+- **Passed on the last image:**
+  - LTE: the IPv4 bearer (MTU 1464), DNS and HTTP (NEONETT), 5 MB in 11.7 s (448 KB/s), https pages in the browser
+    (example.com, a Wikipedia article).
+  - 3G only (Settings → Network mode): the bearer comes back by itself, 1 MB in 3.9 s (266 KB/s); Automatic returns to
+    LTE.
+  - Mobile data off/on from the shade, and 2 of 2 forced modem crashes (`mss fault`): data back each time, with a new
+    address after a crash.
+  - Wi-Fi handover: with Wi-Fi on, a 5 MB download went over Wi-Fi (809 KB/s) and the cellular packet counters didn't
+    move; with Wi-Fi off, fetches went over cellular again.
+  - Data usage: "6.3 MB this month (partial)", received/sent split, since 1 December.
+  - APNs: add (`internet`), select (the bearer restarts on it, data works), delete (back to the operator default).
+  - STDTEST `smp` 7 ok ×3.
+- **Not tested:**
+  - IPv6: the carrier refuses it on the default profile (WDS reason 2/210 on LTE, 6/50 on 3G), so the v6 path ran only
+    in host tests.
+  - Roaming (no roaming network here; host-tested) and a month rollover (host-tested).
+  - A call and an SMS with data up (the owner's).
 
 ### C11: VoLTE (stretch, go/no-go)
 
@@ -296,6 +361,5 @@ firmware ready ~22.5 s and Wi-Fi reconnected (same IP) ~25 s after it; the ADSP 
 a call, an SMS and Wi-Fi internet after a restart.
 
 **Open:** one AXI port still logs "failed to halt" after a clean stop-ack (the reset handles it); the ADSP's own
-restart (its PAS shutdown hung, 2026-11-12) is still avoided; Linux's full IPA teardown on a modem stop
-(`ipa_modem_crashed`: pause and reset the modem's endpoints and tables, zero its SRAM) isn't ported: not needed
-without mobile-data endpoints, needed with C10.
+restart (its PAS shutdown hung, 2026-11-12) is still avoided. Linux's IPA teardown on a modem stop
+(`ipa_modem_crashed`) was ported with C10a.

@@ -27,7 +27,7 @@ Codex inspected the local `origin/main` trees, including `docs b1e2d91`, `neoui 
 | D10 | Navigation settings and Edit home | done | 2026-12-02 | G3–G5 and the home editor; Add to home from the menu and 2×2 widgets neoui#64 |
 | D11 | SIM lock and attempts left | done | 2026-12-02 | review fixes neoui#70 `f624ade`, neohw#23 `aedd0e1`, e32-rs#20 `b52b2c9`, kernel#49 `d4b867f`; owner-pending: the spare-SIM PIN change test (`PIN_CHANGES_ENABLED` false) |
 | D12 | Hidden Wi-Fi join | open | 2026-11-27 | "Not yet" row; needs the kernel's directed scan (SE1c-2) |
-| D13 | Mobile bearer, mode, APNs, traffic | open | 2026-11-27 | "Not yet" row; waits for C10 |
+| D13 | Mobile bearer, mode, APNs, traffic | active | 2026-12-07 | built with C10 (modem.md C10a–C10e, owner 2026-12-07): NEONET + rmnet, IPv4 and IPv6, the modem's default APN first |
 | D14 | Bluetooth discovery, pairing, profiles | open | 2026-11-27 | "Not yet" row; waits for B0–B8 |
 | D15 | Lock policy, device PIN, double-tap wake | done | 2026-12-02 | TP8/TP9 neoui#70 `f624ade` (W2); double-tap wake stays "Not yet" (needs the kernel's touch wake) |
 | D16 | Attributed battery estimates | open | 2026-11-27 | "Not yet" row; after D5 and radio instrumentation |
@@ -192,7 +192,7 @@ The firmware accepts a directed SSID. The current driver sends passive wildcard 
 
 ### D13 — Mobile bearer, network mode, APNs and monthly traffic · L · SE6/C10
 
-MODEMD supplies registered RAT, operator, SIM and roaming status now. `radio.data` is a preference. LTE registration does not establish a packet bearer. Complete the kernel IPA/GSI endpoints and rmnet/QMAP path in `qcom_ipa.cpp`, HWHUB’s IPA handshake/recovery, and MODEMD WDA/WDS bearer control. Use the C10-selected network interface. An rmnet device beneath NEONET is the documented short path. [C10 baseline and exit gate](https://github.com/NeoSymbian/docs/blob/b1e2d91/hardware/modem.md#c10-mobile-data)
+MODEMD supplies registered RAT, operator, SIM and roaming status now. `radio.data` is a preference. LTE registration does not establish a packet bearer. Complete the kernel IPA/GSI endpoints and rmnet/QMAP path in `qcom_ipa.cpp`, HWHUB’s IPA handshake/recovery, and MODEMD WDA/WDS bearer control. Use the C10-selected network interface. **Decided 2026-12-07 (owner):** an rmnet device beneath NEONET, IPv4 and IPv6, the modem's default profile first; D13 is built in the same wave as C10. [C10 baseline and exit gate](https://github.com/NeoSymbian/docs/blob/b1e2d91/hardware/modem.md#c10-mobile-data)
 
 Use NAS capabilities and readback for `data.network_mode`. Enforce `data.roaming` before starting a bearer and when registration changes. MODEMD owns the APN list, credentials and applied profile. `data.apn` can hold the selected profile ID. Count accepted cellular IP RX/TX bytes exactly once at the packet interface. Persist bounded `u64` monthly buckets in the owner’s private store, with period start, coverage and restart generation. Expose a native usage snapshot for the Data usage page, mobile summary and search. Define the calendar-month boundary and retain a partial-month marker when collection starts late.
 

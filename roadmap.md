@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Roadmap: EKA2 on the Pixel 3a XL, to a daily phone with a Rust UI
 
-Part of [the docs](README.md) · Status: active · Updated: 2026-12-02
+Part of [the docs](README.md) · Status: active · Updated: 2026-12-07
 
 **Goal:** a daily phone: calls, SMS, mobile data, Wi-Fi, a touch UI, and a battery that lasts a day.
 
@@ -27,18 +27,18 @@ How this page works:
 
 ## Priorities
 
-Ordered by the goal; the order is a proposal (2026-11-27) for the owner to change. State is copied by hand from the
+Ordered by the goal. The owner's working order (2026-12-07) is: the W7 UI closeout, then mobile data (C10 with D13), then USB on installed builds (with host authorization), then a day on battery. State is copied by hand from the
 board below, so check the board when they differ.
 
 | # | Outcome | Owning stage | State | Next gate / blocker |
 |---|---|---|---|---|
-| 1 | Mobile data over LTE | [C10](hardware/modem.md) | open | IPA QMI handshake and the modem's data endpoints; C11 (VoLTE) is go/no-go after it |
+| 1 | Mobile data over LTE | [C10a–C10e](hardware/modem.md#c10-mobile-data), [D13](neoui-shell/settings-data.md) | active | NEONET + rmnet, IPv4 and IPv6, all of D13 (decided 2026-12-07); C10e needs the SIM; C11 (VoLTE) is go/no-go after it |
 | 2 | A day on battery | [D8](hardware/README.md), [D2](hardware/README.md), [C12](hardware/modem.md) | open / active | Suspend and resume, overnight idle (D8); fuel policy and thermal shutdown (D2) |
 | 3 | Calls that hold up | [C7](hardware/modem.md) | done | Its exit test, a 24-hour run, was never done |
 | 4 | Install a big system image | [FS7](storage/filesystem.md) | active | Step 2: `fastboot flash system_b` on the inactive slot (owner's OK) |
 | 5 | USB on installed bonito for charging, files, photos and authorized debugging | [USB modes](developer-tools/usb-modes.md), [NEK6](kernel/modernization.md#neo-epoc-delivery) | open | Qualify enumeration after installed cold boot (KRN-027). Raw disk export (FS6) is parked |
 | 6 | Top panel: control centre, lock screen | [TP7–TP9](neoui-shell/top-panel.md) | done | Built in the finishing plan's W1–W2, Pixel-verified 2026-12-02 |
-| 7 | Settings complete | [LG0–LG2, V3](neoui-shell/settings.md), [D11](neoui-shell/settings-data.md) | active | W4: the display language (hy, ru); V3 canvas sync; the SIM PIN change test on a spare SIM (owner) |
+| 7 | Settings complete | [LG0–LG2, V3](neoui-shell/settings.md), [D11](neoui-shell/settings-data.md) | active | LG0–LG3 done (W4–W6); left: V3 canvas sync, the SIM PIN change test on a spare SIM (owner) |
 | 8 | Media: background play, video | [TP3](neoui-shell/top-panel.md), [FA9 M1b, FA12, FA12b](apps/files/README.md) | active (TP3, FA9 M1b done) | FA12b step 1: check files `fb90512` on the Pixel ([video-sync.md](apps/files/video-sync.md)) |
 | 9 | Browser services | [WB6](apps/browser/README.md) | active | Certificate store, cookie rule, saved passwords |
 | 10 | Old S60 apps | [L1, L2, L5](user-side/legacy.md) | active | The explicit guest handshake; X-plore copy and rename |
@@ -223,7 +223,11 @@ board below, so check the board when they differ.
 | C7 | Complete calls | ✅ done | 2026-11-21 | merged 2026-11-12; recovery accepted (kernel#38, neohw#14); 24-hour run not done | [hardware/modem](hardware/modem.md) |
 | C8 | Call log and contacts | ✅ done | 2026-11-14 | NEOPHONE in NeoSymbian/phone, installed on slot a | [hardware/modem](hardware/modem.md) |
 | C9 | SMS | ✅ done | 2026-11-16 | sent, delivered and received; installed on slot a | [hardware/modem](hardware/modem.md) |
-| C10 | Mobile data | ⬜ open | — | IPA QMI handshake, modem data endpoints, IPA teardown on a modem stop | [hardware/modem](hardware/modem.md) |
+| C10a | IPA data endpoints, CellLink, teardown | 🔵 active | 2026-12-07 | kernel: AP_MODEM_TX/RX (ch3→ep2, ch6→ep10), QMAP framing, HAL 0x4e2b CellLink, `ipa_modem_crashed` teardown | [hardware/modem](hardware/modem.md) |
+| C10b | WDA/WDS bearer in MODEMD | 🔵 active | 2026-12-07 | neohw: WDA data format, two WDS clients (v4, v6), APN profiles, network mode, NeoModem 2.11 | [hardware/modem](hardware/modem.md) |
+| C10c | NEONET dual interface, IPv6 | 🔵 active | 2026-12-07 | neohw + build: a cellular `Medium::Ip` interface beside Wi-Fi, IPv6 on cellular, usage counting, NeoNet 1.2 | [hardware/modem](hardware/modem.md) |
+| C10d | Settings and D13 | 🔵 active | 2026-12-07 | neoui: Roaming, Network mode, APNs, Data usage, Mobile data tile, internet check on any bearer | [hardware/modem](hardware/modem.md) |
+| C10e | Phone exit | 🔵 active | 2026-12-08 | SIM run passed on IPv4: LTE, 3G, Wi-Fi handover, modem restart, usage, APNs; open: IPv6 (carrier refuses it), call + SMS with data up | [hardware/modem](hardware/modem.md) |
 | C11 | VoLTE (stretch) | ⬜ open | — | go/no-go after C10 | [hardware/modem](hardware/modem.md) |
 | C12 | Persistence, power, compatibility | ⬜ open | — | G4 EFS writes need the owner's OK; suspend (H3) | [hardware/modem](hardware/modem.md) |
 | W0 | The firmware's WLFW service appears | ✅ done | 2026-11-12 | cause: the locator's message id (0x21) | [hardware/wifi](hardware/wifi.md) |
@@ -266,7 +270,7 @@ board below, so check the board when they differ.
 | D10 | Navigation settings and Edit home | ✅ done | 2026-12-02 | G3–G5 and the home editor; Add to home from the menu and 2×2 widgets neoui#64 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D11 | SIM lock and attempts left | ✅ done | 2026-12-02 | review fixes neoui#70 `f624ade`, neohw#23 `aedd0e1`, e32-rs#20 `b52b2c9`, kernel#49 `d4b867f`; owner-pending: the spare-SIM PIN change test (`PIN_CHANGES_ENABLED` false) | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D12 | Hidden Wi-Fi join | ⬜ open | 2026-11-27 | "Not yet" row; needs the kernel's directed scan (SE1c-2) | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
-| D13 | Mobile bearer, mode, APNs, traffic | ⬜ open | 2026-11-27 | "Not yet" row; waits for C10 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
+| D13 | Mobile bearer, mode, APNs, traffic | 🔵 active | 2026-12-07 | built with C10 (modem.md C10a–C10e, owner 2026-12-07): NEONET + rmnet, IPv4 and IPv6, the modem's default APN first | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D14 | Bluetooth discovery, pairing, profiles | ⬜ open | 2026-11-27 | "Not yet" row; waits for B0–B8 | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D15 | Lock policy, device PIN, double-tap wake | ✅ done | 2026-12-02 | TP8/TP9 neoui#70 `f624ade` (W2); double-tap wake stays "Not yet" (needs the kernel's touch wake) | [neoui-shell/settings-data](neoui-shell/settings-data.md) |
 | D16 | Attributed battery estimates | ⬜ open | 2026-11-27 | "Not yet" row; after D5 and radio instrumentation | [neoui-shell/settings-data](neoui-shell/settings-data.md) |

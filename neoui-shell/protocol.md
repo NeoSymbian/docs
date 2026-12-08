@@ -44,6 +44,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 1.21 | 2026-11-27 | Notification channels and the user's policy (TP4/D9): `CHANNEL` = 34; `SETTINGS_INFO` kind 7 `CHANNELS` (paged, Settings only); the registered `notify.*` and `n.<app>` keys; NOTIFY refused (`KErrPermissionDenied`) for an app or channel turned off, its cards gone with `NotifyGone(id, GONE_OFF)`; banners, the shell's chime, Do not disturb in the shell. `REPLY_TEXT`/event 24 stay reserved | [TP4 policy](#tp4-policy-121) |
 | 1.22 | 2026-11-27 | **Contract** for TP3–TP9 and home Part 4 (W0a): `MEDIA` 33 / event 23, `REPLY_TEXT` 35 / event 24, `ACTIVITY` 36 / event 25, `TILE` 37 / event 26, `WIDGET` 46, `SHELL_VERSION` 47 (built); INFO 12 `TILES`, ACTION 8 `INSTALL_WALLPAPER`, 12 `EDIT_TILES`, 14 `LOCK_DIALOG` codecs; NOTIFY flag `STICKY` (8) and the Call style's Answer/Reject (0xA0/0xA1); home layout v2 (app widgets); the keys `shell.tap`, `shell.media`, `shell.tiles`, `island.on`, `island.deny`, `lock.on`, `lock.pin_set`, `ui.language`, `power.style`. Landed as codecs, constants and `neoapp` helpers (W0a); **the shell side and the producers were built in W1–W3** (neoui#64, #70, #72; phone#13, files#19, datetime#2; 2026-12-02), and `SHELL_VERSION` now sets `SHELL_CALL_KEYS` | [Protocol 1.22](#protocol-122) |
 | 1.23 | 2026-12-05 | **W5 (neoui#76 `fde284d`):** feature `SHELL_HISTORY` = 2 (the shell keeps the 24 h notification history and shows it); `SETTINGS_ACTION` 13 `OPEN_HISTORY` becomes real | [Protocol 1.23](#protocol-123-w5) |
+| 1.24 | 2026-12-07 | **C10/D13 (neoui#78, open):** `SETTINGS_INFO` kind 16 `INFO_MOBILE_DATA` (paged singleton, Settings only, advertised as info bit 16): the bearer and v4 address from NeoNet STATUS, the v6 address from STATUS6, the monthly usage from USAGE. No new opcodes | [Protocol 1.24](#protocol-124-c10) |
 
 ## Opcodes (app → shell)
 
@@ -504,6 +505,13 @@ Started 2026-12-03 for [top-panel.md](top-panel.md#phases) TP10, the notificatio
 - `SETTINGS_ACTION` 13 `OPEN_HISTORY` ([above](#requested-settings-actions)) opens that sheet.
 
 Expiry and `NotifyGone` why 3 stay later. The numbers land with the W5 merge.
+
+## Protocol 1.24 (C10)
+
+D13's Mobile network pages need data only the shell has, so 1.24 adds one Settings snapshot and nothing else:
+- `SETTINGS_INFO` (40) kind 16 `INFO_MOBILE_DATA`: a paged singleton (`crates/neoui-proto/src/settings_app/wire.rs`), Settings only. `Features::SHELL` sets info bit 16.
+- The shell fills it from NeoNet 1.2 ([wifi.md](../hardware/wifi.md#interfaces)): STATUS for the active bearer and its IPv4 address, STATUS6 for the cellular IPv6 address, USAGE for the monthly cellular counts.
+- The mobile switches, the network mode and the APN list go to MODEMD over NeoModem 2.11 ([modem.md](../hardware/modem.md#c10-mobile-data)), not through this protocol.
 
 ## Older numbering, now void
 
