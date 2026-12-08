@@ -141,4 +141,27 @@ On the Pixel:
 
 ## Results
 
-None yet.
+**First phone run, 2026-12-08** (the wb7-int RAM image: WB7a/b/e + WB8a/e; the engine on C:, the test pages
+served over Wi-Fi from phonedrop):
+
+| Test | Result |
+|---|---|
+| `video-mp4.html` (H.264 + AAC, 320×180, 4 s) | plays with sound (NeoAudio speaker route), the clock advances, `seeking`/`seeked` fire |
+| `video-webm.html` (VP9 + Opus) | plays |
+| `mse.html` (fMP4: init + moof/mdat appends) | first frame from the init segment, then plays (frame 58 at 2.32 s) |
+| Inline frame rate | 3–7 fps: the engine paints at 120–435 ms a frame through WebRender (WB7c's direct path and WB7d are the fix) |
+| m.youtube.com | home in ~45 s, search with thumbnails; the watch page kills the engine (open, below) |
+
+**Found on the way:**
+- **Sockets hung** (NEOGET, STDTEST `smp_cross_thread_fd`) with WB7e's first P.I.P.S. change. An A/B image with the old
+  pin worked, so the `select`-with-sockets and timed-read waits went back to `RTimer::After` (ossrv `61c9820b`). Only
+  the fd-less `select` (`nanosleep`) keeps the 1 ms timer. `smp_cross_thread_fd`'s EINTR and `net_loopback`'s refusal
+  happen with the old pin too: they are older, not WB7's.
+- **The Canvas thread panicked** on YouTube's watch page: vello_cpu's `RenderSettings::default()` unwraps
+  `available_parallelism()`, which this target lacks. Fixed in the servo fork (`75d88021f4`: the settings without
+  `Default`).
+- **The engine then died `Killed 1` without a message.** That is P.I.P.S.'s `abort()` (`_exit(1)`, so no atexit and no
+  output). ossrv `027166a0` makes it a null write, so the kernel's report names the caller; the engine also runs
+  with `hard_fail: false` now and logs every panic.
+- **GitHub and BBC: `connect` failed with ERANGE.** NeoNet's 24 sockets per interface ran out (closed TCP sockets keep
+  their slot while closing). neohw `wb7e`: 64 sockets, NEONET heap 16 MB.

@@ -59,13 +59,13 @@ Measured on the Pixel over Wi-Fi: the time from Load to `Load::Complete`, and wh
 
 | Site | Before WB8 | After WB8 | Notes |
 |---|---|---|---|
-| en.m.wikipedia.org (an article) | — | — | |
-| github.com (a repo, a file) | — | — | module scripts (WB8c) |
+| en.m.wikipedia.org (an article) | — | ~25 s (2026-12-08) | renders; icons are grey squares (mask icons, WB8c) |
+| github.com (a repo, a file) | — | blank (2026-12-08) | `connect` ERANGE: NeoNet's 24 sockets (fixed in neohw `wb7e`, retest); module scripts (WB8c) |
 | reddit.com | — | — | |
-| bbc.com/news | — | — | |
+| bbc.com/news | — | blank (2026-12-08) | as GitHub: retest with 64 sockets |
 | news.ycombinator.com | — | — | |
 | developer.mozilla.org | — | — | |
-| m.youtube.com (home, search, watch) | — | — | MSE ([WB7](wb7-media.md)), JIT? |
+| m.youtube.com (home, search, watch) | — | home ~45 s, search works (2026-12-08) | the watch page kills the engine: [WB7 results](wb7-media.md#results) |
 | GitHub sign-in | — | — | |
 | Google sign-in | — | — | |
 | commons.wikimedia.org (a WebM video) | — | — | [WB7](wb7-media.md) |

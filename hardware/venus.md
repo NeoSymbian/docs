@@ -149,7 +149,20 @@ on and off once. It grows into the HFI driver in VN4.
 
 ## The phone test
 
-Not run yet: the phone is shared, so the main session runs it.
+**Run on the Pixel on 2026-12-08** (the wb7-int RAM image, kernel `vn` `e44968df`): VN1 and VN2 pass.
+```
+[venus] gcc: ahb 80000003 axi 00000001 xo 00000001
+[venus] powered: gdsc f8282000 rcg 00000000/00000000; wrapper version 4044040a
+[venus] mem_protect_video_var -> 0 (x1 0, tz 0)
+[venus] running: wrapper version 4044040a cpu status 00000000 ctrl status 00000000
+[venusd] 890416 bytes loaded, authenticated and started in 689 ms
+[venus] vcodec0 on: gdsc 00282002    /    [venus] vcodec0 off: gdsc 00282001
+```
+The first run stopped at `clock gcc video ahb stays off (cbcr 80000003)`: that branch is under hardware control
+(bit 1), so CLK_OFF only says it is idle. `Branch()` now skips the check for such branches, as Linux's
+`clk_branch_in_hwcg_mode` does.
+
+The steps:
 
 1. **Build.** neohw `vn`: `cd symbian && cargo arm --workspace`; copy `exes.txt`'s `VENUSD.EXE` line and
    `libvenusd.a` into build's `rust/` (with the usual HWHUB/MODEMD/AUDIOD/… lines). Then `neo fetch` with kernel
@@ -235,8 +248,8 @@ bandwidth, CX, and linear NV12.
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
 | VN0 | Facts: TrustZone PAS id, `venus.mdt` on `vendor_a`, DTB clocks, GDSCs, SMMU stream IDs, the Linux driver's bring-up order | done | 2026-12-08 | PAS 9; `venus.mdt` + `b00`–`b04` (VIDEO.VE.5.2, relocatable, 5 MB); streams 0x10a0/0x10a8/0x10b0 (VN0 facts below) |
-| VN1 | Firmware load through `qcom_pas.cpp` + ext4ro; Venus out of reset | active | 2026-12-08 | built: kernel `vn` (`qcom_venus.cpp`, HAL 0x4e2c), neohw `vn` (VENUSD.EXE); next: the phone test (below) |
-| VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | active | 2026-12-08 | built with VN1 (venus + vcodec0 GDSCs, XO core clock, MM3/MM2); next: the phone test |
+| VN1 | Firmware load through `qcom_pas.cpp` + ext4ro; Venus out of reset | done | 2026-12-08 | kernel `vn` (`qcom_venus.cpp`, HAL 0x4e2c), neohw `vn` (VENUSD.EXE); on the Pixel: 890 KB authenticated and started in 689 ms |
+| VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | done | 2026-12-08 | venus + vcodec0 GDSCs, XO core clock, MM3/MM2; on the Pixel after the HW-gated branch fix (`e44968df`) |
 | VN3 | An SMMU context for Venus | open | — | designed (VN3 below) |
 | VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | open | — | designed (VN4 below); the EXE is VENUSD (0xE0003005) |
 | VN5 | H.264 and VP9 decode to linear NV12; 1080p30 on the Pixel | open | — | |
