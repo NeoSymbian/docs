@@ -21,14 +21,14 @@ folder.
 | WB4 | Servo in the Browser app (engine NEOWEBE) | done | 2026-11-20 | browser#8, build#40, kernel#31, ossrv#3, mozjs#2 |
 | WB5 | Input and chrome; scrolling 15–18 fps | done | 2026-11-21 | browser#10 #11, ossrv#5, servo#1, webrender#1, build#47, docs#52 #53 |
 | WB6 | Certificates, cookies, logins, Wi-Fi portals | active | 2026-12-05 | UI5 done (browser#13); site storage on C: (W6: servo#3, browser#21); the rest moved to WB8e |
-| WB7 | Media: video and sound, MSE, full screen (plan 2026-12-08: [wb7-media.md](wb7-media.md)) | active | 2026-12-08 | WB7a–WB7f below |
+| WB7 | Media: video and sound, MSE, full screen (plan 2026-12-08: wb7-media.md) | active | 2026-12-08 | WB7a–WB7f below |
 | WB7a | servo-media backend `std/media-neo` over Files' decoders and NeoAudio | active | 2026-12-08 | servo `wb7`: the `media-embedder` hook |
 | WB7b | MSE: MediaSource, SourceBuffer in the Servo fork | active | 2026-12-08 | the MSE contract fixed (servo `wb7`) |
 | WB7c | Full-screen video `br2-video` (= UI6), protocol 1.6, the direct frame path | open | — | after WB7a |
 | WB7d | A/V sync and speed (video-sync.md's rules, threaded H.264, boost) | open | — | after WB7a |
 | WB7e | Platform: P.I.P.S. high-res timeouts, cacheable framebuffer, NeoAudio stereo + timed position, NEOWEBE caps, the lingering engine | active | 2026-12-08 | started |
 | WB7f | The gate: direct files + YouTube with sound, full screen, soak | open | — | |
-| WB8 | The chosen sites work ([wb8-sites.md](wb8-sites.md)) | active | 2026-12-08 | WB8a–WB8e below |
+| WB8 | The chosen sites work (wb8-sites.md) | active | 2026-12-08 | WB8a–WB8e below |
 | WB8a | Intl (ICU en/hy/ru) | active | 2026-12-08 | started |
 | WB8b | DOM prefs and a mobile user agent | active | 2026-12-08 | started |
 | WB8c | Mask icons, module-script CORS, the offline cause | open | — | |

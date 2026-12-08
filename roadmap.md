@@ -230,11 +230,11 @@ board below, so check the board when they differ.
 | C10e | Phone exit | 🔵 active | 2026-12-08 | SIM run passed on IPv4: LTE, 3G, Wi-Fi handover, modem restart, usage, APNs; open: IPv6 (carrier refuses it), call + SMS with data up | [hardware/modem](hardware/modem.md) |
 | C11 | VoLTE (stretch) | ⬜ open | — | go/no-go after C10 | [hardware/modem](hardware/modem.md) |
 | C12 | Persistence, power, compatibility | ⬜ open | — | G4 EFS writes need the owner's OK; suspend (H3) | [hardware/modem](hardware/modem.md) |
-| VN0 | Facts: TrustZone PAS id, `venus.mdt` on `vendor_a`, DTB clocks, GDSCs, SMMU stream IDs, the Linux driver's bring-up order | 🔵 active | 2026-12-08 | started | [hardware/venus](hardware/venus.md) |
-| VN1 | Firmware load through `qcom_pas.cpp` + ext4ro; Venus out of reset | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
-| VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
-| VN3 | An SMMU context for Venus | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
-| VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
+| VN0 | Facts: TrustZone PAS id, `venus.mdt` on `vendor_a`, DTB clocks, GDSCs, SMMU stream IDs, the Linux driver's bring-up order | ✅ done | 2026-12-08 | PAS 9; `venus.mdt` + `b00`–`b04` (VIDEO.VE.5.2, relocatable, 5 MB); streams 0x10a0/0x10a8/0x10b0 (VN0 facts below) | [hardware/venus](hardware/venus.md) |
+| VN1 | Firmware load through `qcom_pas.cpp` + ext4ro; Venus out of reset | 🔵 active | 2026-12-08 | built: kernel `vn` (`qcom_venus.cpp`, HAL 0x4e2c), neohw `vn` (VENUSD.EXE); next: the phone test (below) | [hardware/venus](hardware/venus.md) |
+| VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | 🔵 active | 2026-12-08 | built with VN1 (venus + vcodec0 GDSCs, XO core clock, MM3/MM2); next: the phone test | [hardware/venus](hardware/venus.md) |
+| VN3 | An SMMU context for Venus | ⬜ open | — | designed (VN3 below) | [hardware/venus](hardware/venus.md) |
+| VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | ⬜ open | — | designed (VN4 below); the EXE is VENUSD (0xE0003005) | [hardware/venus](hardware/venus.md) |
 | VN5 | H.264 and VP9 decode to linear NV12; 1080p30 on the Pixel | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
 | VN6 | A `VideoDecode` implementation in `neo-format-media`: the browser and Files pick Venus, with software as the fallback | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
 | W0 | The firmware's WLFW service appears | ✅ done | 2026-11-12 | cause: the locator's message id (0x21) | [hardware/wifi](hardware/wifi.md) |
@@ -334,14 +334,14 @@ board below, so check the board when they differ.
 | WB4 | Servo in the Browser app (engine NEOWEBE) | ✅ done | 2026-11-20 | browser#8, build#40, kernel#31, ossrv#3, mozjs#2 | [apps/browser/](apps/browser/README.md) |
 | WB5 | Input and chrome; scrolling 15–18 fps | ✅ done | 2026-11-21 | browser#10 #11, ossrv#5, servo#1, webrender#1, build#47, docs#52 #53 | [apps/browser/](apps/browser/README.md) |
 | WB6 | Certificates, cookies, logins, Wi-Fi portals | 🔵 active | 2026-12-05 | UI5 done (browser#13); site storage on C: (W6: servo#3, browser#21); the rest moved to WB8e | [apps/browser/](apps/browser/README.md) |
-| WB7 | Media: video and sound, MSE, full screen (plan 2026-12-08: [wb7-media.md](wb7-media.md)) | 🔵 active | 2026-12-08 | WB7a–WB7f below | [apps/browser/](apps/browser/README.md) |
+| WB7 | Media: video and sound, MSE, full screen (plan 2026-12-08: wb7-media.md) | 🔵 active | 2026-12-08 | WB7a–WB7f below | [apps/browser/](apps/browser/README.md) |
 | WB7a | servo-media backend `std/media-neo` over Files' decoders and NeoAudio | 🔵 active | 2026-12-08 | servo `wb7`: the `media-embedder` hook | [apps/browser/](apps/browser/README.md) |
 | WB7b | MSE: MediaSource, SourceBuffer in the Servo fork | 🔵 active | 2026-12-08 | the MSE contract fixed (servo `wb7`) | [apps/browser/](apps/browser/README.md) |
 | WB7c | Full-screen video `br2-video` (= UI6), protocol 1.6, the direct frame path | ⬜ open | — | after WB7a | [apps/browser/](apps/browser/README.md) |
 | WB7d | A/V sync and speed (video-sync.md's rules, threaded H.264, boost) | ⬜ open | — | after WB7a | [apps/browser/](apps/browser/README.md) |
 | WB7e | Platform: P.I.P.S. high-res timeouts, cacheable framebuffer, NeoAudio stereo + timed position, NEOWEBE caps, the lingering engine | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
 | WB7f | The gate: direct files + YouTube with sound, full screen, soak | ⬜ open | — |  | [apps/browser/](apps/browser/README.md) |
-| WB8 | The chosen sites work ([wb8-sites.md](wb8-sites.md)) | 🔵 active | 2026-12-08 | WB8a–WB8e below | [apps/browser/](apps/browser/README.md) |
+| WB8 | The chosen sites work (wb8-sites.md) | 🔵 active | 2026-12-08 | WB8a–WB8e below | [apps/browser/](apps/browser/README.md) |
 | WB8a | Intl (ICU en/hy/ru) | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
 | WB8b | DOM prefs and a mobile user agent | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
 | WB8c | Mask icons, module-script CORS, the offline cause | ⬜ open | — |  | [apps/browser/](apps/browser/README.md) |
