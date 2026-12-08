@@ -168,6 +168,11 @@ served over Wi-Fi from phonedrop):
   `__assert`; its registers named the file, line and expression. Servo asks WebRender for dithered gradients, but
   SWGL builds no `DITHERING` shader variants, so `ps_quad_gradient_DITHERING` had no loader. The servo fork
   (`07098f3a1b`) turns dithering off under software WebRender.
+- **BBC News: a Style thread's taffy assertion** (`compact_length.rs:307`): taffy keeps a tag in a `calc()`
+  pointer's low 3 bits, and the hybrid heap's 12- and 20-byte slab cells are only 4-aligned. The rust fork's std
+  (`c09c92ee4d1`) rounds every symbian `malloc` size up to 8, so every block is 8-aligned as with glibc.
+- **BBC News: `connect` ERANGE again at 64 sockets**: Servo opens one HTTP/1.1 connection per parallel request to a
+  host. neohw `wb7e`: 128 sockets, NEONET heap 32 MB.
 - **A kernel BRK in `TScheduler::ReBalance`** under load: S3d's capacity-scaled share of heavy threads could exceed the
   threads left, and the queue ran dry. kernel `lb-heavy` (`8f73a162`) caps the share; nkernsa on QEMU 94 OK, 0 FAIL.
 - **GitHub and BBC: `connect` failed with ERANGE.** NeoNet's 24 sockets per interface ran out (closed TCP sockets keep

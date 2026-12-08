@@ -61,10 +61,10 @@ Measured on the Pixel over Wi-Fi: the time from Load to `Load::Complete`, and wh
 |---|---|---|---|
 | en.m.wikipedia.org (an article) | — | ~25 s (2026-12-08) | renders; icons are grey squares (mask icons, WB8c) |
 | github.com (a repo, a file) | — | ~23 s (2026-12-08, 64 sockets) | was blank: `connect` ERANGE with NeoNet's 24 sockets (neohw `wb7e`); module scripts (WB8c) |
-| reddit.com | — | — | |
-| bbc.com/news | — | blank (2026-12-08) | as GitHub: retest with 64 sockets |
-| news.ycombinator.com | — | — | |
-| developer.mozilla.org | — | — | |
+| reddit.com (r/rust) | — | ~18 s (2026-12-08) | passes Reddit's JS challenge, the feed renders; icons missing (WB8c) |
+| bbc.com/news | — | ~24 s (2026-12-08) | was blank: 64 sockets ran out too (now 128), then a taffy assertion on a 4-aligned `calc()` pointer (fixed in std: every heap block 8-aligned); 17 lookups fail (NEONET now logs their names) |
+| news.ycombinator.com | — | 1.9 s (2026-12-08) | correct |
+| developer.mozilla.org (`<video>` page) | — | ~20 s (2026-12-08) | renders, its examples create players; mask icons are solid squares (WB8c) |
 | m.youtube.com (home, search, watch) | — | home ~45 s, search works, watch page 18 s (2026-12-08) | the video plays through MSE: [WB7 results](wb7-media.md#results) |
 | GitHub sign-in | — | — | |
 | Google sign-in | — | — | |
