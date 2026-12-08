@@ -22,6 +22,7 @@ The hub for everything that drives the phone's hardware. Target: **Pixel 3a XL (
 | [gnss.md](gnss.md) | GNSS: GNSSD.EXE, QMI LOC, XTRA over Wi-Fi | active (paused before a first fix) |
 | [gnss-research.md](gnss-research.md) | Why the satellites show no signal yet, and the first-fix plan | research |
 | [bluetooth.md](bluetooth.md) | Bluetooth: the Rust host stack and the 2010 facade | plan |
+| [venus.md](venus.md) | Venus: hardware video decode (VN0–VN6) for the browser and Files | active |
 | [battery.md](battery.md) | PM660 battery telemetry, its history, the charger watchdog | done |
 | [devices/README.md](devices/README.md) | The phones NeoSymbian runs on and could go to next | reference |
 | [devices/fajita.md](devices/fajita.md) | The OnePlus 6T (SDM845) port | active |
@@ -72,6 +73,7 @@ The user side of the hardware is a set of daemons, one per driver area, built fr
 | `AUDIOD.EXE` | 0xE0003003 | APR (ADSP ring 2), AudioMem, the mixer, routes, amps, the jack, the call voice path | NeoAudio (`neoaudio`) |
 | `WIFID.EXE` | 0xE0004002 | the Wi-Fi firmware (WLFW over NeoHub), MSA, board data, scan, join, the WPA2 supplicant, saved networks | NeoWifi (`wifi-ipc`) |
 | `GNSSD.EXE` | 0xE0003004 | the LOC client (NeoHub, client port 0x28), fix sessions, XTRA download and inject | NeoLocation (`loc`) |
+| `VENUSD.EXE` | 0xE0003005 | Venus bring-up: its firmware from `vendor_a` through HAL 0x4e2c (VN1–VN2); the HFI driver from VN4 | — (one-shot today) |
 | `NEONET.EXE` | 0xE0004001 | the IP stack (smoltcp) on the Wi-Fi link | NeoNet (`net`) |
 
 ```

@@ -230,6 +230,13 @@ board below, so check the board when they differ.
 | C10e | Phone exit | 🔵 active | 2026-12-08 | SIM run passed on IPv4: LTE, 3G, Wi-Fi handover, modem restart, usage, APNs; open: IPv6 (carrier refuses it), call + SMS with data up | [hardware/modem](hardware/modem.md) |
 | C11 | VoLTE (stretch) | ⬜ open | — | go/no-go after C10 | [hardware/modem](hardware/modem.md) |
 | C12 | Persistence, power, compatibility | ⬜ open | — | G4 EFS writes need the owner's OK; suspend (H3) | [hardware/modem](hardware/modem.md) |
+| VN0 | Facts: TrustZone PAS id, `venus.mdt` on `vendor_a`, DTB clocks, GDSCs, SMMU stream IDs, the Linux driver's bring-up order | ✅ done | 2026-12-08 | PAS 9; `venus.mdt` + `b00`–`b04` (VIDEO.VE.5.2, relocatable, 5 MB); streams 0x10a0/0x10a8/0x10b0 (VN0 facts below) | [hardware/venus](hardware/venus.md) |
+| VN1 | Firmware load through `qcom_pas.cpp` + ext4ro; Venus out of reset | 🔵 active | 2026-12-08 | built: kernel `vn` (`qcom_venus.cpp`, HAL 0x4e2c), neohw `vn` (VENUSD.EXE); next: the phone test (below) | [hardware/venus](hardware/venus.md) |
+| VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | 🔵 active | 2026-12-08 | built with VN1 (venus + vcodec0 GDSCs, XO core clock, MM3/MM2); next: the phone test | [hardware/venus](hardware/venus.md) |
+| VN3 | An SMMU context for Venus | ⬜ open | — | designed (VN3 below) | [hardware/venus](hardware/venus.md) |
+| VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | ⬜ open | — | designed (VN4 below); the EXE is VENUSD (0xE0003005) | [hardware/venus](hardware/venus.md) |
+| VN5 | H.264 and VP9 decode to linear NV12; 1080p30 on the Pixel | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
+| VN6 | A `VideoDecode` implementation in `neo-format-media`: the browser and Files pick Venus, with software as the fallback | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
 | W0 | The firmware's WLFW service appears | ✅ done | 2026-11-12 | cause: the locator's message id (0x21) | [hardware/wifi](hardware/wifi.md) |
 | W1 | Firmware control (WLFW) | ✅ done | 2026-11-12 | firmware-ready indication on the phone | [hardware/wifi](hardware/wifi.md) |
 | W2 | Copy engines, HTC, WMI | ✅ done | 2026-11-12 | WMI READY on the phone | [hardware/wifi](hardware/wifi.md) |
