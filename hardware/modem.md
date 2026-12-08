@@ -99,7 +99,7 @@ graph LR
 | C10b | WDA/WDS bearer in MODEMD | active | 2026-12-07 | neohw: WDA data format, two WDS clients (v4, v6), APN profiles, network mode, NeoModem 2.11 |
 | C10c | NEONET dual interface, IPv6 | active | 2026-12-07 | neohw + build: a cellular `Medium::Ip` interface beside Wi-Fi, IPv6 on cellular, usage counting, NeoNet 1.2 |
 | C10d | Settings and D13 | active | 2026-12-07 | neoui: Roaming, Network mode, APNs, Data usage, Mobile data tile, internet check on any bearer |
-| C10e | Phone exit | open | 2026-12-07 | needs the SIM: HTTP over LTE and 3G, v4 and v6, Wi-Fi handover, modem restart, usage count |
+| C10e | Phone exit | active | 2026-12-08 | SIM run passed on IPv4: LTE, 3G, Wi-Fi handover, modem restart, usage, APNs; open: IPv6 (carrier refuses it), call + SMS with data up |
 | C11 | VoLTE (stretch) | open | — | go/no-go after C10 |
 | C12 | Persistence, power, compatibility | open | — | G4 EFS writes need the owner's OK; suspend (H3) |
 <!-- /stages -->
@@ -236,6 +236,36 @@ Exit: ping and an HTTP fetch over LTE, and over 3G with LTE disabled, on IPv4 an
 - **Wi-Fi through the new NEONET:** DHCP, the internet check and a `NEOGET` http download work.
 - **Not checked yet:** the Settings pages on the phone (they passed on QEMU), NEONET with Wi-Fi off, and the browser.
 
+**Pixel run with the SIM (2026-12-07/08):** RAM-booted test images from the C10 branches, a prepaid SIM on LTE.
+- **Found and fixed on the phone:**
+  - The modem refused WDA's data format (QMI error 70) until QMI DPM opened the IPA data port first (Open Port,
+    service 0x2F); MODEMD now sends it before WDA (neohw `c10-modem`).
+  - No data after Mobile data off/on or a modem restart: GSI channel 6 had its 32 buffers posted and IPA never filled
+    them. Our data stop also RESET the channels; Linux only stops them (`ipa_endpoint_disable_one`). The stop no longer
+    resets, and the rings and their buffers carry over (kernel `c10-ipa-data`).
+  - A kernel alignment fault in `IpaPoll` loading a web page: a QMAP frame at an odd offset in the uncached receive
+    buffer. Each buffer is now copied to cached RAM before it is split.
+  - 8 KB TCP windows capped a download at about 57 KB/s. NEONET now has 64 KB receive buffers (16 KB send, a 3 MB heap).
+  - A saved or deleted APN showed in Settings only after reopening the page: MODEMD now answers once its list is read
+    again.
+- **Passed on the last image:**
+  - LTE: the IPv4 bearer (MTU 1464), DNS and HTTP (NEONETT), 5 MB in 11.7 s (448 KB/s), https pages in the browser
+    (example.com, a Wikipedia article).
+  - 3G only (Settings → Network mode): the bearer comes back by itself, 1 MB in 3.9 s (266 KB/s); Automatic returns to
+    LTE.
+  - Mobile data off/on from the shade, and 2 of 2 forced modem crashes (`mss fault`): data back each time, with a new
+    address after a crash.
+  - Wi-Fi handover: with Wi-Fi on, a 5 MB download went over Wi-Fi (809 KB/s) and the cellular packet counters didn't
+    move; with Wi-Fi off, fetches went over cellular again.
+  - Data usage: "6.3 MB this month (partial)", received/sent split, since 1 December.
+  - APNs: add (`internet`), select (the bearer restarts on it, data works), delete (back to the operator default).
+  - STDTEST `smp` 7 ok ×3.
+- **Not tested:**
+  - IPv6: the carrier refuses it on the default profile (WDS reason 2/210 on LTE, 6/50 on 3G), so the v6 path ran only
+    in host tests.
+  - Roaming (no roaming network here; host-tested) and a month rollover (host-tested).
+  - A call and an SMS with data up (the owner's).
+
 ### C11: VoLTE (stretch, go/no-go)
 
 - **Question:** can the modem's internal IMS register when the carrier's MCFG profile is selected (QMI PDC), the IMS
@@ -331,6 +361,5 @@ firmware ready ~22.5 s and Wi-Fi reconnected (same IP) ~25 s after it; the ADSP 
 a call, an SMS and Wi-Fi internet after a restart.
 
 **Open:** one AXI port still logs "failed to halt" after a clean stop-ack (the reset handles it); the ADSP's own
-restart (its PAS shutdown hung, 2026-11-12) is still avoided; Linux's full IPA teardown on a modem stop
-(`ipa_modem_crashed`: pause and reset the modem's endpoints and tables, zero its SRAM) isn't ported: not needed
-without mobile-data endpoints, needed with C10.
+restart (its PAS shutdown hung, 2026-11-12) is still avoided. Linux's IPA teardown on a modem stop
+(`ipa_modem_crashed`) was ported with C10a.
