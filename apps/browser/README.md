@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Web browser
 
-Part of [Apps](../README.md) · Status: active · Updated: 2026-11-25
+Part of [Apps](../README.md) · Status: active · Updated: 2026-12-08
 
 The hub for the native web browser (roadmap U3): Servo on the phone, in the Browser app `NEOWEB.EXE`
 ([NeoSymbian/browser](https://github.com/NeoSymbian/browser)). Details live in [`browser/`](./), one document per
@@ -20,15 +20,27 @@ folder.
 | WB3 | SpiderMonkey, interpreter only (JSSHELL.EXE) | done | 2026-11-19 | browser#7, mozjs#1; jssuite 9 ok on the Pixel |
 | WB4 | Servo in the Browser app (engine NEOWEBE) | done | 2026-11-20 | browser#8, build#40, kernel#31, ossrv#3, mozjs#2 |
 | WB5 | Input and chrome; scrolling 15–18 fps | done | 2026-11-21 | browser#10 #11, ossrv#5, servo#1, webrender#1, build#47, docs#52 #53 |
-| WB6 | Certificates, cookies, logins, Wi-Fi portals | active | 2026-11-22 | UI5 done (browser#13); certificate store, cookie rule, passwords open |
-| WB7 | Media: video and sound | open | — | not started; UI6 waits for it |
+| WB6 | Certificates, cookies, logins, Wi-Fi portals | active | 2026-12-05 | UI5 done (browser#13); site storage on C: (W6: servo#3, browser#21); the rest moved to WB8e |
+| WB7 | Media: video and sound, MSE, full screen (plan 2026-12-08: [wb7-media.md](wb7-media.md)) | active | 2026-12-08 | WB7a–WB7f below |
+| WB7a | servo-media backend `std/media-neo` over Files' decoders and NeoAudio | active | 2026-12-08 | servo `wb7`: the `media-embedder` hook |
+| WB7b | MSE: MediaSource, SourceBuffer in the Servo fork | active | 2026-12-08 | the MSE contract fixed (servo `wb7`) |
+| WB7c | Full-screen video `br2-video` (= UI6), protocol 1.6, the direct frame path | open | — | after WB7a |
+| WB7d | A/V sync and speed (video-sync.md's rules, threaded H.264, boost) | open | — | after WB7a |
+| WB7e | Platform: P.I.P.S. high-res timeouts, cacheable framebuffer, NeoAudio stereo + timed position, NEOWEBE caps, the lingering engine | active | 2026-12-08 | started |
+| WB7f | The gate: direct files + YouTube with sound, full screen, soak | open | — | |
+| WB8 | The chosen sites work ([wb8-sites.md](wb8-sites.md)) | active | 2026-12-08 | WB8a–WB8e below |
+| WB8a | Intl (ICU en/hy/ru) | active | 2026-12-08 | started |
+| WB8b | DOM prefs and a mobile user agent | active | 2026-12-08 | started |
+| WB8c | Mask icons, module-script CORS, the offline cause | open | — | |
+| WB8d | JIT (Baseline) over local code chunks | open | — | measure the interpreter first |
+| WB8e | Logins: cookie rule, JavaScript switch, certificate and password stores, `set2-app-browser` | active | 2026-12-08 | started |
 | UI0 | The app and its chrome | done | 2026-11-17 | browser#1; 5/5 built; Buttons mode not run on Servo |
 | UI1 | Address, loading, reading | done | 2026-11-17 | browser#2; 3/3 built; the chrome doesn't hide on scroll with Servo |
 | UI2 | Opened pages and Options | done | 2026-11-21 | in WB5c (browser#10); eviction not checked on the phone |
 | UI3 | Forms and dialogs | done | 2026-11-21 | in WB5a (browser#10); all 5 work on Servo |
 | UI4 | Library and settings | active | 2026-11-21 | 6/7 built (browser#10); `set2-app-browser` not re-checked since the Settings app's Apps pages (SE4a) |
 | UI5 | Safety and errors | done | 2026-11-22 | browser#13, servo and neoui `ui5` branches; 4/4 on Servo on the Pixel |
-| UI6 | Media | open | — | with WB7 |
+| UI6 | Media (`br2-video`) | open | — | = WB7c |
 <!-- /stages -->
 
 Each stage has its own document (below); each screen's status, built and on Servo, is in
@@ -52,11 +64,11 @@ Every prerequisite is met ([architecture.md](architecture.md#platform-prerequisi
 | Scrolling at 30 fps: the threaded SWGL compositor, frames drawn straight into the shell's surface | [wb5-input-chrome.md](wb5-input-chrome.md) | next |
 | contenteditable gets no keyboard; `<select>` lists over 4 KiB lose rows; link URLs over about 2 KiB are cut | [wb5-input-chrome.md](wb5-input-chrome.md) | next |
 | The tab list isn't saved on Quit; no heap budget for eviction; no ←/→ history list | [ui.md](ui.md#open-items) | next |
-| JavaScript on/off and the cookie rule are saved, not applied | [wb6-services.md](wb6-services.md) | WB6 |
-| Passwords need a secure store (B11) | [wb6-services.md](wb6-services.md) | WB6 |
+| JavaScript on/off and the cookie rule are saved, not applied | [wb8-sites.md](wb8-sites.md) | WB8e |
+| Passwords need a secure store (B11) | [wb8-sites.md](wb8-sites.md) | WB8e |
 | The shade's Open lands on Files' home: Files has no page for a file another app opens | [ui.md](ui.md#open-items) | Files |
 | The Settings app's Browser page (`set2-app-browser`) | [ui-screens.md](ui-screens.md#ui4-library-and-settings) | Settings |
-| CSS mask icons render black; GitHub's module scripts fail their CORS check | [wb4-servo.md](wb4-servo.md) | — |
+| CSS mask icons render black; GitHub's module scripts fail their CORS check | [wb8-sites.md](wb8-sites.md) | WB8c |
 | The No connection page can't tell no-such-site from refused or timed out: Servo reports only "client error (Connect)" (a Servo patch to keep the error's cause) | [ui-screens.md](ui-screens.md#ui5-safety-and-errors) | next |
 
 ## Documents
@@ -68,7 +80,7 @@ Every prerequisite is met ([architecture.md](architecture.md#platform-prerequisi
 | [protocol.md](protocol.md) | neoweb-proto: NEOWEB ↔ NEOWEBE, every command and event | reference |
 | [ui.md](ui.md) | The app's spec: decisions B01–B11, the chrome and its rules, Back, memory, the shell calls, storage | active |
 | [ui-screens.md](ui-screens.md) | Phases UI0–UI6 and every canvas board, with its status | active |
-| [wb0-host-proof.md](wb0-host-proof.md) … [wb7-media.md](wb7-media.md) | One per stage: scope, gate, result, open items | see the [tracker](#tracker) |
+| [wb0-host-proof.md](wb0-host-proof.md) … [wb8-sites.md](wb8-sites.md) | One per stage: scope, gate, result, open items | see the [tracker](#tracker) |
 | [wb2-layout-values.md](wb2-layout-values.md) | WB2's appendix: every P.I.P.S. size, offset and constant PIPSPROB measured | reference |
 
 ## Where the code is

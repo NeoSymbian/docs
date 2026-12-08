@@ -230,6 +230,13 @@ board below, so check the board when they differ.
 | C10e | Phone exit | 🔵 active | 2026-12-08 | SIM run passed on IPv4: LTE, 3G, Wi-Fi handover, modem restart, usage, APNs; open: IPv6 (carrier refuses it), call + SMS with data up | [hardware/modem](hardware/modem.md) |
 | C11 | VoLTE (stretch) | ⬜ open | — | go/no-go after C10 | [hardware/modem](hardware/modem.md) |
 | C12 | Persistence, power, compatibility | ⬜ open | — | G4 EFS writes need the owner's OK; suspend (H3) | [hardware/modem](hardware/modem.md) |
+| VN0 | Facts: TrustZone PAS id, `venus.mdt` on `vendor_a`, DTB clocks, GDSCs, SMMU stream IDs, the Linux driver's bring-up order | 🔵 active | 2026-12-08 | started | [hardware/venus](hardware/venus.md) |
+| VN1 | Firmware load through `qcom_pas.cpp` + ext4ro; Venus out of reset | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
+| VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
+| VN3 | An SMMU context for Venus | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
+| VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
+| VN5 | H.264 and VP9 decode to linear NV12; 1080p30 on the Pixel | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
+| VN6 | A `VideoDecode` implementation in `neo-format-media`: the browser and Files pick Venus, with software as the fallback | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
 | W0 | The firmware's WLFW service appears | ✅ done | 2026-11-12 | cause: the locator's message id (0x21) | [hardware/wifi](hardware/wifi.md) |
 | W1 | Firmware control (WLFW) | ✅ done | 2026-11-12 | firmware-ready indication on the phone | [hardware/wifi](hardware/wifi.md) |
 | W2 | Copy engines, HTC, WMI | ✅ done | 2026-11-12 | WMI READY on the phone | [hardware/wifi](hardware/wifi.md) |
@@ -326,15 +333,27 @@ board below, so check the board when they differ.
 | WB3 | SpiderMonkey, interpreter only (JSSHELL.EXE) | ✅ done | 2026-11-19 | browser#7, mozjs#1; jssuite 9 ok on the Pixel | [apps/browser/](apps/browser/README.md) |
 | WB4 | Servo in the Browser app (engine NEOWEBE) | ✅ done | 2026-11-20 | browser#8, build#40, kernel#31, ossrv#3, mozjs#2 | [apps/browser/](apps/browser/README.md) |
 | WB5 | Input and chrome; scrolling 15–18 fps | ✅ done | 2026-11-21 | browser#10 #11, ossrv#5, servo#1, webrender#1, build#47, docs#52 #53 | [apps/browser/](apps/browser/README.md) |
-| WB6 | Certificates, cookies, logins, Wi-Fi portals | 🔵 active | 2026-11-22 | UI5 done (browser#13); certificate store, cookie rule, passwords open | [apps/browser/](apps/browser/README.md) |
-| WB7 | Media: video and sound | ⬜ open | — | not started; UI6 waits for it | [apps/browser/](apps/browser/README.md) |
+| WB6 | Certificates, cookies, logins, Wi-Fi portals | 🔵 active | 2026-12-05 | UI5 done (browser#13); site storage on C: (W6: servo#3, browser#21); the rest moved to WB8e | [apps/browser/](apps/browser/README.md) |
+| WB7 | Media: video and sound, MSE, full screen (plan 2026-12-08: [wb7-media.md](wb7-media.md)) | 🔵 active | 2026-12-08 | WB7a–WB7f below | [apps/browser/](apps/browser/README.md) |
+| WB7a | servo-media backend `std/media-neo` over Files' decoders and NeoAudio | 🔵 active | 2026-12-08 | servo `wb7`: the `media-embedder` hook | [apps/browser/](apps/browser/README.md) |
+| WB7b | MSE: MediaSource, SourceBuffer in the Servo fork | 🔵 active | 2026-12-08 | the MSE contract fixed (servo `wb7`) | [apps/browser/](apps/browser/README.md) |
+| WB7c | Full-screen video `br2-video` (= UI6), protocol 1.6, the direct frame path | ⬜ open | — | after WB7a | [apps/browser/](apps/browser/README.md) |
+| WB7d | A/V sync and speed (video-sync.md's rules, threaded H.264, boost) | ⬜ open | — | after WB7a | [apps/browser/](apps/browser/README.md) |
+| WB7e | Platform: P.I.P.S. high-res timeouts, cacheable framebuffer, NeoAudio stereo + timed position, NEOWEBE caps, the lingering engine | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
+| WB7f | The gate: direct files + YouTube with sound, full screen, soak | ⬜ open | — |  | [apps/browser/](apps/browser/README.md) |
+| WB8 | The chosen sites work ([wb8-sites.md](wb8-sites.md)) | 🔵 active | 2026-12-08 | WB8a–WB8e below | [apps/browser/](apps/browser/README.md) |
+| WB8a | Intl (ICU en/hy/ru) | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
+| WB8b | DOM prefs and a mobile user agent | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
+| WB8c | Mask icons, module-script CORS, the offline cause | ⬜ open | — |  | [apps/browser/](apps/browser/README.md) |
+| WB8d | JIT (Baseline) over local code chunks | ⬜ open | — | measure the interpreter first | [apps/browser/](apps/browser/README.md) |
+| WB8e | Logins: cookie rule, JavaScript switch, certificate and password stores, `set2-app-browser` | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
 | UI0 | The app and its chrome | ✅ done | 2026-11-17 | browser#1; 5/5 built; Buttons mode not run on Servo | [apps/browser/](apps/browser/README.md) |
 | UI1 | Address, loading, reading | ✅ done | 2026-11-17 | browser#2; 3/3 built; the chrome doesn't hide on scroll with Servo | [apps/browser/](apps/browser/README.md) |
 | UI2 | Opened pages and Options | ✅ done | 2026-11-21 | in WB5c (browser#10); eviction not checked on the phone | [apps/browser/](apps/browser/README.md) |
 | UI3 | Forms and dialogs | ✅ done | 2026-11-21 | in WB5a (browser#10); all 5 work on Servo | [apps/browser/](apps/browser/README.md) |
 | UI4 | Library and settings | 🔵 active | 2026-11-21 | 6/7 built (browser#10); `set2-app-browser` not re-checked since the Settings app's Apps pages (SE4a) | [apps/browser/](apps/browser/README.md) |
 | UI5 | Safety and errors | ✅ done | 2026-11-22 | browser#13, servo and neoui `ui5` branches; 4/4 on Servo on the Pixel | [apps/browser/](apps/browser/README.md) |
-| UI6 | Media | ⬜ open | — | with WB7 | [apps/browser/](apps/browser/README.md) |
+| UI6 | Media (`br2-video`) | ⬜ open | — | = WB7c | [apps/browser/](apps/browser/README.md) |
 | DT0 | Move Clock into the datetime repo | ✅ done | 2026-11-26 | NEOCLOCK 0xE0008001; neoui dropped `apps/clock` (datetime#1, neoui#59) | [apps/datetime](apps/datetime.md) |
 | DT1 | DTSRV for alarms and timers | ✅ done | 2026-11-26 | protocol 1.19 service, stores, plan, cards; Pixel: alarm rang, came back after reboot | [apps/datetime](apps/datetime.md) |
 | DT2 | Clock v2 | ✅ done | 2026-11-26 | every non-Proposed `clk2-*` board (23 snapshots); Ringing with a NeoAudio tone | [apps/datetime](apps/datetime.md) |

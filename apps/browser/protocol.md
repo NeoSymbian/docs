@@ -95,6 +95,11 @@ lists it, and the code wins where they differ.
 | 19 | `PageError` | kind (Cert, Net), reason, host, issued to, issued by, valid from, valid until (the cert fields empty for Net) | 1.5 (UI5) |
 | 20 | `SiteInfo` | host (the site asked about), tls ("TLS 1.3"), issued to, issued by, valid until, cookies, error | 1.5 |
 
+## Planned: 1.6 (WB7c)
+
+Full-screen video ([wb7-media.md](wb7-media.md#wb7c-full-screen-ui6-br2-video)): command 30 `MediaOp`; events 21
+`Fullscreen`, 22 `Media`, 23 `VideoSurface`. The tables above get these rows when the code lands.
+
 ## Open
 
 - Page events and frames carry no tab id, so a fast tab switch or a popup can mix them up for a moment (WB5

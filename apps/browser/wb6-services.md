@@ -26,4 +26,7 @@ Part of [Apps](../README.md) · Status: active · Updated: 2026-11-22 · Neighbo
 | Permission requests: deny by default | ⬜ | [ui.md](ui.md#architecture) |
 | Redirects and signing in to real sites | ⬜ (not tested as a gate yet) | — |
 
+**Since 2026-12-08** the open rows above (certificate store, cookie rule and JavaScript switch, passwords, permissions,
+signing in to real sites) are [WB8e](wb8-sites.md).
+
 The screens are UI5's: [ui-screens.md](ui-screens.md#ui5-safety-and-errors).

@@ -1,23 +1,144 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # WB7: media
 
-Part of [Apps](../README.md) · Status: plan · Updated: 2026-11-21 · Neighbours: [the browser hub](README.md)
+Part of [Apps](../README.md) · Status: active · Updated: 2026-12-08 · Neighbours: [the browser hub](README.md), [WB8 sites](wb8-sites.md), [Venus](../../hardware/venus.md)
 
-**Status:** ⬜ not started.
+**Status:** 🔵 started 2026-12-08 (plan approved by the owner). Replaces the 2026-11-21 plan (FFmpeg/dav1d,
+DevSound/MMF): the Files app's own decoders (FA12) and NeoAudio do that job now.
 
 ## Scope
 
-| Stage | Work | Gate | Estimate (PM) |
-|---|---|---|---:|
-| WB7 media | The custom media backend (FFmpeg/dav1d, DevSound/MMF) | Video with sound, seeking, A/V sync, a thermal soak | 6–12+ |
-
-## What it covers
-
-| Item | Status | Where |
+| Stage | Work | Gate |
 |---|---|---|
-| A servo-media backend: `dummy` today; FFmpeg/dav1d software decode and colour conversion next | ⬜ | [architecture.md](architecture.md#architecture) |
-| Sound through NeoAudio (the phone's audio works since A0–A8) | ⬜ | [audio.md](../../hardware/audio.md) |
-| Full-screen video: `PAGE` full, controls for 3 s | ⬜ | `br2-video` |
-| Video with sound, seeking, A/V sync, a thermal soak | ⬜ | the gate |
+| WB7 media | `<video>`/`<audio>`, MSE, full-screen video (`br2-video`, UI6), sound through NeoAudio | Direct video files and YouTube play with sound on the Pixel, seek, full screen, a 10-minute soak |
 
-The screen is UI6's: [ui-screens.md](ui-screens.md#ui6-media).
+**The owner's decisions (2026-12-08):**
+- Gate sites: YouTube, direct video files, reading/news sites, logins/web apps (the last two are [WB8](wb8-sites.md)).
+- MSE is built now: Servo 0.8 has none (a TODO at `htmlmediaelement.rs:1887`), and YouTube needs it.
+- Both video paths: inline video through WebRender, full screen straight into NEOWEB's surface.
+- Hardware decode (Venus) runs in parallel: [venus.md](../../hardware/venus.md). Software decode is the fallback and
+  closes this stage if Venus slips.
+
+## Stages
+
+| Stage | Work | Repos |
+|---|---|---|
+| WB7a backend | A `servo-media` backend, crate `browser/std/media-neo` (below) | browser, servo |
+| WB7b MSE | `MediaSource`, `SourceBuffer`, `SourceBufferList` in the Servo fork's script crate, over [the MSE contract](#the-mse-contract) | servo |
+| WB7c full screen (= UI6) | `br2-video` in NEOWEB, protocol 1.6, the direct frame path | browser |
+| WB7d A/V and speed | [video-sync.md](../files/video-sync.md)'s rules in the backend, threaded H.264, CPU pinning and boost | browser |
+| WB7e platform | High-resolution P.I.P.S. timeouts, a cacheable framebuffer, NeoAudio stereo + a timed position, NEOWEBE's `exes.txt` line and caps, the lingering engine | ossrv, kernel, neohw, build, browser |
+| WB7f gate | The runs below on the Pixel | — |
+
+## WB7a: the backend
+
+- **Where:** `browser/std/media-neo` (Apache-2.0), a `servo_media::Backend`. The Servo fork's feature
+  `media-embedder` (branch `wb7`) stops Servo from installing the dummy backend; NEOWEBE calls
+  `ServoMedia::init_with_backend` before it builds Servo.
+- **Decoders:** Files' `neo-format-media` with feature `video`, unchanged (no_std, builds under std):
+  - containers: MP4 (shiguredo_mp4) and Matroska/WebM (Files' reader);
+  - video: H.264 (rust_h264, NEON), VP8, VP9 (rusty_vp9, scalar on AArch32);
+  - sound: AAC-LC and Vorbis (Symphonia fork, MPL-2.0), Opus.
+  
+  fMP4 fragments (`moof`/`mdat`) and WebM media segments for MSE are new parsing in `media-neo`.
+- **Progressive input:** a `ReadAt` over a sparse byte cache filled by `push_data`. `read_at` blocks on a Condvar
+  until its range arrives and sends `PlayerEvent::SeekData` for a range far from what is coming. `NeedData` and
+  `EnoughData` bound the cache.
+- **Threads:** std threads (P.I.P.S. pthreads) for demux, video decode, conversion and audio. Each one pins itself
+  with HAL function 19 (Files' calls) and holds the media boost (HAL 0x4e29, renewed every second) while playing.
+- **Clock:** audio-master, written fresh from [video-sync.md](../files/video-sync.md). Files' `video.rs` is GPL and
+  tied to its UI, so its code isn't copied.
+- **Frames:** BGRA8 `VideoFrame`s to Servo's `VideoFrameRenderer` (inline). In full screen, frames go straight to
+  NEOWEB instead (WB7c).
+- **Sound:** a NeoAudio client (about 70 lines, rewritten after Files' `audio.rs`), behind a trait so host tests run
+  without AUDIOD. WebAudio's `AudioSink` uses the same client.
+- **`can_play_type`:**
+
+  | Answer | Types |
+  |---|---|
+  | `Probably` | `video/mp4` and `audio/mp4` with avc1 + mp4a; `video/webm` and `audio/webm` with vp8, vp9, vorbis, opus |
+  | `No` | av01, hev1/hvc1, and anything else |
+
+  MSE's `isTypeSupported` asks the same question, which steers YouTube to H.264.
+
+## The MSE contract
+
+Fixed in the Servo fork's branch `wb7` (`components/media/player/lib.rs`) so WB7a and WB7b build in parallel:
+- **Who does what:** the backend parses the byte streams; script keeps the MediaSource and SourceBuffer state
+  machines.
+- **No `push_data`:** a player used for MSE never gets it.
+- **Answers:** each call answers with a `PlayerEvent`.
+
+| `Player` method (default: unsupported) | Answer |
+|---|---|
+| `mse_add_source_buffer(id, mime)` | — |
+| `mse_remove_source_buffer(id)` | — |
+| `mse_append(id, data, timestamp_offset, append_window)` | `MseInitSegment(id, tracks)` for each init segment, then `MseAppendDone(id, Ok(buffered) \| Err(parse error))` |
+| `mse_reset_parser(id)` (`abort()`) | — |
+| `mse_remove(id, start..end)` | `MseRemoveDone(id, buffered)` |
+| `mse_set_duration(Some(s) \| None)` | `DurationChanged` |
+| `mse_end_of_stream()` | `EndOfStream` when the buffered data has played |
+
+The usual events (`PositionChanged`, `StateChanged`, `SeekDone`, `VideoFrameUpdated`, `MetadataUpdated`) work as
+for a progressive player. A seek into an unbuffered range waits (`Buffering`) until an append covers it.
+
+**Script side (WB7b):**
+- `MediaSource`: `readyState`, `duration`, `addSourceBuffer`, `removeSourceBuffer`, `endOfStream`,
+  `isTypeSupported`, `sourceopen`/`sourceended`/`sourceclose`.
+- `SourceBuffer`: `appendBuffer`, `abort`, `remove`, `buffered`, `timestampOffset`, `appendWindowStart`/`End`,
+  `mode` (`segments`; `sequence` minimal), `updating`, `updatestart`/`update`/`updateend`/`error`/`abort`.
+- `SourceBufferList`.
+- `URL.createObjectURL(MediaSource)` and `srcObject`.
+
+## WB7c: full screen (UI6, `br2-video`)
+
+**The board** (canvas Browser page):
+- 720 × 360 landscape, black, no status bar or nav;
+- title and domain on top;
+- a centre pause button;
+- a bottom row: pause, time, seek bar (buffered + played), total, volume, exit full screen;
+- a tap shows the controls for 3 s.
+
+**Protocol 1.6** (minor; the engine checks only the major number):
+
+| Kind | Tag | Name | Fields |
+|---|---:|---|---|
+| Command | 30 | `MediaOp` | op (Play, Pause, Seek, Volume, ExitFullscreen), value (seconds × 1000 or volume 0–100) |
+| Event | 21 | `Fullscreen` | on |
+| Event | 22 | `Media` | title, domain, position ms, duration ms (0 = live), buffered end ms, playing, volume |
+| Event | 23 | `VideoSurface` | on, width, height (the engine draws frames itself; below) |
+
+**NEOWEB:**
+- On `Fullscreen{on}`, NEOWEB sends neoui `PAGE` with `full` and `awake`, turns to landscape, and draws the
+  `br2-video` controls in Slint over the picture.
+- `Visible(false)` sends `MediaOp(Pause)` (ui.md: hidden pages pause media).
+
+**The direct path:**
+- In full screen, the backend converts YUV to XRGB at the screen's size and turn, straight into NEOWEB's neoui
+  surface. NEOWEB hands the engine the surface chunk's handle and then only sends `DAMAGE`. This skips SWGL and both
+  copies (15–18 fps today).
+- The fallback is a video ring in the frame chunk, with one copy in NEOWEB, as Files' raw path does.
+
+## WB7e: platform
+
+| Item | Where | Why |
+|---|---|---|
+| `select`, `poll` and `nanosleep` time out on `RTimer::HighRes` | ossrv (`localif.cpp`, `nanosleep.c`) | They round up to the 1/64 s tick, which jitters `thread::sleep` and mio timeouts by 15–31 ms |
+| A cacheable framebuffer, cleaned after each draw | kernel `a64_display.cpp` | Uncached writes cost ~8 ms a frame |
+| NeoAudio: stereo out and an INFO answer that pairs frames with the time | neohw AUDIOD | The mix is mono; the clock steps by ~20 ms ([video-sync.md](../files/video-sync.md) step 4) |
+| NEOWEBE's `exes.txt` line kept in `browser/std/exes.txt`, with `caps=` including PowerMgmt (the media boost) | browser, build | The line only lived in a staging file |
+| The engine exits when it says so | browser `serve.rs` | A second engine shares the SQLite files ([known-issues.md](../../known-issues.md)) |
+
+## The gate (WB7f)
+
+On the Pixel:
+- **Direct files:** a Wikimedia Commons WebM (VP9/Opus) and an MP4 (H.264/AAC) play with sound. Seek and pause
+  work, and full screen matches `br2-video`.
+- **Full-screen numbers:** 720p H.264 at 25 fps or more; |A − V| under 80 ms by video-sync.md's metric.
+- **YouTube:** m.youtube.com, search, then a video through MSE (H.264 up to 720p) with sound, seek and full screen.
+- **Soak:** 10 minutes without a stall, with TSENS logged.
+- **Regressions:** STDTEST's seven `smp` checks ×3, the UI and the modem.
+
+## Results
+
+None yet.
