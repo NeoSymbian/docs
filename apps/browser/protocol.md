@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # neoweb-proto: the Browser app ↔ the engine
 
-Part of [Apps](../README.md) · Status: reference · Updated: 2026-11-25 · Neighbours: [the browser hub](README.md)
+Part of [Apps](../README.md) · Status: reference · Updated: 2026-12-08 · Neighbours: [the browser hub](README.md)
 
-**Version 1.5** (2026-11-21, UI5). The source is
+**Version 1.6** (2026-12-08, WB8e and WB7c). The source is
 [`app/neoweb-proto/src/lib.rs`](https://github.com/NeoSymbian/browser/blob/main/app/neoweb-proto/src/lib.rs); this page
 lists it, and the code wins where they differ.
 
@@ -68,6 +68,8 @@ lists it, and the code wins where they differ.
 | 27 | `AllowCert` | — (open the shown certificate error's site anyway; sent only with B10's switch on) | 1.5 (UI5) |
 | 28 | `SiteInfo` | — (the shown page's connection and certificate: answered by `SiteInfo`) | 1.5 |
 | 29 | `ClearSite` | — (the shown page's site: its cookies and stored data) | 1.5 |
+| 30 | `MediaOp` | op (Play, Pause, Seek, Volume, ExitFullscreen), value (seek ms, or volume 0–100; 0 mutes) | 1.6 (WB7c) |
+| 31 | `Prefs` | js, cookies (Settings' JavaScript switch; 0 all, 1 block third-party) | 1.6 (WB8e) |
 
 ## Events (engine → NEOWEB)
 
@@ -94,11 +96,20 @@ lists it, and the code wins where they differ.
 | 18 | `Download` | id, name, url, path, received, total, state (Downloading, Paused, Done, Failed, Cancelled) | 1.3 (WB5d) |
 | 19 | `PageError` | kind (Cert, Net), reason, host, issued to, issued by, valid from, valid until (the cert fields empty for Net) | 1.5 (UI5) |
 | 20 | `SiteInfo` | host (the site asked about), tls ("TLS 1.3"), issued to, issued by, valid until, cookies, error | 1.5 |
+| 21 | `Fullscreen` | on (the shown page entered or left full screen) | 1.6 (WB7c) |
+| 22 | `Media` | title, domain, position ms, duration ms (0 = live), buffered end ms, playing, volume 0–100 | 1.6 (WB7c) |
 
-## Planned: 1.6 (WB7c)
+## Media (1.6, WB7c)
 
-Full-screen video ([wb7-media.md](wb7-media.md#wb7c-full-screen-ui6-br2-video)): command 30 `MediaOp`; events 21
-`Fullscreen`, 22 `Media`, 23 `VideoSurface`. The tables above get these rows when the code lands.
+- **Media:** a user script in every page (the engine's `media.js`) reports the page's media element (the full-screen
+  one, else the one playing or last played) as a console line; the engine sends it as `Media` on play, pause, seek and
+  volume changes and about once a second while it plays. `MediaOp` runs in the same script; ExitFullscreen is
+  Servo's `WebView::exit_fullscreen`. A page can fake the line: it gets only our controls showing its numbers.
+- **Full screen:** Servo's `notify_fullscreen_state_changed` sends `Fullscreen`. NEOWEB turns landscape and asks
+  `Resize` for half the pixels and half the dpr (1080 × 540 at 1.5: the frame buffers are 1080 wide), and shows the
+  frame scaled up to 2160 × 1080. A new load ends full screen in NEOWEB (a page that leaves doesn't say so).
+- **Planned:** event 23 `VideoSurface` (on, width, height) for the direct path
+  ([wb7-media.md](wb7-media.md#wb7c-full-screen-ui6-br2-video)).
 
 ## Open
 

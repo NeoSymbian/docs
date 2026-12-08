@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # The browser app: phases UI0–UI6 and every screen
 
-Part of [Apps](../README.md) · Status: active · Updated: 2026-11-22 · Neighbours: [the browser hub](README.md)
+Part of [Apps](../README.md) · Status: active · Updated: 2026-12-08 · Neighbours: [the browser hub](README.md)
 
 The phases UI0–UI6 build every board of the canvas's Browser page; the spec
 they follow is [ui.md](ui.md).
 
-**Status (2026-11-22):** 29 of 31 screens built; on Servo on the Pixel: 23 ✅, 5 🟡, 3 ⬜.
+**Status (2026-12-08):** 30 of 31 screens built; on Servo on the Pixel: 23 ✅, 5 🟡, 3 ⬜.
 - **Built** ✅: rendered by `app/neoweb-ui`'s tests into `snapshots/br2-*.png` (the shell's QUERY and NOTIFY screens
   have no snapshot: they're the shell's).
 - **On Servo:** ✅ the screen works with the real engine on the Pixel (WB5's gate runs, 2026-11-21); 🟡 works with a
@@ -20,7 +20,7 @@ they follow is [ui.md](ui.md).
 | UI3 forms and dialogs | ✅ in WB5a (browser#10) | 5/5 | 5 ✅ |
 | UI4 library and settings | 🟡 in WB5d (browser#10); `set2-app-browser` waits | 6/7 | 4 ✅ 2 🟡 1 ⬜ |
 | UI5 safety and errors | ✅ 2026-11-22 (browser `ui5`, servo `ui5`, neoui `ui5-portal`) | 4/4 | 4 ✅ |
-| UI6 media | ⬜ with WB7 | 0/1 | ⬜ |
+| UI6 media | 🟡 with WB7c (browser `wb7c`) | 1/1 | ⬜ |
 
 ## Phases
 
@@ -159,7 +159,7 @@ stock page could never override; fixed in the Servo fork).
 
 | Screen | Board | Build | Engine | Built | On Servo |
 |---|---|---|---|---|---|
-| Video full screen | `br2-video` | `PAGE` full (720, no status bar, no nav); a tap shows the controls for 3 s: pause, seek, volume, exit full screen | WB7 | ⬜ | ⬜ |
+| Video full screen | `br2-video` | `PAGE` full (720, no status bar, no nav); a tap shows the controls for 3 s: pause, seek, volume, exit full screen | WB7 | ✅ | ⬜ |
 
 ### The prototype
 

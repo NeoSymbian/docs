@@ -106,12 +106,27 @@ for a progressive player. A seek into an unbuffered range waits (`Buffering`) un
 | Command | 30 | `MediaOp` | op (Play, Pause, Seek, Volume, ExitFullscreen), value (seconds × 1000 or volume 0–100) |
 | Event | 21 | `Fullscreen` | on |
 | Event | 22 | `Media` | title, domain, position ms, duration ms (0 = live), buffered end ms, playing, volume |
-| Event | 23 | `VideoSurface` | on, width, height (the engine draws frames itself; below) |
+| Event | 23 | `VideoSurface` | on, width, height (the engine draws frames itself; below; not built yet) |
+
+WB8e's command 31 `Prefs` is in 1.6 too ([protocol.md](protocol.md)).
 
 **NEOWEB:**
 - On `Fullscreen{on}`, NEOWEB sends neoui `PAGE` with `full` and `awake`, turns to landscape, and draws the
   `br2-video` controls in Slint over the picture.
 - `Visible(false)` sends `MediaOp(Pause)` (ui.md: hidden pages pause media).
+
+**As built (2026-12-08, browser `wb7c`; not on the Pixel yet):**
+- Protocol 1.6, `br2-video` in Slint (`app/neoweb-ui/ui/video.slint`, `snapshots/br2-video.png`), the media state in
+  `neoweb-core::media` (host-tested), the engine's `media.js` ([protocol.md](protocol.md#media-16-wb7c)).
+- **The screen:** `PAGE` awake while the page's media plays, inline too, and all the time in full screen.
+- **Touches:** in full screen the controls take every touch (a tap shows them for 3 s while playing; paused, they
+  stay). A full-screen element without media gets the touches, turned back from landscape.
+- **Back** leaves full screen. The volume button mutes and gives the volume back.
+- **Shortcut:** in full screen the engine paints the page at half the pixels and NEOWEB scales it up, until the direct
+  path.
+- **The direct path** is not built. Its frame target is the open question: neoapp keeps the surface chunk private
+  (a neoui call that hands its handle out, and a neoui pin bump in every app), or the engine's own frame buffers
+  (1080 × 2160 XRGB fits one), copied once by NEOWEB as Files' raw path does.
 
 **The direct path:**
 - In full screen, the backend converts YUV to XRGB at the screen's size and turn, straight into NEOWEB's neoui
