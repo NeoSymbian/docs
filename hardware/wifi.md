@@ -93,7 +93,8 @@ As built (the plan had UMAC in ekern; W4's direct path dropped it):
 - **Kernel HALs** (`EHalGroupVariant`): FwRead `0x4e1b`, WlanMsa `0x4e1c`, WlanStart `0x4e1d`, WlanScan `0x4e1e`,
   WlanLink `0x4e1f` (ops 1–11; op 8 takes the next received Ethernet frame, op 9 queues one, op 10 completes a
   `TRequestStatus` on a frame or a link change, op 11 cancels it), Prng `0x4e23` (the SoC PRNG).
-- **NeoWifi** (`wifi::ipc`): WIFID's server; SYSSTART and the Settings app are its clients.
+- **NeoWifi** (`wifi::ipc`): WIFID's server; SYSSTART and the Settings app are its clients. Since 1.3 (2026-12-08), CONNECT with no
+  password joins a secured network with its saved key, and completes `KErrNotFound` when none is saved.
 - **NeoNet** (`net::proto`): NEONET's server, for apps (in Rust `net::client`, in C++ NEONET.DLL).
 
 **The NeoNet API 1.0:**
@@ -291,3 +292,10 @@ This section checks the code against the doc (kernel `dc4a7b34`, neohw `815e25b`
 | NEONET.DLL had WIFID's UID3 0xE0004002 | 0xE000400A | build |
 | The device registry showed READY's zero MAC | It shows the station MAC | kernel |
 
+## Known issues
+
+- **Rejoining a saved network after Disconnect asked for the password** (owner, 2026-11-27; **fixed 2026-12-08**,
+  [neohw#33](https://github.com/NeoSymbian/neohw/pull/33), [neoui#79](https://github.com/NeoSymbian/neoui/pull/79)). Disconnect keeps the network's key and only stops the automatic rejoin (`left.dat`), but
+  Settings always opened the password sheet, and CONNECT had no way to say "the saved key". Now a tap on a saved
+  network joins at once with its key (NeoWifi 1.3), and the sheet shows how it goes. The password field appears only
+  when WIFID has no key (after **Forget**) or the network refuses it (a wrong key: the handshake fails).
