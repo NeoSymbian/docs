@@ -95,10 +95,10 @@ graph LR
 | C7 | Complete calls | done | 2026-11-21 | merged 2026-11-12; recovery accepted (kernel#38, neohw#14); 24-hour run not done |
 | C8 | Call log and contacts | done | 2026-11-14 | NEOPHONE in NeoSymbian/phone, installed on slot a |
 | C9 | SMS | done | 2026-11-16 | sent, delivered and received; installed on slot a |
-| C10a | IPA data endpoints, CellLink, teardown | active | 2026-12-07 | kernel: AP_MODEM_TX/RX (ch3→ep2, ch6→ep10), QMAP framing, HAL 0x4e2b CellLink, `ipa_modem_crashed` teardown |
-| C10b | WDA/WDS bearer in MODEMD | active | 2026-12-07 | neohw: WDA data format, two WDS clients (v4, v6), APN profiles, network mode, NeoModem 2.11 |
-| C10c | NEONET dual interface, IPv6 | active | 2026-12-07 | neohw + build: a cellular `Medium::Ip` interface beside Wi-Fi, IPv6 on cellular, usage counting, NeoNet 1.2 |
-| C10d | Settings and D13 | active | 2026-12-07 | neoui: Roaming, Network mode, APNs, Data usage, Mobile data tile, internet check on any bearer |
+| C10a | IPA data endpoints, CellLink, teardown | done | 2026-12-08 | kernel: AP_MODEM_TX/RX (ch3→ep2, ch6→ep10), QMAP framing, HAL 0x4e2b CellLink, `ipa_modem_crashed` teardown |
+| C10b | WDA/WDS bearer in MODEMD | done | 2026-12-08 | neohw: WDA data format, two WDS clients (v4, v6), APN profiles, network mode, NeoModem 2.11 |
+| C10c | NEONET dual interface, IPv6 | done | 2026-12-08 | neohw + build: a cellular `Medium::Ip` interface beside Wi-Fi, IPv6 on cellular, usage counting, NeoNet 1.2 |
+| C10d | Settings and D13 | done | 2026-12-08 | neoui: Roaming, Network mode, APNs, Data usage, Mobile data tile, internet check on any bearer |
 | C10e | Phone exit | active | 2026-12-08 | SIM run passed on IPv4: LTE, 3G, Wi-Fi handover, modem restart, usage, APNs; open: IPv6 (carrier refuses it), call + SMS with data up |
 | C11 | VoLTE (stretch) | open | — | go/no-go after C10 |
 | C12 | Persistence, power, compatibility | open | — | G4 EFS writes need the owner's OK; suspend (H3) |
