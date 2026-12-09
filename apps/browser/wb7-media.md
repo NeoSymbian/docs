@@ -115,7 +115,7 @@ WB8e's command 31 `Prefs` is in 1.6 too ([protocol.md](protocol.md)).
   `br2-video` controls in Slint over the picture.
 - `Visible(false)` sends `MediaOp(Pause)` (ui.md: hidden pages pause media).
 
-**As built (2026-12-08, browser `wb7c`; not on the Pixel yet):**
+**As built (2026-12-08, browser `wb7c`, merged into `wb7` `ac56e32`; on the Pixel 2026-12-09, [results](#results)):**
 - Protocol 1.6, `br2-video` in Slint (`app/neoweb-ui/ui/video.slint`, `snapshots/br2-video.png`), the media state in
   `neoweb-core::media` (host-tested), the engine's `media.js` ([protocol.md](protocol.md#media-16-wb7c)).
 - **The screen:** `PAGE` awake while the page's media plays, inline too, and all the time in full screen.
@@ -167,8 +167,13 @@ served over Wi-Fi from phonedrop):
 | Inline frame rate | 3–7 fps: the engine paints at 120–435 ms a frame through WebRender (WB7c's direct path and WB7d are the fix) |
 | m.youtube.com | home in ~45 s, search with thumbnails; the watch page opens in 18 s and a tap on play starts Big Buck Bunny through MSE (`video/mp4; avc1.4D4015` + `audio/webm; opus`, NeoAudio 48 kHz stereo) within ~15 s; the picture keeps moving |
 | Screen | inline playback doesn't hold the screen awake: it goes off after a minute (WB7c's `Page{awake}` covers it) |
+| WB7c full screen (2026-12-09, `fs2.html`, boot-h) | `requestFullscreen` turns NEOWEB to landscape with `br2-video`'s controls: title, domain, centre play, seek bar, times, mute, exit. Play, seek (`MediaOp Seek 2000` at the bar's middle), mute and exit all work; a tap toggles the controls, which hide after 3 s while playing; going home sends `Pause` |
+| WB7c screen kept on | playing inline, the screen stayed on past 75 s; paused, it went off after 66 s |
 
 **Found on the way:**
+- **The seek bar stood at 0:00:** Servo's `time_marches_on` returned before its `timeupdate` step when the element
+  had no text track list (made only when a page reads `textTracks`), so `timeupdate` never fired while playing.
+  The servo fork (`1ae8b7c54c`) runs that step first.
 - **Sockets hung** (NEOGET, STDTEST `smp_cross_thread_fd`) with WB7e's first P.I.P.S. change. An A/B image with the old
   pin worked, so the `select`-with-sockets and timed-read waits went back to `RTimer::After` (ossrv `61c9820b`). Only
   the fd-less `select` (`nanosleep`) keeps the 1 ms timer. `smp_cross_thread_fd`'s EINTR and `net_loopback`'s refusal

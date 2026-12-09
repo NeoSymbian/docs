@@ -24,7 +24,7 @@ folder.
 | WB7 | Media: video and sound, MSE, full screen (plan 2026-12-08: wb7-media.md) | active | 2026-12-08 | WB7a–WB7f below |
 | WB7a | servo-media backend `std/media-neo` over Files' decoders and NeoAudio | active | 2026-12-08 | servo `wb7`: the `media-embedder` hook |
 | WB7b | MSE: MediaSource, SourceBuffer in the Servo fork | active | 2026-12-08 | the MSE contract fixed (servo `wb7`) |
-| WB7c | Full-screen video `br2-video` (= UI6), protocol 1.6, the direct frame path | active | 2026-12-08 | browser `wb7c`: protocol 1.6, `br2-video`, the screen kept on; not on the Pixel yet; the direct path next |
+| WB7c | Full-screen video `br2-video` (= UI6), protocol 1.6, the direct frame path | active | 2026-12-08 | protocol 1.6, `br2-video`, the screen kept on: on the Pixel 2026-12-09 (browser `wb7` `ac56e32`); the direct path next |
 | WB7d | A/V sync and speed (video-sync.md's rules, threaded H.264, boost) | open | — | after WB7a |
 | WB7e | Platform: P.I.P.S. high-res timeouts, cacheable framebuffer, NeoAudio stereo + timed position, NEOWEBE caps, the lingering engine | active | 2026-12-08 | started |
 | WB7f | The gate: direct files + YouTube with sound, full screen, soak | open | — | |
@@ -40,7 +40,7 @@ folder.
 | UI3 | Forms and dialogs | done | 2026-11-21 | in WB5a (browser#10); all 5 work on Servo |
 | UI4 | Library and settings | active | 2026-11-21 | 6/7 built (browser#10); `set2-app-browser` not re-checked since the Settings app's Apps pages (SE4a) |
 | UI5 | Safety and errors | done | 2026-11-22 | browser#13, servo and neoui `ui5` branches; 4/4 on Servo on the Pixel |
-| UI6 | Media (`br2-video`) | active | 2026-12-08 | = WB7c; 1/1 built (browser `wb7c`) |
+| UI6 | Media (`br2-video`) | active | 2026-12-08 | = WB7c; 1/1 built, Pixel-tested 2026-12-09 |
 <!-- /stages -->
 
 Each stage has its own document (below); each screen's status, built and on Servo, is in
