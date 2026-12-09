@@ -14,7 +14,7 @@ Software decode (Files' `neo-format-media`) stays the fallback: it reaches 720p 
   HAL `0x4e2c` drives it. Nothing runs at boot.
 - **User side** (neohw branch `vn`): `VENUSD.EXE` (0xE0003005) streams the firmware from `vendor_a`, gives the
   firmware its HFI queues, sends `SYS_INIT` and exits (VN4). The `hfi` crate has the queues and packets.
-- VN3 and VN4 are built but haven't run on the phone yet: [the VN3–VN4 phone test](#the-vn3vn4-phone-test).
+- VN3 and VN4 passed on the Pixel on 2026-12-09: `SYS_INIT` done and the firmware's version string ([the VN3–VN4 phone test](#the-vn3vn4-phone-test)).
 
 **What is still missing:**
 - video PLL0 (Fabia): the core clock stays on XO (19.2 MHz) until VN5;
@@ -265,8 +265,17 @@ VN5 adds:
 
 ## The VN3–VN4 phone test
 
-Not run yet. You need the image with kernel `vn` (VN3–VN4) and VENUSD from neohw `vn`. Then RAM-boot it and
-wait for `[hwhub] adsp: running`.
+**Passed on 2026-12-09** (the wb9b RAM image: kernel `vn` `c0f47d49`, neohw `vn` `e366877`):
+- `smmu all` before VENUSD: 10 valid SMRs, none for 0x10a0/0x10a8/0x10b0, so ABL left Venus's streams free.
+- VENUSD: firmware loaded, authenticated and started in 682 ms; `[smmu] context 0 (bank 45, table 82775000): 3 streams
+  from 10a0, SMR 67..65`; queues at iova 0x80000000; `ctrl init: status 0x40000001 after 55 ms`;
+  **`SYS_INIT done: error 0x0, 81 properties, 15 ms`**; `firmware: 14:VIDEO.VE.5.2-00074-PROD-1`; 2 interrupts.
+- A second VENUSD run (the firmware already up): the same, `SYS_INIT done` in 17 ms.
+- `venus` after the first run: step 2, 1 buffer (3072 KB), 2 interrupts, and one SMMU fault record `fsr 00000400 far
+  20305620 fsynr 00080116`. FSR 0x400 sets no fault bit (only the format field), and FAR is outside Venus's window, so
+  it's likely a stale record. VN5 checks it with real decode traffic.
+
+The steps, for the next image: RAM-boot it and wait for `[hwhub] adsp: running`.
 
 1. **The SMMU first:** `phone.py --device 0x1100000 cmd smmu`. Read off what ABL left:
    - no SMR line for 0x10a0/0x10a8/0x10b0: they're free, and VN3 can take them;
@@ -304,8 +313,8 @@ wait for `[hwhub] adsp: running`.
 | VN0 | Facts: TrustZone PAS id, `venus.mdt` on `vendor_a`, DTB clocks, GDSCs, SMMU stream IDs, the Linux driver's bring-up order | done | 2026-12-08 | PAS 9; `venus.mdt` + `b00`–`b04` (VIDEO.VE.5.2, relocatable, 5 MB); streams 0x10a0/0x10a8/0x10b0 (VN0 facts below) |
 | VN1 | Firmware load through `qcom_pas.cpp` + ext4ro; Venus out of reset | active | 2026-12-08 | built: kernel `vn` (`qcom_venus.cpp`, HAL 0x4e2c), neohw `vn` (VENUSD.EXE); next: the phone test (below) |
 | VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | active | 2026-12-08 | built with VN1 (venus + vcodec0 GDSCs, XO core clock, MM3/MM2); next: the phone test |
-| VN3 | An SMMU context for Venus | active | 2026-12-09 | built, not phone-tested: kernel `vn` (`Smmu_Attach`/`Map`/`Unmap`, streams 0x10a0/0x10a8/0x10b0, window 0x80000000–0xdfffffff); next: `smmu` on the phone (the VN3–VN4 phone test) |
-| VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | active | 2026-12-09 | built, not phone-tested: HAL 0x4e2c ops 6–12, SPI 174; neohw `crates/hfi` + VENUSD's HFI boot; gate: `SYS_INIT done` + the firmware string on the Pixel |
+| VN3 | An SMMU context for Venus | done | 2026-12-09 | kernel `vn` (`Smmu_Attach`/`Map`/`Unmap`, streams 0x10a0/0x10a8/0x10b0 on bank 45, window 0x80000000–0xdfffffff): Pixel 2026-12-09 |
+| VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | done | 2026-12-09 | HAL 0x4e2c ops 6–12, SPI 174; neohw `crates/hfi` + VENUSD: `SYS_INIT done`, firmware `VIDEO.VE.5.2-00074-PROD-1` on the Pixel 2026-12-09 |
 | VN5 | H.264 and VP9 decode to linear NV12; 1080p30 on the Pixel | open | — | |
 | VN6 | A `VideoDecode` implementation in `neo-format-media`: the browser and Files pick Venus, with software as the fallback | open | — | |
 <!-- /stages -->
