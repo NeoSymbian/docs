@@ -124,15 +124,39 @@ WB8e's command 31 `Prefs` is in 1.6 too ([protocol.md](protocol.md)).
 - **Back** leaves full screen. The volume button mutes and gives the volume back.
 - **Shortcut:** in full screen the engine paints the page at half the pixels and NEOWEB scales it up, until the direct
   path.
-- **The direct path** is not built. Its frame target is the open question: neoapp keeps the surface chunk private
-  (a neoui call that hands its handle out, and a neoui pin bump in every app), or the engine's own frame buffers
-  (1080 × 2160 XRGB fits one), copied once by NEOWEB as Files' raw path does.
+- **The direct path** (built 2026-12-09, browser `wb7` `3172dfd`; owner's choice: straight into NEOWEB's surface):
+  neoapp hands out its surface chunk (`App::surface_handle`, neoui `wb9-surface` `652d985`; only NEOWEB moves its
+  neoui pin), e32 opens a chunk a client sends as a handle argument (`Message::open_chunk`, e32-rs `wb9-chunk`
+  `7fed399`), protocol 1.7 ([protocol.md](protocol.md#media-16-wb7c)). As Files does, the direct path runs only while
+  the controls are hidden and the video plays; with the controls up, the page path (half size, above) shows them over
+  the picture.
 
-**The direct path:**
-- In full screen, the backend converts YUV to XRGB at the screen's size and turn, straight into NEOWEB's neoui
-  surface. NEOWEB hands the engine the surface chunk's handle and then only sends `DAMAGE`. This skips SWGL and both
-  copies (15–18 fps today).
-- The fallback is a video ring in the frame chunk, with one copy in NEOWEB, as Files' raw path does.
+**The direct path, as built:**
+- NEOWEB sends `SURFACE` with its surface chunk as a handle argument (width, rows, turn; width 0 ends it). The engine
+  opens the chunk from the message and hands media-neo the target.
+- media-neo's **converter thread** (pinned to CPU 6, fed through a one-slot channel) letterboxes and converts YUV to
+  XRGB at the screen's size and turn straight into the surface (`neo_format_media::av::yuv::draw`), then posts
+  `VideoFrame{seq}`. NEOWEB damages the whole surface and answers `VideoShown{seq}`; the converter waits for that answer
+  (at most 100 ms) before it writes again, so a picture is never torn. The video thread decodes the next picture
+  meanwhile: one thread did both at ~10 fps, the two do ~23.
+- The engine doesn't paint the webview while the path is on, and repaints once when it ends.
+- When it ends (the controls come back, a pause, leaving full screen), the last converted picture goes to the page's
+  renderer, so the controls show over the picture, not over a blank page.
+- The fallback (a video ring in the frame chunk) wasn't needed: a chunk handle crosses processes.
+
+## WB7d: A/V and speed (built 2026-12-09, browser `wb7` `3172dfd`)
+
+- **The clock:** NeoAudio 1.2's INFO (the frames the ADSP still holds and the fast-counter time of the count, WB7e)
+  replaces the fixed 160 ms guess: latency = held frames − the time since the count. An older AUDIOD keeps the guess.
+- **Late pictures:** while the last verdict was a drop, H.264 samples holding only non-reference slices
+  (`nal_ref_idc` 0, not IDR) are not decoded (video-sync.md step 3). Assumes 4-byte NAL lengths.
+- **Numbers:** every 10 s of play the engine logs `media: 10 s: N shown, |A-V| p95 X ms, D dropped late, S not decoded`.
+- **Threaded H.264:** rust_h264's `ThreadedDecoder` (two pictures at once, the same output as the serial decoder)
+  while `C:\neowebe.h264mt` exists: it starts a thread per picture, which P.I.P.S. may make dear, so the phone
+  measures both before it becomes the default.
+- **Inline frames:** converted to BGRA in one pass (was XRGB, then a second copy).
+- **Kept:** the 10 ms hold (video-sync.md's 50 ms is for players that queue pictures to a display with a time; here a
+  picture shows when it is drawn).
 
 ## WB7e: platform
 
@@ -169,6 +193,9 @@ served over Wi-Fi from phonedrop):
 | Screen | inline playback doesn't hold the screen awake: it goes off after a minute (WB7c's `Page{awake}` covers it) |
 | WB7c full screen (2026-12-09, `fs2.html`, boot-h) | `requestFullscreen` turns NEOWEB to landscape with `br2-video`'s controls: title, domain, centre play, seek bar, times, mute, exit. Play, seek (`MediaOp Seek 2000` at the bar's middle), mute and exit all work; a tap toggles the controls, which hide after 3 s while playing; going home sends `Pause` |
 | WB7c screen kept on | playing inline, the screen stayed on past 75 s; paused, it went off after 66 s |
+| WB7c direct path (2026-12-09, `fs720.html`: 720p H.264 30 fps, 20 s; wb9a image, engine `wb9a3`) | letterboxed and turned in landscape; a tap hands the surface back (`Surface None`) and the controls show over the last picture; hidden again, the path resumes |
+| WB7d numbers (the engine's 10 s lines) | best run 233 shown in 10 s (23 fps), \|A−V\| p95 40 ms, 43 late drops, 26 not decoded; after a screen lock and wake 147 shown (15 fps), p95 90 ms. One thread converting and decoding: 105 shown, p95 83 ms. Goal 25 fps, p95 < 80 ms: not met yet |
+| WB7d threaded H.264 (`C:\neowebe.h264mt`) | slower than the serial decoder on the Pixel (a thread per picture under P.I.P.S.): stays off |
 
 **Found on the way:**
 - **The seek bar stood at 0:00:** Servo's `time_marches_on` returned before its `timeupdate` step when the element

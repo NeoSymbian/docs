@@ -123,9 +123,9 @@ Measured on the Pixel over Wi-Fi: the time from Load to `Load::Complete`, and wh
 | Site | Before WB8 | After WB8 | Notes |
 |---|---|---|---|
 | en.m.wikipedia.org (an article) | — | ~25 s, 12 s with masks (2026-12-08) | renders; icons right since WB8c's masks |
-| github.com (a repo, a file) | — | ~23 s (2026-12-08, 64 sockets) | was blank: `connect` ERANGE with NeoNet's 24 sockets (neohw `wb7e`); module scripts (WB8c) |
-| reddit.com (r/rust) | — | ~18 s (2026-12-08) | passes Reddit's JS challenge, the feed renders; icons missing (WB8c) |
-| bbc.com/news | — | ~24 s (2026-12-08) | was blank: 64 sockets ran out too (now 128), then a taffy assertion on a 4-aligned `calc()` pointer (fixed in std: every heap block 8-aligned); 17 lookups fail (NEONET now logs their names) |
+| github.com (a repo, a file) | — | ~23 s (2026-12-08, 64 sockets); 24 s (2026-12-09) | was blank: `connect` ERANGE with NeoNet's 24 sockets (neohw `wb7e`); 2026-12-09: no CORS or module-script error in the log (the failures were lookups and connects, now named, and the DNS work fixed them) |
+| reddit.com (r/rust) | — | ~18 s (2026-12-08) | passes Reddit's JS challenge, the feed renders; icons show since 2026-12-09 (inline `<svg>` gets the page's colour, servo `3bf3870bfe`); after a long session (720p video, GitHub, BBC) the engine ran out of its 512 MB heap here (next: a heap budget) |
+| bbc.com/news | — | ~24 s (2026-12-08) | was blank: 64 sockets ran out too (now 128), then a taffy assertion on a 4-aligned `calc()` pointer (fixed in std: every heap block 8-aligned); 17 lookups failed (2026-12-08); 2026-12-09: 7 s, 0 failed (both DNS servers, a retry, a cache, IPv4 reassembly: neohw `67ddba6`) |
 | news.ycombinator.com | — | 1.9 s (2026-12-08) | correct |
 | developer.mozilla.org (`<video>` page) | — | ~20 s (2026-12-08) | renders, its examples create players; icons right since WB8c's masks (browser logos, notecards, external links) |
 | m.youtube.com (home, search, watch) | — | home ~45 s, search works, watch page 18 s (2026-12-08) | the video plays through MSE: [WB7 results](wb7-media.md#results) |

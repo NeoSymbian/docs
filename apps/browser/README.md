@@ -24,14 +24,14 @@ folder.
 | WB7 | Media: video and sound, MSE, full screen (plan 2026-12-08: wb7-media.md) | active | 2026-12-08 | WB7a–WB7f below |
 | WB7a | servo-media backend `std/media-neo` over Files' decoders and NeoAudio | active | 2026-12-08 | servo `wb7`: the `media-embedder` hook |
 | WB7b | MSE: MediaSource, SourceBuffer in the Servo fork | active | 2026-12-08 | the MSE contract fixed (servo `wb7`) |
-| WB7c | Full-screen video `br2-video` (= UI6), protocol 1.6, the direct frame path | active | 2026-12-08 | protocol 1.6, `br2-video`, the screen kept on: on the Pixel 2026-12-09 (browser `wb7` `ac56e32`); the direct path next |
-| WB7d | A/V sync and speed (video-sync.md's rules, threaded H.264, boost) | open | — | after WB7a |
+| WB7c | Full-screen video `br2-video` (= UI6), protocol 1.7, the direct frame path | done | 2026-12-09 | the direct path into NEOWEB's surface (protocol 1.7, browser `wb7` `c4e4adc`): on the Pixel 2026-12-09 |
+| WB7d | A/V sync and speed (video-sync.md's rules, threaded H.264, boost) | active | 2026-12-09 | timed NeoAudio clock, the non-reference skip, 10 s stats; 720p full screen 15–23 fps (goal 25) |
 | WB7e | Platform: P.I.P.S. high-res timeouts, cacheable framebuffer, NeoAudio stereo + timed position, NEOWEBE caps, the lingering engine | active | 2026-12-08 | started |
 | WB7f | The gate: direct files + YouTube with sound, full screen, soak | open | — | |
 | WB8 | The chosen sites work (wb8-sites.md) | active | 2026-12-08 | WB8a–WB8e below |
 | WB8a | Intl (ICU en/hy/ru) | active | 2026-12-08 | started |
 | WB8b | DOM prefs and a mobile user agent | active | 2026-12-08 | started |
-| WB8c | Mask icons ✅ (2026-12-08), module-script CORS, the offline cause | active | 2026-12-08 | masks done |
+| WB8c | Mask icons ✅ (2026-12-08), module-script CORS, the offline cause | done | 2026-12-09 | masks, GitHub (no CORS error), Reddit's inline SVG icons, the No connection cause (DNS / refused / timed out): Pixel 2026-12-09 |
 | WB8d | JIT (Baseline) over local code chunks | open | — | measure the interpreter first |
 | WB8e | Logins: cookie rule, JavaScript switch, certificate and password stores, `set2-app-browser` | active | 2026-12-08 | started |
 | UI0 | The app and its chrome | done | 2026-11-17 | browser#1; 5/5 built; Buttons mode not run on Servo |
@@ -68,8 +68,8 @@ Every prerequisite is met ([architecture.md](architecture.md#platform-prerequisi
 | Passwords are stored unencrypted in the engine's cage (B11) | [wb8-sites.md](wb8-sites.md) | WB8e |
 | The shade's Open lands on Files' home: Files has no page for a file another app opens | [ui.md](ui.md#open-items) | Files |
 | The Settings app's Browser page (`set2-app-browser`) | [ui-screens.md](ui-screens.md#ui4-library-and-settings) | Settings |
-| GitHub's module scripts fail their CORS check (mask icons fixed 2026-12-08) | [wb8-sites.md](wb8-sites.md) | WB8c |
-| The No connection page can't tell no-such-site from refused or timed out: Servo reports only "client error (Connect)" (a Servo patch to keep the error's cause) | [ui-screens.md](ui-screens.md#ui5-safety-and-errors) | next |
+| The engine runs out of its 512 MB heap after a long session (720p video, then GitHub, BBC, Reddit: "memory allocation failed", Page crashed) | [wb8-sites.md](wb8-sites.md#the-site-list-and-timings) | next |
+| Full-screen 720p H.264 at 15–23 fps (goal 25), |A−V| p95 40–90 ms (goal 80) | [wb7-media.md](wb7-media.md#results) | WB7d |
 
 ## Documents
 
