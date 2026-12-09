@@ -86,6 +86,7 @@ Every prerequisite is met ([architecture.md](architecture.md#platform-prerequisi
 | [ui.md](ui.md) | The app's spec: decisions B01–B11, the chrome and its rules, Back, memory, the shell calls, storage | active |
 | [ui-screens.md](ui-screens.md) | Phases UI0–UI6 and every canvas board, with its status | active |
 | [wb0-host-proof.md](wb0-host-proof.md) … [wb8-sites.md](wb8-sites.md) | One per stage: scope, gate, result, open items | see the [tracker](#tracker) |
+| [wb9-daily.md](wb9-daily.md) | WB9, a browser for daily use: memory, speed, input and tabs, the end of WB7 (the owner's decisions of 2026-12-09) | active |
 | [wb2-layout-values.md](wb2-layout-values.md) | WB2's appendix: every P.I.P.S. size, offset and constant PIPSPROB measured | reference |
 
 ## Where the code is
