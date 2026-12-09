@@ -99,7 +99,7 @@ Gate flow: sign in on a form with the keyboard up; answer a JS confirm and a pro
 | JS confirm | `br2-js-alert` | Shell `QUERY`: "site: text", OK · Cancel | WB5 | ✅ (shell QUERY) | ✅ |
 | JS prompt | `br2-js-prompt` | An app sheet: "site asks: …", a text field, Cancel · OK, `KEYBOARD_TEXT` (QUERY has no text field) | WB5 | ✅ | ✅ |
 | File upload | `br2-upload` | A "Choose a file" sheet: Photos · Files · Memory card E:, then Recent files (the last 8 uploads, `uploads.txt`) | WB5 | ✅ | ✅ Recent files: Pixel 2026-12-09; 🟡 Memory card opens Files at its home (the picker takes no start folder: a Files change) |
-| Save password | `br2-login-save` | A sheet with username and masked password; Never · Not now · Save. Save is disabled until a secure store exists (B11) | WB6 | ✅ | ✅ the offer; Save waits for WB6 |
+| Save password | `br2-login-save` | A sheet with username and masked password; Never · Not now · Save. Save keeps the sign-in in the engine's data cage, not encrypted yet (B11) | WB6 | ✅ | ✅ Save on (WB8e) |
 
 ✅ **Done in WB5a:** Files hands NEOWEB the chosen file through its picker (`OPEN_FILE` files page 1, `RESULT_FILE`);
 NEOWEB copies it where the engine can read it.

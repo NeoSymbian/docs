@@ -65,7 +65,7 @@ Every prerequisite is met ([architecture.md](architecture.md#platform-prerequisi
 | contenteditable gets no keyboard; `<select>` lists over 4 KiB lose rows; link URLs over about 2 KiB are cut | [wb5-input-chrome.md](wb5-input-chrome.md) | next |
 | The tab list isn't saved on Quit; no heap budget for eviction; no ←/→ history list | [ui.md](ui.md#open-items) | next |
 | JavaScript on/off and the cookie rule are saved, not applied | [wb8-sites.md](wb8-sites.md) | WB8e |
-| Passwords need a secure store (B11) | [wb8-sites.md](wb8-sites.md) | WB8e |
+| Passwords are stored unencrypted in the engine's cage (B11) | [wb8-sites.md](wb8-sites.md) | WB8e |
 | The shade's Open lands on Files' home: Files has no page for a file another app opens | [ui.md](ui.md#open-items) | Files |
 | The Settings app's Browser page (`set2-app-browser`) | [ui-screens.md](ui-screens.md#ui4-library-and-settings) | Settings |
 | GitHub's module scripts fail their CORS check (mask icons fixed 2026-12-08) | [wb8-sites.md](wb8-sites.md) | WB8c |

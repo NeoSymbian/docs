@@ -61,8 +61,9 @@ The mozjs fork's arm32 `--disable-jit` patch (0055) is reverted for the JIT buil
 ## WB8e: logins
 
 - **The password store (B11):** a store in NEOWEBE's data-caged `C:\private\e0007008` (only the engine can read it).
-  Encryption with a device key comes later, shared with the Wi-Fi keys. **Proposal:** the owner confirms before
-  Save is enabled.
+  Encryption with a device key comes later, shared with the Wi-Fi keys. **Save is on** (the owner, 2026-12-09):
+  the store is **not encrypted yet**, plain text in the cage (`passwords`: site, user, password per line). A touched
+  field of the site's https sign-in form gets its latest sign-in; a sign-in already saved as it is gets no sheet.
 - **The cookie rule** (allow / block third-party) and **the JavaScript switch** need per-webview pref plumbing in the
   Servo fork.
 - **The gate:** GitHub and Google sign-in, still signed in after an engine restart.
