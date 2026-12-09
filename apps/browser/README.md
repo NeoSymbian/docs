@@ -34,6 +34,11 @@ folder.
 | WB8c | Mask icons ✅ (2026-12-08), module-script CORS, the offline cause | done | 2026-12-09 | masks, GitHub (no CORS error), Reddit's inline SVG icons, the No connection cause (DNS / refused / timed out): Pixel 2026-12-09 |
 | WB8d | JIT (Baseline) over local code chunks | open | — | measure the interpreter first |
 | WB8e | Logins: cookie rule, JavaScript switch, certificate and password stores, `set2-app-browser` | active | 2026-12-08 | started |
+| WB9 | A browser for daily use (plan 2026-12-10: wb9-daily.md) | active | 2026-12-10 | WB9a–WB9d below |
+| WB9a | Memory: heap cap 1 GB, heap log, media buffers freed | active | 2026-12-10 | owner: raise the cap first |
+| WB9b | Speed: the JIT on by default if faster, scrolling toward 30 fps, the chrome hides on scroll | active | 2026-12-10 | JIT timing on the Pixel |
+| WB9c | Input and tabs: contenteditable, long `<select>`/URLs, tab ids (protocol 1.8), tabs kept, history list | active | 2026-12-10 | started |
+| WB9d | Video: 25 fps full screen, the WB7f gate | active | 2026-12-10 | started |
 | UI0 | The app and its chrome | done | 2026-11-17 | browser#1; 5/5 built; Buttons mode not run on Servo |
 | UI1 | Address, loading, reading | done | 2026-11-17 | browser#2; 3/3 built; the chrome doesn't hide on scroll with Servo |
 | UI2 | Opened pages and Options | done | 2026-11-21 | in WB5c (browser#10); eviction not checked on the phone |
