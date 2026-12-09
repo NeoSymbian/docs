@@ -42,6 +42,7 @@ Gate flow: tap the Browser tile, see the start page, tap a shortcut, and get a p
 | Screen | Board | Build | Engine | Built | On Servo |
 |---|---|---|---|---|---|
 | Start page | `br2-start` | Empty header; Shortcuts 4 × 2 with Edit; Recently visited; footer with ← → dim and count 1 | WB5 | ✅ | ✅ |
+| Edit shortcuts | — (kit patterns; snapshot `br2-start-edit`) | Edit puts a ✕ on each tile, a tap removes it, Done or Back ends it; Options › Shortcut adds the page (up to 8). Saved in `shortcuts.txt` (the board's eight on the first run) | WB5 | ✅ | ✅ Pixel 2026-12-09 (kept across a reboot) |
 | Start page, Buttons | `br2-start-buttons` | The same above the key row | WB5 | ✅ | 🟡 not run in Buttons mode |
 | Page | `br2-page` | Secure header (lock, domain, ☆, ⟳), page area 583, footer | WB4 draws, WB5 chrome | ✅ | ✅ |
 | Page, Buttons | `br2-page-buttons` | Page area 543; key ← = footer ← while there is history | WB5 | ✅ | 🟡 not run in Buttons mode |
@@ -60,9 +61,9 @@ Gate flow: type an address or a search, watch it load, read with the chrome hidi
 
 | Screen | Board | Build | Engine | Built | On Servo |
 |---|---|---|---|---|---|
-| Address (edit) | `br2-address` | The full URL selected, ✕ cancel, `KEYBOARD_TEXT`; suggestions: history and bookmark rows, then "Search for …" (DuckDuckGo, B09); paste-and-go | WB5 | ✅ | ✅ |
+| Address (edit) | `br2-address` | The full URL selected, ✕ cancel, `KEYBOARD_TEXT`; suggestions: history and bookmark rows, then "Search for …" (DuckDuckGo, B09); Paste and go first while the clipboard holds text (`br2-address-paste`) | WB5 | ✅ | ✅ rows tappable, Paste and go: Pixel 2026-12-09 |
 | Loading | `br2-loading` | A 2 dp progress line, ✕ stops, the chrome forced on | WB4 stages, WB5 | ✅ | ✅ |
-| Reading | `br2-reading` | The chrome hidden, page 679; a "scroll up to show" hint | WB5 | ✅ | ⬜ the chrome doesn't hide yet (`ChromeScroll` unused) |
+| Reading | `br2-reading` | The chrome hidden, page 679; a "scroll up to show" hint | WB5 | ✅ | ⬜ the chrome doesn't hide: hiding it resizes the engine's page, and a paint takes 260–560 ms on the Pixel; needs a viewport inset in the engine (`ChromeScroll` waits) |
 
 - **neoweb-core:**
   - ✅ address vs search parsing: a scheme, a dot or `localhost` makes an address, else a search;
@@ -77,11 +78,11 @@ Gate flow: open 7 pages and see the 7th evict the oldest; long-press a link; sel
 | Screen | Board | Build | Engine | Built | On Servo |
 |---|---|---|---|---|---|
 | Opened pages | `br2-tabs` | A full-screen grid (footer hidden), the current page outlined, ✕ on each card, New tab; the note "Up to 6 pages stay loaded; older ones reload when you open them." | WB5 | ✅ | ✅ |
-| Options panel | `br2-menu` | The bottom tile panel. **Page:** New tab, Find in page, Share, Copy link, Desktop site. **Pages:** Bookmarks, History, Downloads, Settings | WB5 | ✅ | ✅ |
+| Options panel | `br2-menu` | The bottom tile panel. **Page:** New tab, Find in page, Share, Copy link, Desktop site, Shortcut (adds or removes the page; not on the board). **Pages:** Bookmarks, History, Downloads, Settings. Find, Share, Copy link and Shortcut are dimmed on the start page | WB5 | ✅ | ✅ |
 | Link long-press | `br2-link-menu` | A sheet with the link's title and URL: Open in new tab, Copy link, Download link, Share | WB5 | ✅ | ✅ |
 | Text selection | `br2-select` | Handles + a bar: Copy (`CLIP_SET`), Select all, Search | WB5 | ✅ | ✅ handles approximate |
 | Find in page | `br2-find` | The header becomes the find field with "2/7", ↑ ↓ and ✕; matches highlighted. Back: keyboard → find bar → page | WB5 | ✅ | ✅ |
-| Page reloaded | `br2-evicted` | The NOTE "Page reloaded to save memory" · "Why?" | WB5 | ✅ (a NOTE) | 🟡 not checked on the phone |
+| Page reloaded | `br2-evicted` | The NOTE "Page reloaded to save memory" · "Why?"; Why? explains the 6-page limit (a QUERY) | WB5 | ✅ (a NOTE) | 🟡 the NOTE goes out with Why? (Pixel log, 2026-12-09); the Why? tap not checked by hand |
 
 - 🟡 **neoweb-core:** ✅ the tab list with the 6 loaded / 30 open caps and LRU eviction; ⬜ the heap budget; ⬜ the
   session save on Quit.
@@ -97,7 +98,7 @@ Gate flow: sign in on a form with the keyboard up; answer a JS confirm and a pro
 | Login form | `br2-form` | The keyboard covers the footer; the page is 679 − 48 − h (355 dp with the 276 dp keyboard); the focused field scrolls into view | WB5, logins WB6 | ✅ | ✅ contenteditable gets no keyboard |
 | JS confirm | `br2-js-alert` | Shell `QUERY`: "site: text", OK · Cancel | WB5 | ✅ (shell QUERY) | ✅ |
 | JS prompt | `br2-js-prompt` | An app sheet: "site asks: …", a text field, Cancel · OK, `KEYBOARD_TEXT` (QUERY has no text field) | WB5 | ✅ | ✅ |
-| File upload | `br2-upload` | A "Choose a file" sheet: Photos · Files · Memory card E:, then Recent files | WB5 | ✅ | ✅ |
+| File upload | `br2-upload` | A "Choose a file" sheet: Photos · Files · Memory card E:, then Recent files (the last 8 uploads, `uploads.txt`) | WB5 | ✅ | ✅ Recent files: Pixel 2026-12-09; 🟡 Memory card opens Files at its home (the picker takes no start folder: a Files change) |
 | Save password | `br2-login-save` | A sheet with username and masked password; Never · Not now · Save. Save is disabled until a secure store exists (B11) | WB6 | ✅ | ✅ the offer; Save waits for WB6 |
 
 ✅ **Done in WB5a:** Files hands NEOWEB the chosen file through its picker (`OPEN_FILE` files page 1, `RESULT_FILE`);
@@ -114,7 +115,7 @@ search engine, and clear data.
 | History | `br2-history` | Grouped by day (Today, Yesterday, …), times; a ✕ per row; Clear browsing data at the top; search | WB5 | ✅ | ✅ |
 | Downloads | `br2-downloads` | Downloading: progress, time left, pause, cancel. Done: size, time, Open (hands the file to Files) | WB5, files on C: WB6 | ✅ | ✅ |
 | Download complete (shade) | `br2-download-done` | `NOTIFY` "Download complete · Browser · name · size", action Open → `Open { page: Downloads }` | WB5 | ✅ (shell NOTIFY) | 🟡 Open lands on Files' home |
-| Settings | `br2-settings` | **General:** Search engine (DuckDuckGo), Text size, Desktop site by default. **Content:** JavaScript (interpreter only, no JIT). **Privacy:** Cookies (allow, block third-party), Clear browsing data, the certificate switch (B10). **About:** NEOWEB, Servo 0.8.0 | WB5 | ✅ | 🟡 the JavaScript and cookie switches aren't applied |
+| Settings | `br2-settings` | **General:** Search engine (DuckDuckGo), Text size, Desktop site by default. **Content:** JavaScript (interpreter only, no JIT), Play in background tabs (off: a tab you leave pauses its media; a closed tab always stops it). **Privacy:** Cookies (allow, block third-party), Clear browsing data, the certificate switch (B10). **About:** NEOWEB, Servo 0.8.0, and the About NEOWEB page (`br2-about`: version, engine, media, licences) | WB5 | ✅ | ✅ the switches go to the engine; JavaScript and Desktop site reload the shown page (Pixel 2026-12-09) |
 | Clear browsing data | `br2-clear-data` | Shell `QUERY`, destructive: "Clear browsing data? History, cookies and cached files on this phone are deleted." Clear · Cancel | WB5 | ✅ (shell QUERY) | ✅ |
 | Settings app → Apps → Browser | `set2-app-browser` | Notifications (allow, banners), Storage used (data + cache), Clear data, Open app settings, Stop app | — (Settings app) | ⬜ (needs the Settings Apps list) | ⬜ |
 
@@ -159,7 +160,7 @@ stock page could never override; fixed in the Servo fork).
 
 | Screen | Board | Build | Engine | Built | On Servo |
 |---|---|---|---|---|---|
-| Video full screen | `br2-video` | `PAGE` full (720, no status bar, no nav); a tap shows the controls for 3 s: pause, seek, volume, exit full screen | WB7 | ✅ | ⬜ |
+| Video full screen | `br2-video` | `PAGE` full (720, no status bar, no nav); a tap shows the controls for 3 s: pause, seek, volume, exit full screen | WB7 | ✅ | ✅ Pixel 2026-12-09 (WB7c: seek, mute, exit, pause on hide) |
 
 ### The prototype
 

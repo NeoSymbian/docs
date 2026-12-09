@@ -34,7 +34,7 @@ Board names below are the canvas's file names; open the page and find the board 
 | B01 | **The header is the address bar:** the security icon + domain (path hidden), ☆ bookmark, and ⟳ reload (✕ stop while loading). No app name | `br2-spec-chrome`, `br2-footer-states` |
 | B02 | Header and footer **hide while scrolling down**, show on scroll up | `br2-reading` |
 | B03 | **Opened pages is a full-screen grid**; up to 6 pages stay loaded | `br2-tabs` |
-| B04 | **Options** (the 4-squares `g-apps` icon) opens a full-width bottom panel of icon tiles: Page (New tab, Find in page, Share, Copy link, Desktop site) and Pages (Bookmarks, History, Downloads, Settings) | `br2-menu` |
+| B04 | **Options** (the 4-squares `g-apps` icon) opens a full-width bottom panel of icon tiles: Page (New tab, Find in page, Share, Copy link, Desktop site, Shortcut) and Pages (Bookmarks, History, Downloads, Settings) | `br2-menu` |
 | B05 | The full screen set, each with its engine stage | `br2-spec-screens` |
 | B06 | **Start page:** search field, Shortcuts (4 × 2, editable), Recently visited | `br2-start` |
 | B07 | **The footer has five icons:** ← → Search, Opened pages (with the count), Options. They are actions, not tabs (no pill) | `br2-footer-states` |
@@ -183,6 +183,9 @@ All of this comes from `br2-spec-chrome`; 1 dp = 1 px on the 360 × 720 boards.
   (`QUIT_GRACE_MS`).
   - On Quit, NEOWEB saves its tab list.
   - Next time it loads only the current tab, with the same NOTE.
+- **Media in tabs** (2026-12-09): a closed tab's media stops (NEOWEB pauses it, and the engine stops a closed page's
+  players). A tab you leave pauses its media unless Settings › Content › **Play in background tabs** is on (off by
+  default). NEOWEB hidden pauses it either way.
 - **Measured page sizes:** 37–210 MiB per page in WB0. Six large pages would pass the 1 GiB kill line, hence the
   budget.
 
@@ -217,7 +220,7 @@ From `br2-spec-shell`; the calls are in `neoui-proto/src/ipc.rs`, protocol 1.9.
 | What | Where |
 |---|---|
 | Cookies, cache, local storage | `C:\private\<NEOWEB SID>\` ([architecture.md](architecture.md)) |
-| Bookmarks, history, the tab list (session), settings, shortcuts | The same folder |
+| Bookmarks, history, the tab list (session), settings, shortcuts, recent uploads | The same folder (`shortcuts.txt`: the board's eight until the first edit; `uploads.txt`: the last 8 paths) |
 | Downloads | `C:\Data\Downloads`; Open hands the file to Files |
 | Passwords | Not stored until a secure store exists (B11) |
 | `neo:` pages | start, the errors (certificate, network, crashed), served by `load_web_resource` |
