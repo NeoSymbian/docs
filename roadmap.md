@@ -344,7 +344,7 @@ board below, so check the board when they differ.
 | WB8 | The chosen sites work (wb8-sites.md) | 🔵 active | 2026-12-08 | WB8a–WB8e below | [apps/browser/](apps/browser/README.md) |
 | WB8a | Intl (ICU en/hy/ru) | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
 | WB8b | DOM prefs and a mobile user agent | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
-| WB8c | Mask icons, module-script CORS, the offline cause | ⬜ open | — |  | [apps/browser/](apps/browser/README.md) |
+| WB8c | Mask icons ✅ (2026-12-08), module-script CORS, the offline cause | 🔵 active | 2026-12-08 | masks done | [apps/browser/](apps/browser/README.md) |
 | WB8d | JIT (Baseline) over local code chunks | ⬜ open | — | measure the interpreter first | [apps/browser/](apps/browser/README.md) |
 | WB8e | Logins: cookie rule, JavaScript switch, certificate and password stores, `set2-app-browser` | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
 | UI0 | The app and its chrome | ✅ done | 2026-11-17 | browser#1; 5/5 built; Buttons mode not run on Servo | [apps/browser/](apps/browser/README.md) |

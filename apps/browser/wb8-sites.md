@@ -14,7 +14,7 @@ WB7 plays the video; WB8 makes the pages themselves work.
 |---|---|---|
 | WB8a Intl | SpiderMonkey with the Intl API, with ICU data cut to en/hy/ru as a ROM data file (mozjs is built `--without-intl-api` today) | mozjs, servo, browser |
 | WB8b prefs and user agent | The DOM features the sites need, each checked on the list below; a mobile user-agent string that sites serve modern pages to | browser, servo |
-| WB8c fixes | CSS mask icons drawn black; GitHub's module scripts failing their CORS check; the No connection page's cause (Servo says only "client error (Connect)") | servo, webrender |
+| WB8c fixes | ✅ CSS mask icons (2026-12-08, below); GitHub's module scripts failing their CORS check; the No connection page's cause (Servo says only "client error (Connect)") | servo, webrender |
 | WB8d JIT | Measure first (the table below). Then SpiderMonkey's ARM32 Baseline Interpreter and Baseline JIT, with Ion after, over executable memory from `RChunk::CreateLocalCode` and `User::IMB_Range` | mozjs, kernel |
 | WB8e logins (= the rest of [WB6](wb6-services.md)) | The cookie rule and JavaScript switch applied; a certificate store shared with Files' viewer; the password store; redirects; `set2-app-browser` | browser, servo, neoui |
 
@@ -31,6 +31,20 @@ Servo 0.8 defaults that are off today, in `fork/servo/components/config/prefs.rs
 | viewport `<meta>` | `viewport_meta_enabled` | mobile layouts |
 | visualViewport | `dom_visual_viewport_enabled` | mobile layouts, the keyboard |
 | container queries, columns | `layout_css_container_queries_enabled`, `layout_css_columns_enabled` | news layouts |
+
+## WB8c: CSS masks (done 2026-12-08)
+
+Icons drawn as `background: currentColor` + `mask-image: url(icon.svg)` (Wikipedia, MDN, Reddit) were solid squares:
+Servo 0.8 parsed `mask-image` only behind `layout.css.masking.enabled` and never painted it.
+
+- **servo** `wb7-int` `a1145add70`: the pref is passed to stylo; a `mask-image` makes a stacking context, whose clip
+  chain gets a WebRender image mask over the first layer's rect (`mask-size`, `mask-position` in the border box).
+  An image still loading or rasterising hides the element.
+- **webrender** `wb7-int` `ccda79ab` + `04015af2`: image masks go through the quad path, whose shader took the
+  mask from `.r` (Gecko's A8 masks); `QuadFlags::MASK_FROM_ALPHA` takes `.a` for Servo's BGRA images. SWGL compiles
+  its own copy of the shaders (`swgl/res/`), so the change is in both.
+- **browser** `wb7` `0bf5769`: `layout_css_masking_enabled` on.
+- Shortcuts: one mask layer, no `mask-repeat`, no other `mask-origin`; gradient masks are drawn unmasked.
 
 ## WB8d: JIT
 
@@ -59,12 +73,12 @@ Measured on the Pixel over Wi-Fi: the time from Load to `Load::Complete`, and wh
 
 | Site | Before WB8 | After WB8 | Notes |
 |---|---|---|---|
-| en.m.wikipedia.org (an article) | — | ~25 s (2026-12-08) | renders; icons are grey squares (mask icons, WB8c) |
+| en.m.wikipedia.org (an article) | — | ~25 s, 12 s with masks (2026-12-08) | renders; icons right since WB8c's masks |
 | github.com (a repo, a file) | — | ~23 s (2026-12-08, 64 sockets) | was blank: `connect` ERANGE with NeoNet's 24 sockets (neohw `wb7e`); module scripts (WB8c) |
 | reddit.com (r/rust) | — | ~18 s (2026-12-08) | passes Reddit's JS challenge, the feed renders; icons missing (WB8c) |
 | bbc.com/news | — | ~24 s (2026-12-08) | was blank: 64 sockets ran out too (now 128), then a taffy assertion on a 4-aligned `calc()` pointer (fixed in std: every heap block 8-aligned); 17 lookups fail (NEONET now logs their names) |
 | news.ycombinator.com | — | 1.9 s (2026-12-08) | correct |
-| developer.mozilla.org (`<video>` page) | — | ~20 s (2026-12-08) | renders, its examples create players; mask icons are solid squares (WB8c) |
+| developer.mozilla.org (`<video>` page) | — | ~20 s (2026-12-08) | renders, its examples create players; icons right since WB8c's masks (browser logos, notecards, external links) |
 | m.youtube.com (home, search, watch) | — | home ~45 s, search works, watch page 18 s (2026-12-08) | the video plays through MSE: [WB7 results](wb7-media.md#results) |
 | GitHub sign-in | — | — | |
 | Google sign-in | — | — | |

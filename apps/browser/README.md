@@ -31,7 +31,7 @@ folder.
 | WB8 | The chosen sites work (wb8-sites.md) | active | 2026-12-08 | WB8a–WB8e below |
 | WB8a | Intl (ICU en/hy/ru) | active | 2026-12-08 | started |
 | WB8b | DOM prefs and a mobile user agent | active | 2026-12-08 | started |
-| WB8c | Mask icons, module-script CORS, the offline cause | open | — | |
+| WB8c | Mask icons ✅ (2026-12-08), module-script CORS, the offline cause | active | 2026-12-08 | masks done |
 | WB8d | JIT (Baseline) over local code chunks | open | — | measure the interpreter first |
 | WB8e | Logins: cookie rule, JavaScript switch, certificate and password stores, `set2-app-browser` | active | 2026-12-08 | started |
 | UI0 | The app and its chrome | done | 2026-11-17 | browser#1; 5/5 built; Buttons mode not run on Servo |
@@ -68,7 +68,7 @@ Every prerequisite is met ([architecture.md](architecture.md#platform-prerequisi
 | Passwords need a secure store (B11) | [wb8-sites.md](wb8-sites.md) | WB8e |
 | The shade's Open lands on Files' home: Files has no page for a file another app opens | [ui.md](ui.md#open-items) | Files |
 | The Settings app's Browser page (`set2-app-browser`) | [ui-screens.md](ui-screens.md#ui4-library-and-settings) | Settings |
-| CSS mask icons render black; GitHub's module scripts fail their CORS check | [wb8-sites.md](wb8-sites.md) | WB8c |
+| GitHub's module scripts fail their CORS check (mask icons fixed 2026-12-08) | [wb8-sites.md](wb8-sites.md) | WB8c |
 | The No connection page can't tell no-such-site from refused or timed out: Servo reports only "client error (Connect)" (a Servo patch to keep the error's cause) | [ui-screens.md](ui-screens.md#ui5-safety-and-errors) | next |
 
 ## Documents
