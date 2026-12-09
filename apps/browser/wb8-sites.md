@@ -48,15 +48,63 @@ Servo 0.8 parsed `mask-image` only behind `layout.css.masking.enabled` and never
 
 ## WB8d: JIT
 
-**Measure on the interpreter first.** If YouTube and GitHub are usable without it, WB8d is parked.
+**Status (2026-12-09):** the Baseline JIT is built and passes on QEMU `virt`; Pixel timings are next. The owner
+decided to build it now: the Baseline Interpreter and the Baseline JIT. Ion stays off.
 
-**What a JIT needs:**
-- executable memory from a local code chunk;
-- I-cache maintenance (`User::IMB_Range`) after writing code;
-- SpiderMonkey's `ProcessExecutableMemory` for Symbian, in the mozjs fork;
-- a kernel check that local code chunks and I-cache maintenance work for AArch32 EL0 on the AArch64 port.
+**The kernel check:** e32-rs `wb9-jit` `70a5633`, neowb1's `jit_code` test.
+- It makes a disconnected local code chunk (`ECode`, the kernel's `EUserSelfModCode`) and commits a page.
+- It writes `mov r0,#42; bx lr`, calls `User::IMB_Range` (`Exec::IMBRange`, now `e32_sys::imb_range`) and calls the
+  code.
+- It decommits and recommits the page, writes new code and calls it again.
+- It patches the code in place and calls it pinned to each CPU.
+- On QEMU `virt` (4 × A55): `jit_code: 0x510000 runs on 4 cpus`, `neowb1: 7 passed, 0 failed`. The kernel needed no
+  change. The flexible memory model maps the chunk RWX, and the arm64 IMB is `dc cvau` + `ic ialluis`.
 
-The mozjs fork's arm32 `--disable-jit` patch (0055) is reverted for the JIT build.
+**mozjs:** NeoSymbian/mozjs `wb9-jit` `3a23d16c` (from `wb8a`), recorded as `etc/patches/0058-symbian-jit.patch`.
+- **Executable memory:** `jit/ProcessExecutableMemorySymbian.cpp` uses one disconnected local code chunk:
+  - 32 MiB reserved (`MaxCodeBytesPerProcess` on Symbian, not 140 MiB);
+  - pages committed and decommitted as SpiderMonkey asks.
+- **No W^X:** the chunk is RWX, so `writeProtectCode` is off and `ReprotectRegion` makes no protect call
+  (P.I.P.S. `mprotect` does nothing).
+- **The I-cache:** `FlushICache` is `User::IMB_Range`.
+- **CPU features** are fixed for ARMv8 AArch32: ARMv7, VFPv3/v4, 32 D registers, NEON, IDIV. The calling convention
+  stays softfp, from the compiler's macros.
+- **Ion** is off by default on Symbian.
+- **Wasm:** wasm's trap handlers are left out because EKA2 has no POSIX signals with a ucontext, so wasm is off.
+- **0055** (arm32 no-JIT atomics) stays: it only applies without the ARM code generator.
+- **Opt-in:** the JIT is the mozjs `jit` feature. A build without it is the interpreter as before.
+
+**The browser:** browser `wb8` `dc630e7`.
+- **JSSHELL:** `cargo sym -p jsshell --features jit`. It prints `js jit: blinterp 1 baseline 1 ion 0 regexp 1`, and
+  `jsshell --nojit` turns the tiers off in the same EXE.
+- **NEOWEBE:** `cargo sym -p webengine --features jit` (`servo/js_jit`). The Baseline prefs apply only while
+  `C:\Private\e0007008\jit.on` exists, so the JIT is off by default. Ion, wasm and asm.js stay off.
+- **The pins are local paths for now:** `std/Cargo.toml` and `jsshell/Cargo.toml` point at the mozjs `wb9-jit`
+  worktree. Re-pin them to a mozjs rev when `wb8a` and `wb9-jit` merge.
+
+**JSSHELL on QEMU `virt`** (TCG, 4 × A55). Both runs give `jssuite: 9 ok, 0 failed`. The timings show only the
+direction: TCG must translate every new piece of JIT code again, so short scripts lose there.
+
+| Test | Interpreter (`--nojit`) | Baseline JIT |
+|---|---|---|
+| types | 12 ms | 94 ms |
+| objects | 18 ms | 91 ms |
+| collections | 61 ms | 181 ms |
+| text (regexps) | 345 ms | 122 ms |
+| async | 16 ms | 36 ms |
+| gc_stress | 19.7 s | 6.0 s |
+| threads (4 × 5 scripts) | 2.4 s | 2.6 s |
+
+**Next:**
+- Run JSSHELL on the Pixel: `jsshell`, then `jsshell --nojit`.
+- Time NEOWEBE's `neowebe: load … ms` lines for YouTube, GitHub, Reddit and BBC with the JIT off and on.
+- Check the code chunk's memory under a real page.
+- **Left for the next run:**
+  - Ion;
+  - turning the JIT on by default;
+  - the cross-core execution-context flush: `FlushExecutionContextForAllThreads` assumes the IMB reaches every core,
+    but other cores get no `isb`;
+  - wasm, which needs a trap path without signals.
 
 ## WB8e: logins
 
