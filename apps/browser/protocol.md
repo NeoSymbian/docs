@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # neoweb-proto: the Browser app ↔ the engine
 
-Part of [Apps](../README.md) · Status: reference · Updated: 2026-12-09 · Neighbours: [the browser hub](README.md)
+Part of [Apps](../README.md) · Status: reference · Updated: 2026-12-10 · Neighbours: [the browser hub](README.md)
 
-**Version 1.7** (2026-12-09, WB7c's direct path; 1.6 2026-12-08, WB8e and WB7c). The source is
+**Version 1.8** (2026-12-10, WB9c's tabs and parts; 1.7 2026-12-09, WB7c's direct path; 1.6 2026-12-08, WB8e and WB7c). The source is
 [`app/neoweb-proto/src/lib.rs`](https://github.com/NeoSymbian/browser/blob/main/app/neoweb-proto/src/lib.rs); this page
 lists it, and the code wins where they differ.
 
@@ -120,8 +120,25 @@ lists it, and the code wins where they differ.
   when full screen ends or NEOWEB disconnects, and paints the page again
   ([wb7-media.md](wb7-media.md#wb7c-full-screen-ui6-br2-video)).
 
+## Tabs and parts (1.8, WB9c)
+
+Browser `wb9c` (2026-12-10).
+- **Parts:** every NEXT_EVENT part begins with the event's tab (`u32`; `NO_TAB` = 0xFFFFFFFF for events about no tab:
+  downloads, `Crashed`, `VideoFrame`) and a byte that is 1 when more parts follow; the rest is a piece of the encoded
+  event. An event longer than one 4 KiB part goes in several (`neoweb_proto::parts`); NEOWEB joins them (`Joiner`, at
+  most 256 KiB). A `<select>`'s rows (up to 64 KiB) and the addresses in `Url`, `TabInfo` and `Pressed` (up to
+  64 KiB) are no longer cut to one event.
+- **Routing:** NEOWEB takes only the events of the tab it last opened, activated or was told was `Created`
+  (`neoweb_proto::route`), plus tab-less events, `TabInfo`, `Created`, `Download`, `Crashed` and `Keyboard{0}`. From
+  any other tab, a late `Frame` is given back with `FrameShown`; a `Dialog`, `Login`, `Select`, `FilePick` or
+  `ClipboardGet` is answered as cancelled; the rest is dropped.
+- **History list:** `Command::HistoryList` asks for the shown tab's session history: `Event::HistoryList{current,
+  urls}`, oldest first, at most 100 entries, addresses cut at 1 KiB (the list a hold of ← or → shows).
+  `Command::Go(n)` goes n steps back (negative) or forward.
+- **New tags:** commands 33 `HistoryList` and 34 `Go(i32)`; event 24 `HistoryList`.
+- 1.8 changes the event format, but connecting checks only the major version: a 1.7 NEOWEB with a 1.8 engine (a
+  stale `C:\sys\bin` copy) fails with KERR_CORRUPT.
+
 ## Open
 
-- Page events and frames carry no tab id, so a fast tab switch or a popup can mix them up for a moment (WB5
-  review). A tab id and generation on every message is the planned fix.
-- `Select` lists over one event lose rows; long link URLs are cut at about 2 KiB.
+- Nothing open on the format; WB9b's page path through `SURFACE` is described when it lands.
