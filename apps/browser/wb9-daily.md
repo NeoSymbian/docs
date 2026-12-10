@@ -9,8 +9,11 @@ worktrees, the main session merging, building ARM images and testing on the Pixe
 
 **Owner's decisions (2026-12-09):**
 - **Scope:** the daily-use round below. Venus VN5–VN6 (hardware decode) come after it.
-- **Memory:** raise NEOWEBE's heap cap first (512 MB → 1 GB). A budget and tab eviction come later.
+- **Memory:** raise NEOWEBE's heap cap first (512 MB → 1 GB asked; 576 MB is what the address space takes, below). A
+  budget and tab eviction come later.
 - **JIT:** on by default if jssuite passes and the four sites load faster with it; the setting keeps an off switch.
+  The timing came out mixed; the owner chose **on by default, with the switch** (2026-12-10).
+- **webrender:** lane B's one-line change stays on the fork's `wb9b` branch, pinned by the browser (2026-12-10).
 - **Passwords:** stay plain text in the engine's cage; encryption comes in its own round, with the Wi-Fi keys.
 
 ## Stages
@@ -61,4 +64,66 @@ worktrees, the main session merging, building ARM images and testing on the Pixe
 
 ## Results
 
-Filled in as the lanes land.
+On the Pixel, 2026-12-10, browser `wb9-int` (images wb9g–wb9l, RAM boots; the engine on C: through phonedrop).
+
+**WB9a memory:**
+- **The cap:** 1 GB (`heap=0x40000000`) stops NEOWEBE at start (`USER 99`). 768 and 640 MB start, but leave no room to
+  map NEOWEB's 9 MB surface chunk (`video surface: open -4`). **576 MB** (`heap=0x24000000`) is the most that works;
+  it's in `std/exes.txt`. The real fix is a budget with tab eviction (next round).
+- The 30 s heap line was not built.
+
+**WB9b speed:**
+- **Scrolling** (Wikipedia, page path straight into NEOWEB's surface, `SURFACE` with a negative turn, `Frame` buffer
+  2): the engine paints a frame in 6–8 ms (it was 43–53 ms) at 41–44 frames/s; neoui shows 38–50 a second (it was
+  15–18). The chrome hides on scroll. An idle page sends nothing (`0 direct`). The direct-path log lines (row
+  checksums on both sides) stay.
+- **Fixed on the way:**
+  - a doubled page after a load: new rows repaint once in full;
+  - an idle page composited about 37 times a second: webrender `wb9b` skips a composite with no dirty rectangle;
+  - the engine's `load Complete N ms` line never printed: the start is now taken from the navigation command.
+- **The JIT** (Baseline, no Ion; seconds from typing the address to `Load(Complete)`, fresh engine, two runs each):
+
+  | Site | JIT off | JIT on |
+  |---|---|---|
+  | github.com/servo/servo | 19, 19 | 21, 23 |
+  | bbc.com/news | 19, 26 | 16, 26 |
+  | reddit.com/r/rust | 18, 21 | 21, 22 |
+  | m.youtube.com | 15, 15 | 11, 11 |
+
+  The loads are mostly network and layout; only YouTube's script-heavy start gains. On by default, with Settings'
+  "JavaScript JIT" switch (protocol 1.9: `Prefs.jit`; the engine keeps `C:\Private\e0007008\jit.off`, read at its
+  next start). Checked on the Pixel: off → `neowebe: jit off (setting)` after a restart, on → `jit on (baseline)`.
+
+**WB9c input and tabs:**
+- Protocol 1.8 (tab id on every part, events in parts): page loads, tab switches and popups behave.
+- **History list:** holding ← lists the tab's pages (`HistoryList`), and picking one goes there (`Go(-1)`).
+- **Tabs after Quit:** quitting from Open apps and starting again brings the tabs back, with the same current tab.
+- **Fixed after the first phone pass** (`wb9c2`):
+  - tab cards take the site's letter (W for en.wikipedia.org, B for www.bbc.com);
+  - a card shows its own page, never the one before going back;
+  - → is no longer lit on a new tab.
+- Not checked on the phone yet: contenteditable's keyboard, a 300-option `<select>`.
+
+**WB9d video:** 720p H.264 full screen holds about 23 fps (230–233 shown every 10 s, p95 34–36 ms). Splitting the
+conversion over CPU 6 + CPU 3 barely helps: each half costs 20–24 ms, so memory bandwidth is the limit. 25 fps needs
+Venus (VN5–VN6) or a NEON converter. The WB7f gate is still open.
+
+**A kernel crash found on the way:** twice the phone stopped (no monitor, no shell) under the browser.
+- `lastlog` showed `kernel abort (EC 3c) … esr f200deff` in `TScheduler::ReBalance`: the 2010 `__crash()` when the
+  heavy-thread loop runs past its queue.
+- **Cause:** a CPU whose budget `AddLoad` had floored at `EMaxedOut` (−2^28) gave a hugely negative share, which made
+  the count of threads left grow. S3d's capacity-scaled budgets made that common.
+- **Fix:** kernel `lb-heavy` 6b880d89 (PR #61): a maxed-out CPU takes no heavy threads. With it on the Pixel (wb9l):
+  the JIT switch and tab runs, no fault. `neo kernel qemu` + a 60 s boot pass.
+
+**Found in the soak and fixed** (`wb9d2`, not yet on the Pixel): a full-screen video that ends kept its last picture
+with no controls until a tap; an end or a page-side pause now brings the controls back.
+
+**Left for the next round:**
+- **The long one-engine session at 576 MB:** video, then GitHub, BBC, Reddit, YouTube and Wikipedia. The two tries
+  were spoiled by the full-screen bug above and then by the phone dropping off USB.
+- contenteditable's keyboard and a 300-option `<select>` on the phone.
+- The heap line; a memory budget with tab eviction.
+- 25 fps full screen (Venus VN5–VN6, or a NEON converter); the WB7f gate.
+- Once, after leaving full screen, a screenshot showed the status bar at 23:16 while neoui's log said 12:59. Not
+  reproduced.
