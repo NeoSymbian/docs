@@ -22,8 +22,11 @@ Part of [Apps](../README.md) · Status: active · Updated: 2026-11-22 · Neighbo
 | Wi-Fi sign-in: Sign in in Settings and the shade opens the login page in NEOWEB | ✅ built (UI5, neoui) | `br2-captive` |
 | Cookies and site storage on C:, kept across restarts | ✅ localStorage and IndexedDB on C:, kept across an engine restart (W6, servo#3 + browser#21, Pixel 2026-12-05); Clear data (WB5). Open: the engine lingers after it says it exits, so a second one can share the files | [architecture.md](architecture.md) (storage) |
 | The cookie rule (allow, block third-party) and the JavaScript switch applied | ⬜ (saved in Settings, Servo 0.8 has no switch) | `br2-settings` |
-| Saving passwords: needs a secure store (B11), shared with Wi-Fi keys later | ⬜ (the Save password sheet shows; Save is disabled) | `br2-login-save` |
+| Saving passwords: needs a secure store (B11), shared with Wi-Fi keys later | 🟡 Save is on in the engine's data cage, not encrypted yet (WB8e, 2026-12-09) | `br2-login-save` |
 | Permission requests: deny by default | ⬜ | [ui.md](ui.md#architecture) |
 | Redirects and signing in to real sites | ⬜ (not tested as a gate yet) | — |
+
+**Since 2026-12-08** the open rows above (certificate store, cookie rule and JavaScript switch, passwords, permissions,
+signing in to real sites) are [WB8e](wb8-sites.md).
 
 The screens are UI5's: [ui-screens.md](ui-screens.md#ui5-safety-and-errors).

@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # neoweb-proto: the Browser app ↔ the engine
 
-Part of [Apps](../README.md) · Status: reference · Updated: 2026-11-25 · Neighbours: [the browser hub](README.md)
+Part of [Apps](../README.md) · Status: reference · Updated: 2026-12-10 · Neighbours: [the browser hub](README.md)
 
-**Version 1.5** (2026-11-21, UI5). The source is
+**Version 1.8** (2026-12-10, WB9c's tabs and parts; 1.7 2026-12-09, WB7c's direct path; 1.6 2026-12-08, WB8e and WB7c). The source is
 [`app/neoweb-proto/src/lib.rs`](https://github.com/NeoSymbian/browser/blob/main/app/neoweb-proto/src/lib.rs); this page
 lists it, and the code wins where they differ.
 
@@ -24,6 +24,7 @@ lists it, and the code wins where they differ.
 | `NEXT_EVENT` | 2 | Kept outstanding; argument 0 is a buffer of `EVENT_MAX` (4096) bytes; completes with an `Event`'s length |
 | `FRAMES` | 3 | Completes with a handle to the frame chunk |
 | `CANCEL` | 4 | Completes the held `NEXT_EVENT` with `KErrCancel`, before NEOWEB drops it |
+| `SURFACE` | 5 | The direct video path (1.7): argument 0 NEOWEB's neoui surface chunk as a handle argument, 1 its width (pixels a row; 0 ends the path), 2 its rows, 3 the turn (0 none, 1 a quarter clockwise) |
 
 - **Frames:** an unnamed global chunk holds a `FrameHeader` (magic `NWF1`, width, height, stride, two buffer offsets;
   4096 bytes) and two RGBA8 buffers. `Event::Frame` names the buffer just written; the engine writes into it again
@@ -68,6 +69,9 @@ lists it, and the code wins where they differ.
 | 27 | `AllowCert` | — (open the shown certificate error's site anyway; sent only with B10's switch on) | 1.5 (UI5) |
 | 28 | `SiteInfo` | — (the shown page's connection and certificate: answered by `SiteInfo`) | 1.5 |
 | 29 | `ClearSite` | — (the shown page's site: its cookies and stored data) | 1.5 |
+| 30 | `MediaOp` | op (Play, Pause, Seek, Volume, ExitFullscreen), value (seek ms, or volume 0–100; 0 mutes) | 1.6 (WB7c) |
+| 31 | `Prefs` | js, cookies (Settings' JavaScript switch; 0 all, 1 block third-party) | 1.6 (WB8e) |
+| 32 | `VideoShown` | seq (the `VideoFrame` now on screen: the engine may write the surface again) | 1.7 (WB7c) |
 
 ## Events (engine → NEOWEB)
 
@@ -94,9 +98,47 @@ lists it, and the code wins where they differ.
 | 18 | `Download` | id, name, url, path, received, total, state (Downloading, Paused, Done, Failed, Cancelled) | 1.3 (WB5d) |
 | 19 | `PageError` | kind (Cert, Net), reason, host, issued to, issued by, valid from, valid until (the cert fields empty for Net) | 1.5 (UI5) |
 | 20 | `SiteInfo` | host (the site asked about), tls ("TLS 1.3"), issued to, issued by, valid until, cookies, error | 1.5 |
+| 21 | `Fullscreen` | on (the shown page entered or left full screen) | 1.6 (WB7c) |
+| 22 | `Media` | title, domain, position ms, duration ms (0 = live), buffered end ms, playing, volume 0–100 | 1.6 (WB7c) |
+| 23 | `VideoFrame` | seq (a picture is in NEOWEB's surface: show it, then `VideoShown`) | 1.7 (WB7c) |
+
+## Media (1.6, WB7c)
+
+- **Media:** a user script in every page (the engine's `media.js`) reports the page's media element (the full-screen
+  one, else the one playing or last played) as a console line; the engine sends it as `Media` on play, pause, seek and
+  volume changes and about once a second while it plays. `MediaOp` runs in the same script; ExitFullscreen is
+  Servo's `WebView::exit_fullscreen`. A page can fake the line: it gets only our controls showing its numbers.
+- **Full screen:** Servo's `notify_fullscreen_state_changed` sends `Fullscreen`. NEOWEB turns landscape and asks
+  `Resize` for half the pixels and half the dpr (1080 × 540 at 1.5: the frame buffers are 1080 wide), and shows the
+  frame scaled up to 2160 × 1080. A new load ends full screen in NEOWEB (a page that leaves doesn't say so).
+- **The direct path (1.7):** while full screen plays with `br2-video`'s controls hidden, NEOWEB hands the engine its
+  neoui surface (`SURFACE`, neoapp's `App::surface_handle`; the engine opens it with e32's `Message::open_chunk`). The
+  engine then paints no page: media-neo converts each picture straight into the surface, letterboxed and turned, and
+  sends `VideoFrame`; NEOWEB shows the whole surface with one neoui `DAMAGE` and answers `VideoShown`. A picture that
+  comes before the last one is shown (100 ms) is dropped, never written over the one being copied. NEOWEB ends the path
+  (`SURFACE` with width 0) when the controls come back, the video pauses or full screen ends; the engine ends it too
+  when full screen ends or NEOWEB disconnects, and paints the page again
+  ([wb7-media.md](wb7-media.md#wb7c-full-screen-ui6-br2-video)).
+
+## Tabs and parts (1.8, WB9c)
+
+Browser `wb9c` (2026-12-10).
+- **Parts:** every NEXT_EVENT part begins with the event's tab (`u32`; `NO_TAB` = 0xFFFFFFFF for events about no tab:
+  downloads, `Crashed`, `VideoFrame`) and a byte that is 1 when more parts follow; the rest is a piece of the encoded
+  event. An event longer than one 4 KiB part goes in several (`neoweb_proto::parts`); NEOWEB joins them (`Joiner`, at
+  most 256 KiB). A `<select>`'s rows (up to 64 KiB) and the addresses in `Url`, `TabInfo` and `Pressed` (up to
+  64 KiB) are no longer cut to one event.
+- **Routing:** NEOWEB takes only the events of the tab it last opened, activated or was told was `Created`
+  (`neoweb_proto::route`), plus tab-less events, `TabInfo`, `Created`, `Download`, `Crashed` and `Keyboard{0}`. From
+  any other tab, a late `Frame` is given back with `FrameShown`; a `Dialog`, `Login`, `Select`, `FilePick` or
+  `ClipboardGet` is answered as cancelled; the rest is dropped.
+- **History list:** `Command::HistoryList` asks for the shown tab's session history: `Event::HistoryList{current,
+  urls}`, oldest first, at most 100 entries, addresses cut at 1 KiB (the list a hold of ← or → shows).
+  `Command::Go(n)` goes n steps back (negative) or forward.
+- **New tags:** commands 33 `HistoryList` and 34 `Go(i32)`; event 24 `HistoryList`.
+- 1.8 changes the event format, but connecting checks only the major version: a 1.7 NEOWEB with a 1.8 engine (a
+  stale `C:\sys\bin` copy) fails with KERR_CORRUPT.
 
 ## Open
 
-- Page events and frames carry no tab id, so a fast tab switch or a popup can mix them up for a moment (WB5
-  review). A tab id and generation on every message is the planned fix.
-- `Select` lists over one event lose rows; long link URLs are cut at about 2 KiB.
+- Nothing open on the format; WB9b's page path through `SURFACE` is described when it lands.

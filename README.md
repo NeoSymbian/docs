@@ -54,6 +54,7 @@ Every stage ID has one owning document; its status lives in that document's `sta
 | A0–A8 | [hardware/audio.md](hardware/audio.md) | Not the kit's A1–A5 |
 | B0–B9 | [hardware/bluetooth.md](hardware/bluetooth.md) | |
 | GN0–GN5 | [hardware/gnss.md](hardware/gnss.md) | |
+| VN0–VN6 | [hardware/venus.md](hardware/venus.md) | Venus hardware video decode |
 | OP0–OP13 | [hardware/devices/fajita.md](hardware/devices/fajita.md) | |
 | TP0–TP9, POWER | [neoui-shell/top-panel.md](neoui-shell/top-panel.md) | POWER = the power menu v2 |
 | SE0–SE7, V0–V3, LG0–LG2 | [neoui-shell/settings.md](neoui-shell/settings.md) | LG = display language (SE5) |
@@ -64,7 +65,7 @@ Every stage ID has one owning document; its status lives in that document's `sta
 | FA0–FA13, FA12b | [apps/files/README.md](apps/files/README.md) | FA12b's plan: [apps/files/video-sync.md](apps/files/video-sync.md) |
 | DT0–DT7 | [apps/datetime.md](apps/datetime.md) | |
 | ST0–ST11, NS01–NS12 | [apps/store.md](apps/store.md) | NS = decisions |
-| WB0–WB7, UI0–UI6 | [apps/browser/README.md](apps/browser/README.md) | |
+| WB0–WB8, UI0–UI6 | [apps/browser/README.md](apps/browser/README.md) | WB7a–f and WB8a–e are sub-stages |
 | DA0–DA6, T1–T12 | [developer-tools/debug-access.md](developer-tools/debug-access.md), [debug-access-roadmap.md](developer-tools/debug-access-roadmap.md) | |
 
 A new stage series takes a prefix that isn't in this table, and adds its row here. Protocol versions and opcodes are
