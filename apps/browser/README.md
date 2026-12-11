@@ -34,6 +34,11 @@ folder.
 | WB8c | Mask icons ✅ (2026-12-08), module-script CORS, the offline cause | done | 2026-12-09 | masks, GitHub (no CORS error), Reddit's inline SVG icons, the No connection cause (DNS / refused / timed out): Pixel 2026-12-09 |
 | WB8d | JIT (Baseline) over local code chunks | open | — | measure the interpreter first |
 | WB8e | Logins: cookie rule, JavaScript switch, certificate and password stores, `set2-app-browser` | active | 2026-12-08 | started |
+| WB9 | A browser for daily use (plan 2026-12-10: wb9-daily.md) | active | 2026-12-10 | WB9a–WB9d below |
+| WB9a | Memory: heap cap 1 GB, heap log, media buffers freed | active | 2026-12-10 | cap 576 MB (the most that maps); heap log not built; budget/eviction next |
+| WB9b | Speed: the JIT on by default if faster, scrolling toward 30 fps, the chrome hides on scroll | done | 2026-12-10 | scroll 38–50 fps on the Pixel; JIT on + switch (owner); webrender `wb9b` |
+| WB9c | Input and tabs: contenteditable, long `<select>`/URLs, tab ids (protocol 1.8), tabs kept, history list | active | 2026-12-10 | tabs, history list, restore checked on the Pixel; contenteditable + long select left |
+| WB9d | Video: 25 fps full screen, the WB7f gate | active | 2026-12-10 | ~23 fps (bandwidth-bound: Venus VN5–6 or NEON next); WB7f gate open |
 | UI0 | The app and its chrome | done | 2026-11-17 | browser#1; 5/5 built; Buttons mode not run on Servo |
 | UI1 | Address, loading, reading | done | 2026-11-17 | browser#2; 3/3 built; the chrome doesn't hide on scroll with Servo |
 | UI2 | Opened pages and Options | done | 2026-11-21 | in WB5c (browser#10); eviction not checked on the phone |
@@ -81,6 +86,7 @@ Every prerequisite is met ([architecture.md](architecture.md#platform-prerequisi
 | [ui.md](ui.md) | The app's spec: decisions B01–B11, the chrome and its rules, Back, memory, the shell calls, storage | active |
 | [ui-screens.md](ui-screens.md) | Phases UI0–UI6 and every canvas board, with its status | active |
 | [wb0-host-proof.md](wb0-host-proof.md) … [wb8-sites.md](wb8-sites.md) | One per stage: scope, gate, result, open items | see the [tracker](#tracker) |
+| [wb9-daily.md](wb9-daily.md) | WB9, a browser for daily use: memory, speed, input and tabs, the end of WB7 (the owner's decisions of 2026-12-09) | active |
 | [wb2-layout-values.md](wb2-layout-values.md) | WB2's appendix: every P.I.P.S. size, offset and constant PIPSPROB measured | reference |
 
 ## Where the code is
