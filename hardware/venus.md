@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Venus: hardware video decode
 
-Part of [Hardware](README.md) · Status: active · Updated: 2026-12-08 · Neighbours: [audio](audio.md), the browser's media (WB7)
+Part of [Hardware](README.md) · Status: active · Updated: 2026-12-09 · Neighbours: [audio](audio.md), the browser's media (WB7)
 
 Started 2026-12-08 (the owner: "Venus in parallel now", beside the browser's WB7).
 Software decode (Files' `neo-format-media`) stays the fallback: it reaches 720p H.264, VP9 720p only at
@@ -10,15 +10,15 @@ Software decode (Files' `neo-format-media`) stays the fallback: it reaches 720p 
 ## What there is
 
 - **Kernel** (branch `vn`): `sdm670_assp/qcom_venus.cpp` powers Venus and loads its firmware through TrustZone
-  (VN1, VN2). HAL `0x4e2c` drives it. Nothing runs at boot.
-- **User side** (neohw branch `vn`): `VENUSD.EXE` (0xE0003005) streams the firmware from `vendor_a` and exits.
-- Neither has run on the phone yet: the [phone test](#the-phone-test) is the next step.
+  (VN1, VN2). It also gives Venus an SMMU context, DMA buffers, its interrupt and register access (VN3, VN4).
+  HAL `0x4e2c` drives it. Nothing runs at boot.
+- **User side** (neohw branch `vn`): `VENUSD.EXE` (0xE0003005) streams the firmware from `vendor_a`, gives the
+  firmware its HFI queues, sends `SYS_INIT` and exits (VN4). The `hfi` crate has the queues and packets.
+- VN3 and VN4 passed on the Pixel on 2026-12-09: `SYS_INIT` done and the firmware's version string ([the VN3–VN4 phone test](#the-vn3vn4-phone-test)).
 
 **What is still missing:**
 - video PLL0 (Fabia): the core clock stays on XO (19.2 MHz) until VN5;
-- an SMMU context for Venus's stream IDs (`qcom_smmu.cpp` has one identity context, for IPA): VN3;
-- a buffer API with physical addresses and cache maintenance (hardware README D1, "device DMA open"): VN4;
-- the HFI queue protocol: VN4;
+- sessions, buffers per session and decoding (VN5): the packets are in `hfi`, VENUSD doesn't use them yet;
 - linear NV12 output (Venus defaults to UBWC): VN5.
 
 ## VN0 facts
@@ -202,45 +202,121 @@ The steps:
 | `load failed (-14)` | another PAS load holds the loader (the ADSP's): run it again once the ADSP is up |
 | a hang after `[venus] gcc:` | a Venus/VIDEO_CC register read stalled: a clock reported on but isn't |
 
-## VN3: an SMMU context for Venus (design)
+## VN3: an SMMU context for Venus (built)
 
 - **Streams:** 0x10a0, 0x10a8, 0x10b0, one stream-match register each. The hypervisor honours only exact
-  matches (C5b, `qcom_smmu.cpp`), so mask 0x8 can't be used. First read what is there: the monitor's `smmu probe`
-  shows whether ABL or the hypervisor already matched them.
+  matches (C5b, `qcom_smmu.cpp`), so mask 0x8 can't be used. The monitor's `smmu` now lists the matches for
+  Venus's streams beside IPA's (`smmu all` lists every valid one): it shows whether ABL or the hypervisor matched
+  them already.
 - **Not identity:** Venus uses 32-bit addresses below `0xe0000000`, and `[0, 0x70800000)` is content-protected.
-  The phone's RAM starts at `0x80000000` and goes past 4 GB. So a real page table, with Venus's window at
-  `0x80000000`–`0xdfffffff` (1.5 GB), 4 KB pages.
-- **Code:** `qcom_smmu.cpp` grows from one context to a few: `Smmu_Attach(streams[], n)` → a context bank with
-  its own stage-1 tables (the level-0 start that worked for IPA, T0SZ 16), `Smmu_Map(ctx, iova, phys, size)` /
-  `Smmu_Unmap` with TLBIVA + sync. IPA keeps its identity context.
-- **Fault logging:** the context's FSR/FAR in `venus` state and the monitor, as IPA's.
-- **Risk:** the hypervisor may own these streams (secure video uses neighbouring stream IDs). If SMR writes are
-  ignored, look at what ABL leaves, before anything else.
+  So a real page table, with Venus's window at `0x80000000`–`0xdfffffff` (1.5 GB), 4 KB pages. The window's IOVAs
+  are not physical addresses (the kernel's RAM is below 4 GB too: `TPhysAddr` is 32 bits).
+- **Code** (`qcom_smmu.cpp`): `Smmu_Attach(streams, n)` takes a free bank and gives it its own stage-1 table,
+  programmed like IPA's identity context (level-0 start, T0SZ 16, the same TCR2/MAIR, faults reported, not
+  interrupting). Then each stream gets an exact SMR match. `Smmu_Map(ctx, iova, phys, size)` writes 4 KB pages; it
+  makes level-3 tables when it needs them, one per 2 MB. `Smmu_Unmap` clears them, then invalidates with TLBIVA
+  (TLBIALL past 64 pages) and a sync. IPA, Wi-Fi and audio keep the identity context. The SMR scan and its writes
+  are shared and run under a lock.
+- **Fault logging:** `Smmu_CtxFault` reads the bank's FSR/FAR/FSYNR. The `venus` device line and the monitor's
+  `venus` show them when FSR isn't 0.
+- **Risk:** the hypervisor may own these streams (secure video uses neighbouring stream IDs). If an SMR is taken,
+  `Smmu_Attach` logs `[smmu] attach: stream 10a0 -> -14` and VENUSD's alloc fails.
 
-## VN4: buffers and the HFI driver (design)
+## VN4: buffers and the HFI driver (built)
 
-**Kernel: buffers.** A shared chunk per buffer (`Kern::ChunkCreate` + `Kern::ChunkCommitContiguous`), mapped
-into VENUSD (`Kern::MakeHandleAndOpen`), and into Venus's SMMU window. HAL ops on `0x4e2c`:
-- alloc `{size, cached}` → `{handle, iova}`;
-- free;
-- sync `{handle, offset, len, direction}` → `Cache::SyncMemoryBeforeDmaWrite` / `AfterDmaRead`.
+**Kernel: buffers** (HAL `0x4e2c`, the Io as for VN1):
 
-The HFI queues and the SFR are uncached (a 1 MB `SHARED_QSIZE` block at a fixed IOVA). Bitstream and frame
-buffers are cached, with syncs.
+| Op | What |
+|---|---|
+| 6 | alloc: `len` bytes, `segment` bit 0 = cached. Returns `{handle, IOVA, size}`. |
+| 7 | free the buffer at IOVA `offset` |
+| 8 | sync `len` bytes at IOVA `offset` of a cached buffer. `segment` is the direction: 0 = the CPU wrote, Venus reads; 1 = Venus will write; 2 = Venus wrote, the CPU reads. |
+| 9 | wait: `a2` = a `TRequestStatus`, completed with the interrupt status bits (A2H `0x4`, watchdog `0x10`) |
+| 10 | cancel the wait (`KErrCancel`) |
+| 11, 12 | read or write the Venus register at `offset` (below `0xff000`), while Venus is powered |
 
-**Kernel: the interrupt.** SPI 174 → an ISR that reads and clears `WRAPPER_INTR_STATUS`/`CLEAR` (A2H bit 2,
-watchdog bit 4) and completes VENUSD's waiting `TRequestStatus` (a wait/cancel op, as CellLink's).
+- **Alloc:** a shared chunk per buffer, uncached or cached. `Kern::ChunkCreate` + `ChunkCommitContiguous`, zeroed;
+  the handle goes into the caller's process; then mapped into Venus's window. IOVAs are first fit, so the first
+  buffer (the queues) gets `0x80000000`. The first alloc attaches the SMMU context.
+- **Free:** unmapped first; the pages go when VENUSD's handle closes too.
+- **Stop:** op 4 ends a wait with `KErrAbort` and frees every buffer, so a second VENUSD run starts clean.
 
-**User side: `VENUSD.EXE`** (0xE0003005) becomes the driver, on host-tested crates:
-- `crates/hfi` (no_std, Apache): the queue table header and three queue headers (cmd, msg, debug; Linux's
-  layout), ring read/write, HFI 4xx packets (`SYS_INIT`, properties, session init, buffers, empty/fill buffer
-  done), all host-tested;
-- the boot: queue table → `UC_REGION_ADDR`/`SIZE`, `SCIACMDARG2` = the table's IOVA, `SCIACMDARG1` = 1,
-  `SFR_ADDR`, `VIDC_CTRL_INIT` = 1, poll `SCIACMDARG0` (error 4 = bad UC_REGION), then `SYS_INIT`;
-- a NeoVideo server (`video-ipc`, a later crate) for VN6's `VideoDecode` in `neo-format-media`.
+**Kernel: the interrupt.** SPI 174 (INTID 206) is bound at the first wait. The ISR reads `WRAPPER_INTR_STATUS`,
+clears it (`CPU_CS_A2HSOFTINTCLR`, `WRAPPER_INTR_CLEAR`, as Linux `venus_isr`), gathers the bits and masks the line.
+A DFC completes the waiting request; the next wait unmasks the line, so a stuck line can't storm.
 
-VN5 adds the PLL, rates from the load (sdm845's table: 244800 macroblocks/s → 100 MHz for 1080p30), the per-session
-bandwidth, CX, and linear NV12.
+**User side:**
+- `crates/hfi` (no_std, Apache, host-tested) has:
+  - the shared memory's layout: the queue table, the cmd/msg/debug queue headers and rings, the SFR;
+  - ring reads and writes with Linux's `rx_req`/`tx_req` rules;
+  - HFI 4xx command packets (`SYS_INIT`, properties, session init and commands, set buffers, empty/fill buffer);
+  - message parsing (`SYS_INIT` done, property info, debug, events, session replies, empty/fill buffer done).
+- `VENUSD.EXE`, after the firmware load:
+  1. a 3 MB uncached buffer for the table, the rings and the SFR;
+  2. `UC_REGION_ADDR`/`SIZE`, `SCIACMDARG2` = the table's IOVA, `SCIACMDARG1` = 1 and `SFR_ADDR`;
+  3. `WRAPPER_INTR_MASK` = A2HVCODEC (bit 3, so the CPU's and the watchdog's interrupts are open), then
+     `VIDC_CTRL_INIT` = 1;
+  4. a poll of `SCIACMDARG0` for 200 ms (`& 0xfe == 4`: bad UC_REGION);
+  5. `SYS_INIT`, the image version, the debug level (errors and fatal) and a doorbell (`CPU_IC_SOFTINT` bit 15)
+     when the cmd queue asks for one;
+  6. it waits on the interrupt (polling the queues every 500 ms as well) and logs `SYS_INIT done`, the firmware
+     string, the firmware's debug lines and the SFR.
+
+**Found while building (Linux `hfi_venus.c`, `core.c`):**
+- `SHARED_QSIZE` is **3 MB**, not 1 MB: each ring is 800 KB (1024-byte packets × 50 × 16 clients). The uncached
+  region also covers the SFR, at +`0x259000`.
+- sdm845 v2 has no register presets (`reg_tbl`): `venus_run` writes only the queue registers.
+- On v4 the interrupt mask is just A2HVCODEC.
+- Linux also turns on codec power collapse (`SYS_CODEC_POWER_PLANE_CTRL`) at init. VENUSD doesn't yet, so the
+  firmware stays awake.
+
+VN5 adds:
+- the PLL, and rates from the load (sdm845's table: 244800 macroblocks/s → 100 MHz for 1080p30);
+- the per-session bandwidth and the CX vote;
+- linear NV12;
+- a NeoVideo server (`video-ipc`) for VN6's `VideoDecode`.
+
+## The VN3–VN4 phone test
+
+**Passed on 2026-12-09** (the wb9b RAM image: kernel `vn` `c0f47d49`, neohw `vn` `e366877`):
+- `smmu all` before VENUSD: 10 valid SMRs, none for 0x10a0/0x10a8/0x10b0, so ABL left Venus's streams free.
+- VENUSD: firmware loaded, authenticated and started in 682 ms; `[smmu] context 0 (bank 45, table 82775000): 3 streams
+  from 10a0, SMR 67..65`; queues at iova 0x80000000; `ctrl init: status 0x40000001 after 55 ms`;
+  **`SYS_INIT done: error 0x0, 81 properties, 15 ms`**; `firmware: 14:VIDEO.VE.5.2-00074-PROD-1`; 2 interrupts.
+- A second VENUSD run (the firmware already up): the same, `SYS_INIT done` in 17 ms.
+- `venus` after the first run: step 2, 1 buffer (3072 KB), 2 interrupts, and one SMMU fault record `fsr 00000400 far
+  20305620 fsynr 00080116`. FSR 0x400 sets no fault bit (only the format field), and FAR is outside Venus's window, so
+  it's likely a stale record. VN5 checks it with real decode traffic.
+
+The steps, for the next image: RAM-boot it and wait for `[hwhub] adsp: running`.
+
+1. **The SMMU first:** `phone.py --device 0x1100000 cmd smmu`. Read off what ABL left:
+   - no SMR line for 0x10a0/0x10a8/0x10b0: they're free, and VN3 can take them;
+   - an SMR line for one of them: someone matched it already. Note its type and context bank, then run `smmu all`.
+2. `phone.py --device 0x1100000 sh venusd`.
+3. **Expected:**
+   ```
+   [venus] running: …                                   (VN1-VN2, as before)
+   [smmu] context 0 (bank N, table …): 3 streams from 10a0, SMR a..b; smr 800010a0 s2cr 0000000N sctlr 00000027
+   [venusd] queues at iova 0x80000000 (3072 KB), sfr at +0x259000
+   [venusd] ctrl init: status 0x00000001 after … ms
+   [venusd] SYS_INIT done: error 0x0, N properties, … ms
+   [venusd] firmware: 14:VIDEO.VE.5.2-00074-PROD-1 …
+   [venusd] hfi: init true version true; N interrupts (a2h N), ctrl status …
+   ```
+4. `phone.py --device 0x1100000 cmd venus`. It shows the step, the interrupt status, the buffers (1, 3072 KB), the
+   interrupt counts and an SMMU fault, if there was one.
+
+**How failures look:**
+
+| Log | Meaning |
+|---|---|
+| `[smmu] attach: stream 10a0 -> -14` | an SMR already covers the stream (ABL or the hypervisor): see `smmu all` |
+| `ctrl init: status 0x00000000` and a timeout | the firmware never started its control loop. Look at `venus` for an SMMU fault (the queue table unreadable) |
+| `the firmware refused UC_REGION` | the region's address or size is wrong for this firmware |
+| `ctrl init` fine, then `init false`, `0 interrupts` | `SYS_INIT` not read: the doorbell, or the firmware faults on the cmd ring. The SFR line and `venus`'s FSR/FAR say which. |
+| replies but `0 interrupts` | SPI 174 doesn't arrive: the GIC line or the wrapper mask |
+| `venus: … smmu fault fsr … far …` | Venus touched an unmapped IOVA (FAR) |
 
 ## Stages
 
@@ -250,8 +326,8 @@ bandwidth, CX, and linear NV12.
 | VN0 | Facts: TrustZone PAS id, `venus.mdt` on `vendor_a`, DTB clocks, GDSCs, SMMU stream IDs, the Linux driver's bring-up order | done | 2026-12-08 | PAS 9; `venus.mdt` + `b00`–`b04` (VIDEO.VE.5.2, relocatable, 5 MB); streams 0x10a0/0x10a8/0x10b0 (VN0 facts below) |
 | VN1 | Firmware load through `qcom_pas.cpp` + ext4ro; Venus out of reset | done | 2026-12-08 | kernel `vn` (`qcom_venus.cpp`, HAL 0x4e2c), neohw `vn` (VENUSD.EXE); on the Pixel: 890 KB authenticated and started in 689 ms |
 | VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | done | 2026-12-08 | venus + vcodec0 GDSCs, XO core clock, MM3/MM2; on the Pixel after the HW-gated branch fix (`e44968df`) |
-| VN3 | An SMMU context for Venus | open | — | designed (VN3 below) |
-| VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | open | — | designed (VN4 below); the EXE is VENUSD (0xE0003005) |
+| VN3 | An SMMU context for Venus | done | 2026-12-09 | kernel `vn` (`Smmu_Attach`/`Map`/`Unmap`, streams 0x10a0/0x10a8/0x10b0 on bank 45, window 0x80000000–0xdfffffff): Pixel 2026-12-09 |
+| VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | done | 2026-12-09 | HAL 0x4e2c ops 6–12, SPI 174; neohw `crates/hfi` + VENUSD: `SYS_INIT done`, firmware `VIDEO.VE.5.2-00074-PROD-1` on the Pixel 2026-12-09 |
 | VN5 | H.264 and VP9 decode to linear NV12; 1080p30 on the Pixel | open | — | |
 | VN6 | A `VideoDecode` implementation in `neo-format-media`: the browser and Files pick Venus, with software as the fallback | open | — | |
 <!-- /stages -->
@@ -260,6 +336,7 @@ bandwidth, CX, and linear NV12.
 
 - TrustZone may refuse PAS 9 or `mem_protect_video_var`; the phone test shows both.
 - The hypervisor may refuse Venus's stream matches (VN3); IPA needed exact matches.
+- Shared kernel chunks (VN4's buffers) haven't been used on this kernel before.
 - Venus's power and clock order is strict. Linux's `venus` driver (`core.c`, `pm_helpers.c`) is the reference for
   facts only, not for code: it is GPL-2.0.
 - The kernel has one PAS loader, shared with HWHUB's ADSP and IPA loads.

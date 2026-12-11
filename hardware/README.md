@@ -23,6 +23,7 @@ The hub for everything that drives the phone's hardware. Target: **Pixel 3a XL (
 | [gnss-research.md](gnss-research.md) | Why the satellites show no signal yet, and the first-fix plan | research |
 | [venus.md](venus.md) | Venus: hardware video decode (VN0–VN6) for the browser and Files | active |
 | [bluetooth.md](bluetooth.md) | Bluetooth: the Rust host stack and the 2010 facade | plan |
+| [venus.md](venus.md) | Venus: hardware video decode (VN0–VN6) for the browser and Files | active |
 | [battery.md](battery.md) | PM660 battery telemetry, its history, the charger watchdog | done |
 | [devices/README.md](devices/README.md) | The phones NeoSymbian runs on and could go to next | reference |
 | [devices/fajita.md](devices/fajita.md) | The OnePlus 6T (SDM845) port | active |
