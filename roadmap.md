@@ -231,8 +231,8 @@ board below, so check the board when they differ.
 | C11 | VoLTE (stretch) | ⬜ open | — | go/no-go after C10 | [hardware/modem](hardware/modem.md) |
 | C12 | Persistence, power, compatibility | ⬜ open | — | G4 EFS writes need the owner's OK; suspend (H3) | [hardware/modem](hardware/modem.md) |
 | VN0 | Facts: TrustZone PAS id, `venus.mdt` on `vendor_a`, DTB clocks, GDSCs, SMMU stream IDs, the Linux driver's bring-up order | ✅ done | 2026-12-08 | PAS 9; `venus.mdt` + `b00`–`b04` (VIDEO.VE.5.2, relocatable, 5 MB); streams 0x10a0/0x10a8/0x10b0 (VN0 facts below) | [hardware/venus](hardware/venus.md) |
-| VN1 | Firmware load through `qcom_pas.cpp` + ext4ro; Venus out of reset | 🔵 active | 2026-12-08 | built: kernel `vn` (`qcom_venus.cpp`, HAL 0x4e2c), neohw `vn` (VENUSD.EXE); next: the phone test (below) | [hardware/venus](hardware/venus.md) |
-| VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | 🔵 active | 2026-12-08 | built with VN1 (venus + vcodec0 GDSCs, XO core clock, MM3/MM2); next: the phone test | [hardware/venus](hardware/venus.md) |
+| VN1 | Firmware load through `qcom_pas.cpp` + ext4ro; Venus out of reset | ✅ done | 2026-12-08 | kernel `vn` (`qcom_venus.cpp`, HAL 0x4e2c), neohw `vn` (VENUSD.EXE); on the Pixel: 890 KB authenticated and started in 689 ms | [hardware/venus](hardware/venus.md) |
+| VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | ✅ done | 2026-12-08 | venus + vcodec0 GDSCs, XO core clock, MM3/MM2; on the Pixel after the HW-gated branch fix (`e44968df`) | [hardware/venus](hardware/venus.md) |
 | VN3 | An SMMU context for Venus | ✅ done | 2026-12-09 | kernel `vn` (`Smmu_Attach`/`Map`/`Unmap`, streams 0x10a0/0x10a8/0x10b0 on bank 45, window 0x80000000–0xdfffffff): Pixel 2026-12-09 | [hardware/venus](hardware/venus.md) |
 | VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | ✅ done | 2026-12-09 | HAL 0x4e2c ops 6–12, SPI 174; neohw `crates/hfi` + VENUSD: `SYS_INIT done`, firmware `VIDEO.VE.5.2-00074-PROD-1` on the Pixel 2026-12-09 | [hardware/venus](hardware/venus.md) |
 | VN5 | H.264 and VP9 decode to linear NV12; 1080p30 on the Pixel | ⬜ open | — |  | [hardware/venus](hardware/venus.md) |
@@ -333,15 +333,32 @@ board below, so check the board when they differ.
 | WB3 | SpiderMonkey, interpreter only (JSSHELL.EXE) | ✅ done | 2026-11-19 | browser#7, mozjs#1; jssuite 9 ok on the Pixel | [apps/browser/](apps/browser/README.md) |
 | WB4 | Servo in the Browser app (engine NEOWEBE) | ✅ done | 2026-11-20 | browser#8, build#40, kernel#31, ossrv#3, mozjs#2 | [apps/browser/](apps/browser/README.md) |
 | WB5 | Input and chrome; scrolling 15–18 fps | ✅ done | 2026-11-21 | browser#10 #11, ossrv#5, servo#1, webrender#1, build#47, docs#52 #53 | [apps/browser/](apps/browser/README.md) |
-| WB6 | Certificates, cookies, logins, Wi-Fi portals | 🔵 active | 2026-11-22 | UI5 done (browser#13); certificate store, cookie rule, passwords open | [apps/browser/](apps/browser/README.md) |
-| WB7 | Media: video and sound | ⬜ open | — | not started; UI6 waits for it | [apps/browser/](apps/browser/README.md) |
+| WB6 | Certificates, cookies, logins, Wi-Fi portals | 🔵 active | 2026-12-05 | UI5 done (browser#13); site storage on C: (W6: servo#3, browser#21); the rest moved to WB8e | [apps/browser/](apps/browser/README.md) |
+| WB7 | Media: video and sound, MSE, full screen (plan 2026-12-08: wb7-media.md) | 🔵 active | 2026-12-08 | WB7a–WB7f below | [apps/browser/](apps/browser/README.md) |
+| WB7a | servo-media backend `std/media-neo` over Files' decoders and NeoAudio | 🔵 active | 2026-12-08 | servo `wb7`: the `media-embedder` hook | [apps/browser/](apps/browser/README.md) |
+| WB7b | MSE: MediaSource, SourceBuffer in the Servo fork | 🔵 active | 2026-12-08 | the MSE contract fixed (servo `wb7`) | [apps/browser/](apps/browser/README.md) |
+| WB7c | Full-screen video `br2-video` (= UI6), protocol 1.7, the direct frame path | ✅ done | 2026-12-09 | the direct path into NEOWEB's surface (protocol 1.7, browser `wb7` `c4e4adc`): on the Pixel 2026-12-09 | [apps/browser/](apps/browser/README.md) |
+| WB7d | A/V sync and speed (video-sync.md's rules, threaded H.264, boost) | 🔵 active | 2026-12-09 | timed NeoAudio clock, the non-reference skip, 10 s stats; 720p full screen 15–23 fps (goal 25) | [apps/browser/](apps/browser/README.md) |
+| WB7e | Platform: P.I.P.S. high-res timeouts, cacheable framebuffer, NeoAudio stereo + timed position, NEOWEBE caps, the lingering engine | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
+| WB7f | The gate: direct files + YouTube with sound, full screen, soak | ⬜ open | — |  | [apps/browser/](apps/browser/README.md) |
+| WB8 | The chosen sites work (wb8-sites.md) | 🔵 active | 2026-12-08 | WB8a–WB8e below | [apps/browser/](apps/browser/README.md) |
+| WB8a | Intl (ICU en/hy/ru) | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
+| WB8b | DOM prefs and a mobile user agent | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
+| WB8c | Mask icons ✅ (2026-12-08), module-script CORS, the offline cause | ✅ done | 2026-12-09 | masks, GitHub (no CORS error), Reddit's inline SVG icons, the No connection cause (DNS / refused / timed out): Pixel 2026-12-09 | [apps/browser/](apps/browser/README.md) |
+| WB8d | JIT (Baseline) over local code chunks | ⬜ open | — | measure the interpreter first | [apps/browser/](apps/browser/README.md) |
+| WB8e | Logins: cookie rule, JavaScript switch, certificate and password stores, `set2-app-browser` | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
+| WB9 | A browser for daily use (plan 2026-12-10: wb9-daily.md) | 🔵 active | 2026-12-10 | WB9a–WB9d below | [apps/browser/](apps/browser/README.md) |
+| WB9a | Memory: heap cap 1 GB, heap log, media buffers freed | 🔵 active | 2026-12-10 | cap 576 MB (the most that maps); heap log not built; budget/eviction next | [apps/browser/](apps/browser/README.md) |
+| WB9b | Speed: the JIT on by default if faster, scrolling toward 30 fps, the chrome hides on scroll | ✅ done | 2026-12-10 | scroll 38–50 fps on the Pixel; JIT on + switch (owner); webrender `wb9b` | [apps/browser/](apps/browser/README.md) |
+| WB9c | Input and tabs: contenteditable, long `<select>`/URLs, tab ids (protocol 1.8), tabs kept, history list | 🔵 active | 2026-12-10 | tabs, history list, restore checked on the Pixel; contenteditable + long select left | [apps/browser/](apps/browser/README.md) |
+| WB9d | Video: 25 fps full screen, the WB7f gate | 🔵 active | 2026-12-10 | ~23 fps (bandwidth-bound: Venus VN5–6 or NEON next); WB7f gate open | [apps/browser/](apps/browser/README.md) |
 | UI0 | The app and its chrome | ✅ done | 2026-11-17 | browser#1; 5/5 built; Buttons mode not run on Servo | [apps/browser/](apps/browser/README.md) |
 | UI1 | Address, loading, reading | ✅ done | 2026-11-17 | browser#2; 3/3 built; the chrome doesn't hide on scroll with Servo | [apps/browser/](apps/browser/README.md) |
 | UI2 | Opened pages and Options | ✅ done | 2026-11-21 | in WB5c (browser#10); eviction not checked on the phone | [apps/browser/](apps/browser/README.md) |
 | UI3 | Forms and dialogs | ✅ done | 2026-11-21 | in WB5a (browser#10); all 5 work on Servo | [apps/browser/](apps/browser/README.md) |
 | UI4 | Library and settings | 🔵 active | 2026-11-21 | 6/7 built (browser#10); `set2-app-browser` not re-checked since the Settings app's Apps pages (SE4a) | [apps/browser/](apps/browser/README.md) |
 | UI5 | Safety and errors | ✅ done | 2026-11-22 | browser#13, servo and neoui `ui5` branches; 4/4 on Servo on the Pixel | [apps/browser/](apps/browser/README.md) |
-| UI6 | Media | ⬜ open | — | with WB7 | [apps/browser/](apps/browser/README.md) |
+| UI6 | Media (`br2-video`) | 🔵 active | 2026-12-08 | = WB7c; 1/1 built, Pixel-tested 2026-12-09 | [apps/browser/](apps/browser/README.md) |
 | DT0 | Move Clock into the datetime repo | ✅ done | 2026-11-26 | NEOCLOCK 0xE0008001; neoui dropped `apps/clock` (datetime#1, neoui#59) | [apps/datetime](apps/datetime.md) |
 | DT1 | DTSRV for alarms and timers | ✅ done | 2026-11-26 | protocol 1.19 service, stores, plan, cards; Pixel: alarm rang, came back after reboot | [apps/datetime](apps/datetime.md) |
 | DT2 | Clock v2 | ✅ done | 2026-11-26 | every non-Proposed `clk2-*` board (23 snapshots); Ringing with a NeoAudio tone | [apps/datetime](apps/datetime.md) |

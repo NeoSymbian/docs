@@ -21,5 +21,5 @@ Merged in browser#8, build#40, kernel#31, ossrv#3 and mozjs#2. The heap crash th
 - **On the Pixel:** local pages render in about 8 s and Wikipedia over https in about 30 s; touch scrolling works.
 - **Open after WB4:**
   - 🟡 scrolling at about 10 fps: 15–18 fps since [WB5](wb5-input-chrome.md), 30 fps still open;
-  - ⬜ CSS mask icons render black;
+  - ✅ CSS mask icons render black: fixed in [WB8c](wb8-sites.md#wb8c-css-masks-done-2026-12-08);
   - ⬜ GitHub's module scripts fail their CORS check.

@@ -21,6 +21,7 @@ The hub for everything that drives the phone's hardware. Target: **Pixel 3a XL (
 | [wifi.md](wifi.md) | WCN3990 Wi-Fi: firmware, copy engines, WPA2, NEONET (IP), ESOCK over NeoNet | done |
 | [gnss.md](gnss.md) | GNSS: GNSSD.EXE, QMI LOC, XTRA over Wi-Fi | active (paused before a first fix) |
 | [gnss-research.md](gnss-research.md) | Why the satellites show no signal yet, and the first-fix plan | research |
+| [venus.md](venus.md) | Venus: hardware video decode (VN0–VN6) for the browser and Files | active |
 | [bluetooth.md](bluetooth.md) | Bluetooth: the Rust host stack and the 2010 facade | plan |
 | [venus.md](venus.md) | Venus: hardware video decode (VN0–VN6) for the browser and Files | active |
 | [battery.md](battery.md) | PM660 battery telemetry, its history, the charger watchdog | done |

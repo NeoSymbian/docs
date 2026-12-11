@@ -34,14 +34,14 @@ Board names below are the canvas's file names; open the page and find the board 
 | B01 | **The header is the address bar:** the security icon + domain (path hidden), ☆ bookmark, and ⟳ reload (✕ stop while loading). No app name | `br2-spec-chrome`, `br2-footer-states` |
 | B02 | Header and footer **hide while scrolling down**, show on scroll up | `br2-reading` |
 | B03 | **Opened pages is a full-screen grid**; up to 6 pages stay loaded | `br2-tabs` |
-| B04 | **Options** (the 4-squares `g-apps` icon) opens a full-width bottom panel of icon tiles: Page (New tab, Find in page, Share, Copy link, Desktop site) and Pages (Bookmarks, History, Downloads, Settings) | `br2-menu` |
+| B04 | **Options** (the 4-squares `g-apps` icon) opens a full-width bottom panel of icon tiles: Page (New tab, Find in page, Share, Copy link, Desktop site, Shortcut) and Pages (Bookmarks, History, Downloads, Settings) | `br2-menu` |
 | B05 | The full screen set, each with its engine stage | `br2-spec-screens` |
 | B06 | **Start page:** search field, Shortcuts (4 × 2, editable), Recently visited | `br2-start` |
 | B07 | **The footer has five icons:** ← → Search, Opened pages (with the count), Options. They are actions, not tabs (no pill) | `br2-footer-states` |
 | B08 | **The UI comes first, on a stand-in engine.** NEOWEB and all its screens are built now, in parallel with WB2–WB4; Servo replaces the stand-in at WB4 | — |
 | B09 | **The default search engine is DuckDuckGo**; it can be changed in Settings | `br2-settings` |
 | B10 | **Certificate errors:** a Settings switch allows "Open the site anyway (unsafe)". It is **off by default**, so the error page offers only Back to safety | `br2-cert-error`, `br2-settings` |
-| B11 | **Passwords:** the Save password sheet is built now; storing passwords waits for a secure store (WB6 or later). Until then, a sign-in keeps its cookies only | `br2-login-save` |
+| B11 | **Passwords:** the Save password sheet is built now; storing passwords waits for a secure store (WB6 or later). Until then, a sign-in keeps its cookies only. **2026-12-09:** Save is on with the engine's data-caged store, not encrypted yet ([wb8-sites.md](wb8-sites.md) WB8e) | `br2-login-save` |
 
 B01–B07 were the owner's decisions of 2026-11-17 on the canvas; B08–B11 were the owner's answers the same day.
 
@@ -183,6 +183,9 @@ All of this comes from `br2-spec-chrome`; 1 dp = 1 px on the 360 × 720 boards.
   (`QUIT_GRACE_MS`).
   - On Quit, NEOWEB saves its tab list.
   - Next time it loads only the current tab, with the same NOTE.
+- **Media in tabs** (2026-12-09): a closed tab's media stops (NEOWEB pauses it, and the engine stops a closed page's
+  players). A tab you leave pauses its media unless Settings › Content › **Play in background tabs** is on (off by
+  default). NEOWEB hidden pauses it either way.
 - **Measured page sizes:** 37–210 MiB per page in WB0. Six large pages would pass the 1 GiB kill line, hence the
   budget.
 
@@ -217,9 +220,9 @@ From `br2-spec-shell`; the calls are in `neoui-proto/src/ipc.rs`, protocol 1.9.
 | What | Where |
 |---|---|
 | Cookies, cache, local storage | `C:\private\<NEOWEB SID>\` ([architecture.md](architecture.md)) |
-| Bookmarks, history, the tab list (session), settings, shortcuts | The same folder |
+| Bookmarks, history, the tab list (session), settings, shortcuts, recent uploads | The same folder (`shortcuts.txt`: the board's eight until the first edit; `uploads.txt`: the last 8 paths) |
 | Downloads | `C:\Data\Downloads`; Open hands the file to Files |
-| Passwords | Not stored until a secure store exists (B11) |
+| Passwords | NEOWEBE's `C:\private\e0007008\passwords`, only the engine reads it; not encrypted yet (B11) |
 | `neo:` pages | start, the errors (certificate, network, crashed), served by `load_web_resource` |
 
 ## When Servo arrives (marked 2026-11-21)
@@ -241,6 +244,6 @@ From `br2-spec-shell`; the calls are in `neoui-proto/src/ipc.rs`, protocol 1.9.
   script; no Servo patch was needed for them. The selection handles are approximate.
 - 🟡 **Downloads folder:** downloads land in `C:\Data\Downloads`, but the shade's Open starts Files on its home page:
   Files has no page yet that shows a file another app opens it with.
-- ⬜ **Secure store:** a secure store for passwords (B11), shared with Wi-Fi keys later (WB6).
+- ⬜ **Secure store:** encryption of the password store (B11; the data-caged store is on since 2026-12-09), shared with Wi-Fi keys later.
 - ⬜ **Session on Quit:** NEOWEB doesn't save its tab list on Quit yet (Pages, memory and eviction, above).
 - ⬜ **History list:** long-press on ← or → doesn't show the history list yet.
