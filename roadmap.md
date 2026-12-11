@@ -342,16 +342,17 @@ board below, so check the board when they differ.
 | WB7e | Platform: P.I.P.S. high-res timeouts, cacheable framebuffer, NeoAudio stereo + timed position, NEOWEBE caps, the lingering engine | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
 | WB7f | The gate: direct files + YouTube with sound, full screen, soak | ⬜ open | — |  | [apps/browser/](apps/browser/README.md) |
 | WB8 | The chosen sites work (wb8-sites.md) | 🔵 active | 2026-12-08 | WB8a–WB8e below | [apps/browser/](apps/browser/README.md) |
-| WB8a | Intl (ICU en/hy/ru) | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
-| WB8b | DOM prefs and a mobile user agent | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
+| WB8a | Intl (ICU en/hy/ru) | ✅ done | 2026-12-11 | on browser main (browser#22, mozjs `wb8a`); in the wb7-int Pixel image 2026-12-08 | [apps/browser/](apps/browser/README.md) |
+| WB8b | DOM prefs and a mobile user agent | ✅ done | 2026-12-11 | IntersectionObserver, FontFace, viewport meta, visualViewport, columns and the mobile UA on in `std/webengine` (browser#22); Web Animations and container queries stay off | [apps/browser/](apps/browser/README.md) |
 | WB8c | Mask icons ✅ (2026-12-08), module-script CORS, the offline cause | ✅ done | 2026-12-09 | masks, GitHub (no CORS error), Reddit's inline SVG icons, the No connection cause (DNS / refused / timed out): Pixel 2026-12-09 | [apps/browser/](apps/browser/README.md) |
-| WB8d | JIT (Baseline) over local code chunks | ⬜ open | — | measure the interpreter first | [apps/browser/](apps/browser/README.md) |
+| WB8d | JIT (Baseline) over local code chunks | ✅ done | 2026-12-10 | Baseline on by default with a switch (WB9b); the cross-core flush, Ion and wasm moved to WB10c/i/j | [apps/browser/](apps/browser/README.md) |
 | WB8e | Logins: cookie rule, JavaScript switch, certificate and password stores, `set2-app-browser` | 🔵 active | 2026-12-08 | started | [apps/browser/](apps/browser/README.md) |
 | WB9 | A browser for daily use (plan 2026-12-10: wb9-daily.md) | 🔵 active | 2026-12-10 | WB9a–WB9d below | [apps/browser/](apps/browser/README.md) |
 | WB9a | Memory: heap cap 1 GB, heap log, media buffers freed | 🔵 active | 2026-12-10 | cap 576 MB (the most that maps); heap log not built; budget/eviction next | [apps/browser/](apps/browser/README.md) |
 | WB9b | Speed: the JIT on by default if faster, scrolling toward 30 fps, the chrome hides on scroll | ✅ done | 2026-12-10 | scroll 38–50 fps on the Pixel; JIT on + switch (owner); webrender `wb9b` | [apps/browser/](apps/browser/README.md) |
 | WB9c | Input and tabs: contenteditable, long `<select>`/URLs, tab ids (protocol 1.8), tabs kept, history list | 🔵 active | 2026-12-10 | tabs, history list, restore checked on the Pixel; contenteditable + long select left | [apps/browser/](apps/browser/README.md) |
 | WB9d | Video: 25 fps full screen, the WB7f gate | 🔵 active | 2026-12-10 | ~23 fps (bandwidth-bound: Venus VN5–6 or NEON next); WB7f gate open | [apps/browser/](apps/browser/README.md) |
+| WB10 | The remaining parts (plan 2026-12-12: wb10-round.md): memory, logins, load speed, video, Ion, wasm, extras | 🔵 active | 2026-12-12 | WB10a–WB10k in wb10-round.md | [apps/browser/](apps/browser/README.md) |
 | UI0 | The app and its chrome | ✅ done | 2026-11-17 | browser#1; 5/5 built; Buttons mode not run on Servo | [apps/browser/](apps/browser/README.md) |
 | UI1 | Address, loading, reading | ✅ done | 2026-11-17 | browser#2; 3/3 built; the chrome doesn't hide on scroll with Servo | [apps/browser/](apps/browser/README.md) |
 | UI2 | Opened pages and Options | ✅ done | 2026-11-21 | in WB5c (browser#10); eviction not checked on the phone | [apps/browser/](apps/browser/README.md) |
@@ -359,6 +360,17 @@ board below, so check the board when they differ.
 | UI4 | Library and settings | 🔵 active | 2026-11-21 | 6/7 built (browser#10); `set2-app-browser` not re-checked since the Settings app's Apps pages (SE4a) | [apps/browser/](apps/browser/README.md) |
 | UI5 | Safety and errors | ✅ done | 2026-11-22 | browser#13, servo and neoui `ui5` branches; 4/4 on Servo on the Pixel | [apps/browser/](apps/browser/README.md) |
 | UI6 | Media (`br2-video`) | 🔵 active | 2026-12-08 | = WB7c; 1/1 built, Pixel-tested 2026-12-09 | [apps/browser/](apps/browser/README.md) |
+| WB10a | Owed checks: the controls after a full-screen video ends, contenteditable's keyboard, a 300-option `<select>`, the long one-engine session | ⬜ open | — | wave 1, image `wb9m` | [apps/browser/wb10-round](apps/browser/wb10-round.md) |
+| WB10b | Memory: a heap line every 30 s, heap pressure → tab eviction (protocol 1.10), the heap cap at 1 GB (kernel address space) | ⬜ open | — | wave 1 | [apps/browser/wb10-round](apps/browser/wb10-round.md) |
+| WB10c | The JIT's code flush reaches every core (WB8d's left item) | ⬜ open | — | wave 1 | [apps/browser/wb10-round](apps/browser/wb10-round.md) |
+| WB10d | Logins: per-tab JavaScript switch and cookie rule applied, GitHub (+ Google) sign-in kept across restarts, `set2-app-browser` | ⬜ open | — | wave 2 | [apps/browser/wb10-round](apps/browser/wb10-round.md) |
+| WB10e | `KEYSTORE.EXE`: sealed passwords and Wi-Fi keys | ⬜ open | — | wave 2 | [apps/browser/wb10-round](apps/browser/wb10-round.md) |
+| WB10f | Page loads under 10 s: timing per phase first, then the biggest costs | ⬜ open | — | wave 2 | [apps/browser/wb10-round](apps/browser/wb10-round.md) |
+| WB10g | A NEON YUV → RGB converter in `neo-format-media` (browser and Files) | ⬜ open | — | wave 3 | [apps/browser/wb10-round](apps/browser/wb10-round.md) |
+| WB10h | Venus VN5–VN6: hardware H.264/VP9 decode (hardware/venus.md) | ⬜ open | — | wave 3, parallel | [apps/browser/wb10-round](apps/browser/wb10-round.md) |
+| WB10i | Ion (the optimising JIT) on ARM32 | ⬜ open | — | wave 4 | [apps/browser/wb10-round](apps/browser/wb10-round.md) |
+| WB10j | WebAssembly without POSIX signals | ⬜ open | — | wave 4 | [apps/browser/wb10-round](apps/browser/wb10-round.md) |
+| WB10k | Reading mode, Files opens downloads, Memory card start folder | ⬜ open | — | wave 4 | [apps/browser/wb10-round](apps/browser/wb10-round.md) |
 | DT0 | Move Clock into the datetime repo | ✅ done | 2026-11-26 | NEOCLOCK 0xE0008001; neoui dropped `apps/clock` (datetime#1, neoui#59) | [apps/datetime](apps/datetime.md) |
 | DT1 | DTSRV for alarms and timers | ✅ done | 2026-11-26 | protocol 1.19 service, stores, plan, cards; Pixel: alarm rang, came back after reboot | [apps/datetime](apps/datetime.md) |
 | DT2 | Clock v2 | ✅ done | 2026-11-26 | every non-Proposed `clk2-*` board (23 snapshots); Ringing with a NeoAudio tone | [apps/datetime](apps/datetime.md) |

@@ -65,7 +65,7 @@ Every stage ID has one owning document; its status lives in that document's `sta
 | FA0–FA13, FA12b | [apps/files/README.md](apps/files/README.md) | FA12b's plan: [apps/files/video-sync.md](apps/files/video-sync.md) |
 | DT0–DT7 | [apps/datetime.md](apps/datetime.md) | |
 | ST0–ST11, NS01–NS12 | [apps/store.md](apps/store.md) | NS = decisions |
-| WB0–WB8, UI0–UI6 | [apps/browser/README.md](apps/browser/README.md) | WB7a–f and WB8a–e are sub-stages |
+| WB0–WB10, UI0–UI6 | [apps/browser/README.md](apps/browser/README.md) | WB7a–f, WB8a–e and WB9a–d are sub-stages; WB10a–k in [apps/browser/wb10-round.md](apps/browser/wb10-round.md) |
 | DA0–DA6, T1–T12 | [developer-tools/debug-access.md](developer-tools/debug-access.md), [debug-access-roadmap.md](developer-tools/debug-access-roadmap.md) | |
 
 A new stage series takes a prefix that isn't in this table, and adds its row here. Protocol versions and opcodes are
