@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Web browser
 
-Part of [Apps](../README.md) · Status: active · Updated: 2026-12-08
+Part of [Apps](../README.md) · Status: active · Updated: 2026-12-12
 
 The hub for the native web browser (roadmap U3): Servo on the phone, in the Browser app `NEOWEB.EXE`
 ([NeoSymbian/browser](https://github.com/NeoSymbian/browser)). Details live in [`browser/`](./), one document per
@@ -29,16 +29,17 @@ folder.
 | WB7e | Platform: P.I.P.S. high-res timeouts, cacheable framebuffer, NeoAudio stereo + timed position, NEOWEBE caps, the lingering engine | active | 2026-12-08 | started |
 | WB7f | The gate: direct files + YouTube with sound, full screen, soak | open | — | |
 | WB8 | The chosen sites work (wb8-sites.md) | active | 2026-12-08 | WB8a–WB8e below |
-| WB8a | Intl (ICU en/hy/ru) | active | 2026-12-08 | started |
-| WB8b | DOM prefs and a mobile user agent | active | 2026-12-08 | started |
+| WB8a | Intl (ICU en/hy/ru) | done | 2026-12-11 | on browser main (browser#22, mozjs `wb8a`); in the wb7-int Pixel image 2026-12-08 |
+| WB8b | DOM prefs and a mobile user agent | done | 2026-12-11 | IntersectionObserver, FontFace, viewport meta, visualViewport, columns and the mobile UA on in `std/webengine` (browser#22); Web Animations and container queries stay off |
 | WB8c | Mask icons ✅ (2026-12-08), module-script CORS, the offline cause | done | 2026-12-09 | masks, GitHub (no CORS error), Reddit's inline SVG icons, the No connection cause (DNS / refused / timed out): Pixel 2026-12-09 |
-| WB8d | JIT (Baseline) over local code chunks | open | — | measure the interpreter first |
+| WB8d | JIT (Baseline) over local code chunks | done | 2026-12-10 | Baseline on by default with a switch (WB9b); the cross-core flush, Ion and wasm moved to WB10c/i/j |
 | WB8e | Logins: cookie rule, JavaScript switch, certificate and password stores, `set2-app-browser` | active | 2026-12-08 | started |
 | WB9 | A browser for daily use (plan 2026-12-10: wb9-daily.md) | active | 2026-12-10 | WB9a–WB9d below |
 | WB9a | Memory: heap cap 1 GB, heap log, media buffers freed | active | 2026-12-10 | cap 576 MB (the most that maps); heap log not built; budget/eviction next |
 | WB9b | Speed: the JIT on by default if faster, scrolling toward 30 fps, the chrome hides on scroll | done | 2026-12-10 | scroll 38–50 fps on the Pixel; JIT on + switch (owner); webrender `wb9b` |
 | WB9c | Input and tabs: contenteditable, long `<select>`/URLs, tab ids (protocol 1.8), tabs kept, history list | active | 2026-12-10 | tabs, history list, restore checked on the Pixel; contenteditable + long select left |
 | WB9d | Video: 25 fps full screen, the WB7f gate | active | 2026-12-10 | ~23 fps (bandwidth-bound: Venus VN5–6 or NEON next); WB7f gate open |
+| WB10 | The remaining parts (plan 2026-12-12: wb10-round.md): memory, logins, load speed, video, Ion, wasm, extras | active | 2026-12-12 | WB10a–WB10k in wb10-round.md |
 | UI0 | The app and its chrome | done | 2026-11-17 | browser#1; 5/5 built; Buttons mode not run on Servo |
 | UI1 | Address, loading, reading | done | 2026-11-17 | browser#2; 3/3 built; the chrome doesn't hide on scroll with Servo |
 | UI2 | Opened pages and Options | done | 2026-11-21 | in WB5c (browser#10); eviction not checked on the phone |
@@ -62,19 +63,21 @@ Every prerequisite is met ([architecture.md](architecture.md#platform-prerequisi
 
 ### Open items
 
+What's left is planned as WB10 ([wb10-round.md](wb10-round.md)); WB9 did the tab ids, the tabs kept across Quit,
+the history list, the chrome hiding on scroll and scrolling at 38–50 fps.
+
 | Item | Where | Stage |
 |---|---|---|
-| Page events and frames carry no tab id: a fast tab switch or a popup can mix them up for a moment; a hidden tab's dialog shows the visible site's name | [protocol.md](protocol.md#open) | next |
-| The chrome doesn't hide on scroll (`ChromeScroll` is built and host-tested, not used with Servo) | [ui-screens.md](ui-screens.md#ui1-address-loading-reading) | next |
-| Scrolling at 30 fps: the threaded SWGL compositor, frames drawn straight into the shell's surface | [wb5-input-chrome.md](wb5-input-chrome.md) | next |
-| contenteditable gets no keyboard; `<select>` lists over 4 KiB lose rows; link URLs over about 2 KiB are cut | [wb5-input-chrome.md](wb5-input-chrome.md) | next |
-| The tab list isn't saved on Quit; no heap budget for eviction; no ←/→ history list | [ui.md](ui.md#open-items) | next |
-| JavaScript on/off and the cookie rule are saved, not applied | [wb8-sites.md](wb8-sites.md) | WB8e |
-| Passwords are stored unencrypted in the engine's cage (B11) | [wb8-sites.md](wb8-sites.md) | WB8e |
-| The shade's Open lands on Files' home: Files has no page for a file another app opens | [ui.md](ui.md#open-items) | Files |
-| The Settings app's Browser page (`set2-app-browser`) | [ui-screens.md](ui-screens.md#ui4-library-and-settings) | Settings |
-| The engine runs out of its 512 MB heap after a long session (720p video, then GitHub, BBC, Reddit: "memory allocation failed", Page crashed) | [wb8-sites.md](wb8-sites.md#the-site-list-and-timings) | next |
-| Full-screen 720p H.264 at 15–23 fps (goal 25), |A−V| p95 40–90 ms (goal 80) | [wb7-media.md](wb7-media.md#results) | WB7d |
+| Not checked on the Pixel: contenteditable's keyboard, a 300-option `<select>`, the controls after a full-screen video ends | [wb9-daily.md](wb9-daily.md#results) | WB10a |
+| The engine's heap is capped at 576 MB and nothing evicts tabs: a long session can end in "Page crashed" | [wb9-daily.md](wb9-daily.md#results) | WB10b |
+| The JIT's code flush doesn't reach the other cores | [wb8-sites.md](wb8-sites.md#wb8d-jit) | WB10c |
+| JavaScript on/off and the cookie rule are saved, not applied; no GitHub or Google sign-in checked | [wb8-sites.md](wb8-sites.md#wb8e-logins) | WB10d |
+| Passwords are stored unencrypted in the engine's cage (B11) | [wb8-sites.md](wb8-sites.md#wb8e-logins) | WB10e |
+| Big sites take 18–25 s to load | [wb8-sites.md](wb8-sites.md#the-site-list-and-timings) | WB10f |
+| Full-screen 720p H.264 at ~23 fps (goal 25); the WB7f gate | [wb9-daily.md](wb9-daily.md#results) | WB10g, WB10h |
+| No Ion, no WebAssembly | [wb8-sites.md](wb8-sites.md#wb8d-jit) | WB10i, WB10j |
+| The shade's Open lands on Files' home; no reading mode; no Memory card start folder | [ui.md](ui.md#open-items) | WB10k |
+| The Settings app's Browser page (`set2-app-browser`) | [ui-screens.md](ui-screens.md#ui4-library-and-settings) | WB10d |
 
 ## Documents
 
@@ -87,6 +90,7 @@ Every prerequisite is met ([architecture.md](architecture.md#platform-prerequisi
 | [ui-screens.md](ui-screens.md) | Phases UI0–UI6 and every canvas board, with its status | active |
 | [wb0-host-proof.md](wb0-host-proof.md) … [wb8-sites.md](wb8-sites.md) | One per stage: scope, gate, result, open items | see the [tracker](#tracker) |
 | [wb9-daily.md](wb9-daily.md) | WB9, a browser for daily use: memory, speed, input and tabs, the end of WB7 (the owner's decisions of 2026-12-09) | active |
+| [wb10-round.md](wb10-round.md) | WB10, the remaining parts: memory, logins, load speed, video, Ion, wasm, extras (the owner's decisions of 2026-12-11) | active |
 | [wb2-layout-values.md](wb2-layout-values.md) | WB2's appendix: every P.I.P.S. size, offset and constant PIPSPROB measured | reference |
 
 ## Where the code is

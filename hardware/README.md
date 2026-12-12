@@ -23,6 +23,7 @@ The hub for everything that drives the phone's hardware. Target: **Pixel 3a XL (
 | [gnss-research.md](gnss-research.md) | Why the satellites show no signal yet, and the first-fix plan | research |
 | [venus.md](venus.md) | Venus: hardware video decode (VN0–VN6) for the browser and Files | active |
 | [bluetooth.md](bluetooth.md) | Bluetooth: the Rust host stack and the 2010 facade | plan |
+| [keystore.md](keystore.md) | KEYSTORE.EXE: the device key; Wi-Fi keys and browser passwords sealed (WB10e) | active |
 | [venus.md](venus.md) | Venus: hardware video decode (VN0–VN6) for the browser and Files | active |
 | [battery.md](battery.md) | PM660 battery telemetry, its history, the charger watchdog | done |
 | [devices/README.md](devices/README.md) | The phones NeoSymbian runs on and could go to next | reference |
@@ -76,6 +77,7 @@ The user side of the hardware is a set of daemons, one per driver area, built fr
 | `GNSSD.EXE` | 0xE0003004 | the LOC client (NeoHub, client port 0x28), fix sessions, XTRA download and inject | NeoLocation (`loc`) |
 | `VENUSD.EXE` | 0xE0003005 | Venus bring-up: its firmware from `vendor_a` through HAL 0x4e2c (VN1–VN2); the HFI driver from VN4 | — (one-shot today) |
 | `NEONET.EXE` | 0xE0004001 | the IP stack (smoltcp) on the Wi-Fi link | NeoNet (`net`) |
+| `KEYSTORE.EXE` | 0xE0003006 | the device key (`C:\private\e0003006\key`); seals and unseals clients' secrets, AES-256-GCM; started on demand by its clients ([keystore.md](keystore.md)) | NeoKeyStore (`keystore-ipc`) |
 
 ```
  neoui / apps / legacy DevSound
