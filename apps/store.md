@@ -107,6 +107,20 @@ Revised from the console (owner, 2026-12-16, second round):
   - This round is ST7 v1 without ratings (ST8 next), plus the ST10 links and the `IsSidPresent`/`SidToFileName`
     part of ST9 so E: installs reach Classic apps.
   - Uninstall is in NeoStore (Installed apps, the app page) and in Settings → Apps.
+- **NS19 Ratings on the phone (ST8; owner, 2026-12-16, console).**
+  - Edit only: a device changes its rating by posting again. There is no delete (the server has no route for it), so
+    `review-mine` loses its delete icon.
+  - No reporting of reviews this round; the server's report route stays unused by the phone.
+  - No test posts to the live server: the phone's signed body is checked by the server's own handler in a Go test
+    (a Rust-made vector), and the Pixel run tests everything but the send.
+  - Only an installed catalogue app can be rated: `version` is the installed one, in the server's form.
+  - The reviews sort as the server does: Newest, Highest, Lowest (no "Most helpful" or "This version"). Reviewers
+    show as "Device 9C41"; the text limit is 500 characters (at most 2000 bytes, the server's limit).
+  - The device key is made on NEOSTORE's first run from the kernel's secure RNG (seeded from the SoC PRNG on the
+    Pixel), written whole; if the RNG fails there is no key and no rating. Ratings are signed with the server's
+    clock (STOREGET passes the reply's `Date`), so a wrong phone clock can't cause a refusal. What the phone rated
+    is kept in `C:\private\e0009001\ratings.txt` (a stars-only rating never shows in the review list); a rating
+    made before a key reset shows read-only.
 
 For the implementation (2026-11-18):
 - **The repo:** `NeoSymbian/store`, laid out like `phone` and `files`.
@@ -512,15 +526,16 @@ confirmation of `nsstore` database backup coverage remain open.
   phone's language, as today).
 - **NEOSTORE's pages:** `APP`'s arg is a store id (`neodebug`) or `uid:<8 hex>` (Settings → Apps → Open in NeoStore);
   page `LIBRARY` = 3 is Installed apps.
-- **STOREGET** (`storeget-ipc`, store `crates/`): server `NeoStoreGet`, version 1.0, only NEOSTORE's SID, only
-  `https://store.neosymbian.org/` URLs.
+- **STOREGET** (`storeget-ipc`, store `crates/`): server `NeoStoreGet`, version 1.1 (1.1 adds `POST` and the
+  `date` header line, ST8), only NEOSTORE's SID, only `https://store.neosymbian.org/` URLs.
 
   | Op | Arguments | Returns |
   |---|---|---|
-  | `GET` 1 | 0 URL; 1 out body (desc8); 2 out headers (desc8: `x-neo-sig`, `etag` as `name: value` lines) | the body length, or `KErrOverflow` (-9) with the length needed in slot 2's first line `need: N` (the body is kept, so the retry costs no traffic); HTTP errors as `-1000 - status` |
+  | `GET` 1 | 0 URL; 1 out body (desc8); 2 out headers (desc8: `x-neo-sig`, `etag`, `date` as `name: value` lines) | the body length, or `KErrOverflow` (-9) with the length needed in slot 2's first line `need: N` (the body is kept, so the retry costs no traffic); HTTP errors as `-1000 - status` |
   | `DOWNLOAD` 2 | 0 URL (`/dl/{sha256}`); 1 sha256 (hex) | a job id; the file goes to `C:\private\e0009004\dl\<sha256>.part`, resumed with Range, renamed to `<sha256>.pkg` once its sha256 matches (`storeget-ipc`) |
   | `WATCH` 3 | 0 job id; 1 out (desc8): `done=… total=… path=…` | completes on the next change: 0, or the job's error |
   | `CANCEL` 4 | 0 job id | 0 |
+  | `POST` 5 | 0 URL, only `…/v1/apps/<id>/rating` (`allowed_post`); 1 the JSON body (desc8, at most 8 KiB) | 0 for a 2xx reply, else `-1000 - status` or a network error; no redirects |
 - **SISREG** (the ST9 subset): `!SisRegistryServer` 1.0.0, answering `EIsSidPresent` (23: `TPckgC<TUid>` →
   `TPckgBuf<TBool>`) and `ESidToFileName` (24: SID, out desc16 full name, drive or -1) from NEOINST's package records;
   other opcodes return `KErrNotSupported` until ST9. The 2010 `sisregistryclient.dll` needs about ten SWI components
@@ -666,7 +681,7 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 | ST5 | NEOINST for `.npk` | open | 2026-12-16 | after ST4, on ST6's installer core |
 | ST6 | NEOINST + SIS installs on the phone | active | 2026-12-16 | replaces legacy L4's SWI port. Built: store#2 (NEOINST, INSTCLI, sis, inst-core), neoui#82, legacy#10. QEMU `virt`: X-plore and Frozen Bubble install, reinstall and uninstall, and Classic apps follows. Pixel RAM boot (2026-12-16, `DISK_C=1`): X-plore installs to C:, reinstalls, shows in Classic apps and runs; uninstall removes every file and its tile; Frozen Bubble installs to E: (hash in `C:\sys\hash`, the EXE loads) and uninstalls clean; 9 resets to fastboot during and after an install: always the old state or the whole install, never part of one; the runtime installs match the ROM-built files byte for byte; NEOSECK `5 ok`, no PlatSec refusals of NEOINST, LEGACY or SYSSTART; a side-loaded NeoDebug (SID 0xE0008A67) is refused (-46). (1) E: apps in Classic apps and (2) its refresh while open: fixed with ST7 (SISREG, legacy's 2 s re-read; Pixel 2026-12-16). Left: an upgrade to another version, SP/PU packages, FileRun/FileText (no test packages yet) |
 | ST7 | NEOSTORE v1, the phone app, HTTPS via STOREGET | done | 2026-12-16 | NS17 (owner, 2026-12-16): the store app first, every install through it; without ratings (ST8). Built: store#7 (NEOSTORE, store-core, store-ui with 31 board snapshots, SISREG, approvals by sha256), browser#27 (STOREGET), build#91 (sisregistryclient shim, swisidchecker), neoui#85, files#23, legacy#12. Pixel RAM boot (2026-12-16): Discover loads the signed index over HTTPS; NeoDebug installs from the store (download, consent "reviewed by NeoStore", store approval, no -46), shows "Installed on C:" after a reboot and uninstalls from its page; X-plore side-loaded from Files gets the "Not from NeoStore" sheet, installs to E:, shows in Classic apps at once (SISREG + the swisidchecker) and runs; no PlatSec refusals of NEOSTORE, STOREGET, NEOINST or SISREG. Fixed on the way: NEOINST refused STOREGET's `<sha>.pkg` (now SIS by UID1). Left: a download resume after a power cut on the phone (host-tested; 1.4 MB downloads in under a second), "Get it from NeoStore" for a local copy on the phone (host-tested), uninstall stops a running app first, the side-load sheet's signer (fixed text) and capability count differ from Files', NeoDebug's registration keeps it out of Classic apps (hidden?) |
-| ST8 | Ratings with the device key | open | 2026-12-16 | needs ST7. Server side live (store#3): signed ratings and reports, reviews with histogram, hide in the console. Left: the phone side in NEOSTORE |
+| ST8 | Ratings with the device key | done | 2026-12-16 | NS19 (owner, 2026-12-16): edit only, no reporting yet, no test posts to the live server. Server side live (store#3). Phone side: store#10 (store-core `rating.rs`, the Rate sheet, Ratings and reviews with Newest / Highest / Lowest, Your review, Settings' device key rows, NEOSTORE `rate.rs`), browser#29 (STOREGET 1.1: `POST` for `v1/apps/<id>/rating` only, GET's `date` line). Host: the server's Go handler takes the phone's Rust-signed vector (204, replay 409, changed signature 400). Pixel RAM boot (2026-12-16): the first run writes a 32-byte random `device.key`; Settings' fingerprint matches the public key derived off the phone; reset makes a new one; NeoDebug installed from the store shows Rate this app; the Rate sheet picks stars, counts text and sits above the keyboard; Ratings and reviews switches its three sorts; no PlatSec refusals of NEOSTORE or STOREGET. Fixed on the way: two sort chips lit at once (the kit's Chip flips itself), the keyboard stayed up after Cancel. Left: a post from the phone to the live server (owner: host only), reporting reviews, the moderation UI for ratings |
 | ST9 | SisRegistry compatibility | open | — | last group, except `IsSidPresent`/`SidToFileName` from NEOINST's records, which ST6 needs for E: apps (with ST10) |
 | ST10 | Links from Files and Settings | done | 2026-12-16 | with ST7 (NS17). Pixel (2026-12-16): Files' Install opens NEOSTORE's side-load sheet; Settings → Apps lists the installed packages and uninstalls X-plore (its files and its Classic apps tile go). Left: the "Install apps from files" switch (NS17, later) |
 | ST11 | STOREGET on the shared certificate store | open | 2026-12-16 | needs browser WB6's certificates; HTTPS itself ships in ST7 |
