@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # neoweb-proto: the Browser app ↔ the engine
 
-Part of [Apps](../README.md) · Status: reference · Updated: 2026-12-10 · Neighbours: [the browser hub](README.md)
+Part of [Apps](../README.md) · Status: reference · Updated: 2026-12-12 · Neighbours: [the browser hub](README.md)
 
-**Version 1.8** (2026-12-10, WB9c's tabs and parts; 1.7 2026-12-09, WB7c's direct path; 1.6 2026-12-08, WB8e and WB7c). The source is
+**Version 1.11** (2026-12-12, WB10k's downloads folder and reading view; 1.10 WB10b's heap pressure; 1.9, WB9b's JIT switch in `Prefs`; 1.8 2026-12-10, WB9c's tabs and parts; 1.7 2026-12-09, WB7c's direct path; 1.6 2026-12-08, WB8e and WB7c). The source is
 [`app/neoweb-proto/src/lib.rs`](https://github.com/NeoSymbian/browser/blob/main/app/neoweb-proto/src/lib.rs); this page
 lists it, and the code wins where they differ.
 
@@ -57,7 +57,7 @@ lists it, and the code wins where they differ.
 | 15 | `Clipboard` | id, text (answers `ClipboardGet`) | 1.1 |
 | 16 | `Open` | tab, url (make or reload the tab's page and show it) | 1.2 (WB5c) |
 | 17 | `Activate` | tab | 1.2 |
-| 18 | `Close` | tab (closed or evicted) | 1.2 |
+| 18 | `Close` | tab (closed, or evicted: by `LOADED_MAX` or heap pressure, 1.10) | 1.2 |
 | 19 | `Press` | x, y (a long-press; answered by `Pressed`) | 1.2 |
 | 20 | `Select` | op (Copy, SelectAll, Clear, DragStart, DragEnd), x, y | 1.2 |
 | 21 | `Find` | text, dir (0 from the top, 1 next, −1 previous; empty text stops) | 1.2 |
@@ -70,8 +70,11 @@ lists it, and the code wins where they differ.
 | 28 | `SiteInfo` | — (the shown page's connection and certificate: answered by `SiteInfo`) | 1.5 |
 | 29 | `ClearSite` | — (the shown page's site: its cookies and stored data) | 1.5 |
 | 30 | `MediaOp` | op (Play, Pause, Seek, Volume, ExitFullscreen), value (seek ms, or volume 0–100; 0 mutes) | 1.6 (WB7c) |
-| 31 | `Prefs` | js, cookies (Settings' JavaScript switch; 0 all, 1 block third-party) | 1.6 (WB8e) |
+| 31 | `Prefs` | js, cookies (Settings' JavaScript switch; 0 all, 1 block third-party); jit (1.9, from the engine's next start); downloads (1.11: the folder new downloads go to, empty = `C:/Data/Downloads`) | 1.6 (WB8e) |
 | 32 | `VideoShown` | seq (the `VideoFrame` now on screen: the engine may write the surface again) | 1.7 (WB7c) |
+| 33 | `HistoryList` | — (the shown tab's history: answered by `HistoryList`) | 1.8 (WB9c) |
+| 34 | `Go` | steps (negative back, positive forward) | 1.8 |
+| 35 | `Reader` | — (the shown page's reading view on, or off again) | 1.11 (WB10k) |
 
 ## Events (engine → NEOWEB)
 
@@ -101,6 +104,8 @@ lists it, and the code wins where they differ.
 | 21 | `Fullscreen` | on (the shown page entered or left full screen) | 1.6 (WB7c) |
 | 22 | `Media` | title, domain, position ms, duration ms (0 = live), buffered end ms, playing, volume 0–100 | 1.6 (WB7c) |
 | 23 | `VideoFrame` | seq (a picture is in NEOWEB's surface: show it, then `VideoShown`) | 1.7 (WB7c) |
+| 24 | `HistoryList` | current, urls (the shown tab's session history) | 1.8 (WB9c) |
+| 25 | `HeapPressure` | used MB, max MB (the engine's heap is past 75 % of its maximum) | 1.10 (WB10b) |
 
 ## Media (1.6, WB7c)
 
@@ -138,6 +143,32 @@ Browser `wb9c` (2026-12-10).
 - **New tags:** commands 33 `HistoryList` and 34 `Go(i32)`; event 24 `HistoryList`.
 - 1.8 changes the event format, but connecting checks only the major version: a 1.7 NEOWEB with a 1.8 engine (a
   stale `C:\sys\bin` copy) fails with KERR_CORRUPT.
+
+## Heap pressure (1.10, WB10b)
+
+- **The heap line:** every 30 s the engine prints `neowebe: heap N MB used, M MB committed (max X MB)`. Committed and
+  the maximum come from the thread's `RAllocator` (`Size`, `MaxLength`, cheap); used is `User::AllocSize`, a walk of
+  the heap under its lock (cxxrt's `cxxrt_heap_size` and `cxxrt_heap_used`). P.I.P.S.'s malloc allocates from that heap.
+- **Pressure:** every 5 s the engine compares the committed size with `HEAP_PRESSURE_PERCENT` (75) % of the heap's
+  maximum, and only past it walks the heap. While used stays past the mark it sends `HeapPressure` (tab-less), at most
+  every 5 s, and logs `neowebe: heap pressure U/M MB`.
+- **Eviction:** NEOWEB frees the page of its least recently used tab that has one, isn't shown, and wasn't playing
+  sound when it was left (`neoweb_core::tabs::Tabs::evict`), with `Close`, and logs `neoweb: heap U/M MB: evicting tab
+  T` (or `no tab to evict`). The tab keeps its address, title and card; showing it sends `Open` with its address (a
+  fresh page: its session history and scroll position are not restored) and the "Page reloaded to save memory" note.
+- **New tag:** event 25 `HeapPressure`. Connecting checks only the major version: an older NEOWEB with a 1.10 engine
+  fails with KERR_CORRUPT at the first `HeapPressure`.
+
+## Downloads folder and reading view (1.11, WB10k)
+
+- **Downloads folder:** `Prefs` ends with the folder new downloads go to: Settings' *Save downloads to* (Phone, or
+  Memory card when a removable drive with media is present; `neoweb_core::library::memory_card`). A download keeps the
+  folder it started in; empty means `C:/Data/Downloads`.
+- **Reading view:** `Reader` makes the engine run `std/webengine/src/reader.js` in the shown page (on demand only).
+  It finds the article (the parent with the most non-link paragraph text, climbing to the ancestor that holds the
+  article's other sections), shows a cleaned copy in a new body with its own style and the page's style sheets off.
+  `Reader` again restores the page and its scroll position. NEOWEB keeps no state: the Options tile is a toggle.
+- **Changed layout:** `Prefs` gained a field, so NEOWEB and NEOWEBE must both be 1.11.
 
 ## Open
 
