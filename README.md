@@ -55,6 +55,9 @@ Every stage ID has one owning document; its status lives in that document's `sta
 | B0–B9 | [hardware/bluetooth.md](hardware/bluetooth.md) | |
 | GN0–GN5 | [hardware/gnss.md](hardware/gnss.md) | |
 | VN0–VN6 | [hardware/venus.md](hardware/venus.md) | Venus hardware video decode |
+| GX0–GX10 | [hardware/gpu.md](hardware/gpu.md) | The Adreno GPU driver, `neogpu` and its users |
+| DP0–DP5 | [hardware/display.md](hardware/display.md) | The display processor: vsync, swapchain, planes. Not hardware's D0–D8 |
+| GL0–GL4 | [hardware/gpu-mesa.md](hardware/gpu-mesa.md) | Mesa OpenGL ES and the browser on it |
 | OP0–OP13 | [hardware/devices/fajita.md](hardware/devices/fajita.md) | |
 | TP0–TP9, POWER | [neoui-shell/top-panel.md](neoui-shell/top-panel.md) | POWER = the power menu v2 |
 | SE0–SE7, V0–V3, LG0–LG2 | [neoui-shell/settings.md](neoui-shell/settings.md) | LG = display language (SE5) |

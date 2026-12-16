@@ -22,9 +22,11 @@ The hub for everything that drives the phone's hardware. Target: **Pixel 3a XL (
 | [gnss.md](gnss.md) | GNSS: GNSSD.EXE, QMI LOC, XTRA over Wi-Fi | active (paused before a first fix) |
 | [gnss-research.md](gnss-research.md) | Why the satellites show no signal yet, and the first-fix plan | research |
 | [venus.md](venus.md) | Venus: hardware video decode (VN0–VN6) for the browser and Files | active |
+| [gpu.md](gpu.md) | The Adreno 615 GPU: kernel driver, `neogpu`, its users (GX0–GX10) | active |
+| [display.md](display.md) | The display processor: vsync, swapchain, planes (DP0–DP5) | active |
+| [gpu-mesa.md](gpu-mesa.md) | Mesa OpenGL ES and the browser on it (GL0–GL4) | active |
 | [bluetooth.md](bluetooth.md) | Bluetooth: the Rust host stack and the 2010 facade | plan |
 | [keystore.md](keystore.md) | KEYSTORE.EXE: the device key; Wi-Fi keys and browser passwords sealed (WB10e) | active |
-| [venus.md](venus.md) | Venus: hardware video decode (VN0–VN6) for the browser and Files | active |
 | [battery.md](battery.md) | PM660 battery telemetry, its history, the charger watchdog | done |
 | [devices/README.md](devices/README.md) | The phones NeoSymbian runs on and could go to next | reference |
 | [devices/fajita.md](devices/fajita.md) | The OnePlus 6T (SDM845) port | active |

@@ -107,6 +107,33 @@ Revised from the console (owner, 2026-12-16, second round):
   - This round is ST7 v1 without ratings (ST8 next), plus the ST10 links and the `IsSidPresent`/`SidToFileName`
     part of ST9 so E: installs reach Classic apps.
   - Uninstall is in NeoStore (Installed apps, the app page) and in Settings → Apps.
+- **NS20 Ratings on the phone (ST8; owner, 2026-12-16, console).**
+  - Edit only: a device changes its rating by posting again. There is no delete (the server has no route for it), so
+    `review-mine` loses its delete icon.
+  - No reporting of reviews this round; the server's report route stays unused by the phone.
+  - No test posts to the live server: the phone's signed body is checked by the server's own handler in a Go test
+    (a Rust-made vector), and the Pixel run tests everything but the send.
+  - Only an installed catalogue app can be rated: `version` is the installed one, in the server's form.
+  - The reviews sort as the server does: Newest, Highest, Lowest (no "Most helpful" or "This version"). Reviewers
+    show as "Device 9C41"; the text limit is 500 characters (at most 2000 bytes, the server's limit).
+  - The device key is made on NEOSTORE's first run from the kernel's secure RNG (seeded from the SoC PRNG on the
+    Pixel), written whole; if the RNG fails there is no key and no rating. Ratings are signed with the server's
+    clock (STOREGET passes the reply's `Date`), so a wrong phone clock can't cause a refusal. What the phone rated
+    is kept in `C:\private\e0009001\ratings.txt` (a stars-only rating never shows in the review list); a rating
+    made before a key reset shows read-only.
+- **NS21 SisRegistry compatibility (ST9; owner, 2026-12-16, console).**
+  - The client is the 2010 `sisregistryclient.dll` built from its own sources (the appinstall fork), not a shim: the
+    install-side classes it pulls in (`CApplication`, `CInstallPrefs`, `Sis::CController`, trust status, …) link to
+    the loud unimplemented stubs. The fork's one change: the client starts `SISREG.EXE` (UID3 0xE0009003).
+  - The old client that proves it is fshell's 2010 `swi`, for list and info only (install and uninstall stay with
+    NEOINST); `swi` makes SWI's launcher only when it installs.
+  - SISREG serves the read set: the session's installed UIDs and packages, `IsInstalled`, the SID queries, removable
+    packages, and every read of an entry (opened by UID, package, or name and vendor). Writable (58 up) and TCB (64
+    up) opcodes, certificate chains and trust are `KErrNotSupported`: NEOINST is the only writer of the registry.
+  - Only SIS packages are in it (NEOINST's SIS-kind records); `.npk` apps are not SIS. The language is English (the
+    2010 default), no package has properties (`PropertyL` gives `KErrNotFound`), and nothing is in ROM, preinstalled
+    or an augmentation.
+  - The release has no USIF, so build carries minimal USIF headers (`toolchain/shims/usif/`) for SWI's own headers.
 
 For the implementation (2026-11-18):
 - **The repo:** `NeoSymbian/store`, laid out like `phone` and `files`.
@@ -512,24 +539,32 @@ confirmation of `nsstore` database backup coverage remain open.
   phone's language, as today).
 - **NEOSTORE's pages:** `APP`'s arg is a store id (`neodebug`) or `uid:<8 hex>` (Settings → Apps → Open in NeoStore);
   page `LIBRARY` = 3 is Installed apps.
-- **STOREGET** (`storeget-ipc`, store `crates/`): server `NeoStoreGet`, version 1.0, only NEOSTORE's SID, only
-  `https://store.neosymbian.org/` URLs.
+- **STOREGET** (`storeget-ipc`, store `crates/`): server `NeoStoreGet`, version 1.1 (1.1 adds `POST` and the
+  `date` header line, ST8), only NEOSTORE's SID, only `https://store.neosymbian.org/` URLs.
 
   | Op | Arguments | Returns |
   |---|---|---|
-  | `GET` 1 | 0 URL; 1 out body (desc8); 2 out headers (desc8: `x-neo-sig`, `etag` as `name: value` lines) | the body length, or `KErrOverflow` (-9) with the length needed in slot 2's first line `need: N` (the body is kept, so the retry costs no traffic); HTTP errors as `-1000 - status` |
+  | `GET` 1 | 0 URL; 1 out body (desc8); 2 out headers (desc8: `x-neo-sig`, `etag`, `date` as `name: value` lines) | the body length, or `KErrOverflow` (-9) with the length needed in slot 2's first line `need: N` (the body is kept, so the retry costs no traffic); HTTP errors as `-1000 - status` |
   | `DOWNLOAD` 2 | 0 URL (`/dl/{sha256}`); 1 sha256 (hex) | a job id; the file goes to `C:\private\e0009004\dl\<sha256>.part`, resumed with Range, renamed to `<sha256>.pkg` once its sha256 matches (`storeget-ipc`) |
   | `WATCH` 3 | 0 job id; 1 out (desc8): `done=… total=… path=…` | completes on the next change: 0, or the job's error |
   | `CANCEL` 4 | 0 job id | 0 |
-- **SISREG** (the ST9 subset): `!SisRegistryServer` 1.0.0, answering `EIsSidPresent` (23: `TPckgC<TUid>` →
-  `TPckgBuf<TBool>`) and `ESidToFileName` (24: SID, out desc16 full name, drive or -1) from NEOINST's package records;
-  other opcodes return `KErrNotSupported` until ST9. The 2010 `sisregistryclient.dll` needs about ten SWI components
-  we don't build (plan, securitymanager with the certificate chain, …), so build ships a **client shim with the real
-  `.def`** (`toolchain/shims/sisregistryclient_neo.cpp`): `Connect` starts `SISREG.EXE` on demand, `IsSidPresentL`
-  and `SidToFileNameL` speak the 2010 wire format, and every other export is the loud unimplemented stub until ST9.
-  SWI's SID checker (`swisidchecker`, ECOM interface 0x20007D8C, implementation 0x10281FBD) is built from its 2010
-  `.mmp`; without a checker AppArc skips every app registered on E:. STOREGET keeps a copy of `storeget-ipc` (the
-  store repo is private, browser is public).
+  | `POST` 5 | 0 URL, only `…/v1/apps/<id>/rating` (`allowed_post`); 1 the JSON body (desc8, at most 8 KiB) | 0 for a 2xx reply, else `-1000 - status` or a network error; no redirects |
+- **SISREG** (ST9, NS21): `!SisRegistryServer` 1.0.0 behind the 2010 `sisregistryclient.dll`, which build compiles
+  from the appinstall fork's `.mmp` (`SYMBIAN_UNIVERSAL_INSTALL_FRAMEWORK` numbering); the fork's client starts
+  `SISREG.EXE` on demand. It answers from NEOINST's SIS package records:
+  - session: 23 `IsSidPresent`, 24 `SidToFileName`, 33 `InstalledUids`, 34 `InstalledPackages`, 35 `SidToPackage`,
+    36 `IsInstalled`, 257 `RemovablePackages`; 0/1/2 open an entry by UID, package or names (the subsession handle
+    goes to the client's slot 3);
+  - entry: 3 close, 5 `Version`, 6 `Language` (English), 7/8 vendor names, 9 `PackageName`, 10 `IsInRom` (no), 12
+    `Property` (`KErrNotFound`), 13 `SelectedDrive`, 14 `InstalledDrives`, 41 `Uid`, 43 `IsPresent` (every file
+    exists), 44 `IsAugmentation` (no), 45 `Sids`, 46 `Files` (count, then pages), 48/53 augmentations (none), 50
+    `PreInstalled` (no), 51 `Size`, 52 `Package`, 54 `Removable`;
+  - a reply that doesn't fit the client's buffer gets the needed size as `TPckg<TInt>` and `KErrOverflow`; the client
+    retries. Lists are estor streams (`inst-core` `swreg`: int32 counts, `TCardinality` + SCSU descriptors).
+  - anything else is `KErrNotSupported`, an unknown entry handle `KErrBadHandle`.
+- **The SID checker:** SWI's `swisidchecker` (ECOM interface 0x20007D8C, implementation 0x10281FBD) is built from
+  its 2010 `.mmp`; without a checker AppArc skips every app registered on E:. STOREGET keeps a copy of
+  `storeget-ipc` (the store repo is private, browser is public).
 
 **The app registry in neoui** (`REGISTER`/`UNREGISTER`, reserved in [protocol.md](../neoui-shell/protocol.md#opcodes-app--shell)):
 - `REGISTER {key, exe, uid, caption per language, icon, pages, launcher, resident, hidden, handles}` and
@@ -588,7 +623,7 @@ From the canvas (the full table is on [`spec-map`](https://claude.ai/artifact/Rs
 | Install SIS on the phone | build time only | `crates/sis` in NEOINST | store, legacy | ST6 |
 | Classic apps list updates live | refreshed when it starts | watch AppArc's change notification, or refresh on a NEOINST event | legacy | ST6 |
 | Progress in the shade | done: `Notification.progress` (Files FA2) | — | neoui | ST5 |
-| `RSisRegistrySession` for old apps | none | SISREG + the 2010 client DLL in the ROM | store, build | ST9 |
+| `RSisRegistrySession` for old apps | done (ST9): the 2010 client DLL + SISREG's read set | — | store, build | ST9 |
 | Open `.npk`/`.sis` from Files | the Package board only | `store:/install?path=` | files, store | ST10 |
 
 ## Phases
@@ -666,8 +701,8 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 | ST5 | NEOINST for `.npk` | open | 2026-12-16 | after ST4, on ST6's installer core |
 | ST6 | NEOINST + SIS installs on the phone | active | 2026-12-16 | replaces legacy L4's SWI port. Built: store#2 (NEOINST, INSTCLI, sis, inst-core), neoui#82, legacy#10. QEMU `virt`: X-plore and Frozen Bubble install, reinstall and uninstall, and Classic apps follows. Pixel RAM boot (2026-12-16, `DISK_C=1`): X-plore installs to C:, reinstalls, shows in Classic apps and runs; uninstall removes every file and its tile; Frozen Bubble installs to E: (hash in `C:\sys\hash`, the EXE loads) and uninstalls clean; 9 resets to fastboot during and after an install: always the old state or the whole install, never part of one; the runtime installs match the ROM-built files byte for byte; NEOSECK `5 ok`, no PlatSec refusals of NEOINST, LEGACY or SYSSTART; a side-loaded NeoDebug (SID 0xE0008A67) is refused (-46). (1) E: apps in Classic apps and (2) its refresh while open: fixed with ST7 (SISREG, legacy's 2 s re-read; Pixel 2026-12-16). Left: an upgrade to another version, SP/PU packages, FileRun/FileText (no test packages yet) |
 | ST7 | NEOSTORE v1, the phone app, HTTPS via STOREGET | done | 2026-12-16 | NS17 (owner, 2026-12-16): the store app first, every install through it; without ratings (ST8). Built: store#7 (NEOSTORE, store-core, store-ui with 31 board snapshots, SISREG, approvals by sha256), browser#27 (STOREGET), build#91 (sisregistryclient shim, swisidchecker), neoui#85, files#23, legacy#12. Pixel RAM boot (2026-12-16): Discover loads the signed index over HTTPS; NeoDebug installs from the store (download, consent "reviewed by NeoStore", store approval, no -46), shows "Installed on C:" after a reboot and uninstalls from its page; X-plore side-loaded from Files gets the "Not from NeoStore" sheet, installs to E:, shows in Classic apps at once (SISREG + the swisidchecker) and runs; no PlatSec refusals of NEOSTORE, STOREGET, NEOINST or SISREG. Fixed on the way: NEOINST refused STOREGET's `<sha>.pkg` (now SIS by UID1). Left: a download resume after a power cut on the phone (host-tested; 1.4 MB downloads in under a second), "Get it from NeoStore" for a local copy on the phone (host-tested), uninstall stops a running app first, the side-load sheet's signer (fixed text) and capability count differ from Files', NeoDebug's registration keeps it out of Classic apps (hidden?) |
-| ST8 | Ratings with the device key | open | 2026-12-16 | needs ST7. Server side live (store#3): signed ratings and reports, reviews with histogram, hide in the console. Left: the phone side in NEOSTORE |
-| ST9 | SisRegistry compatibility | open | — | last group, except `IsSidPresent`/`SidToFileName` from NEOINST's records, which ST6 needs for E: apps (with ST10) |
+| ST8 | Ratings with the device key | done | 2026-12-16 | NS20 (owner, 2026-12-16): edit only, no reporting yet, no test posts to the live server. Server side live (store#3). Phone side: store#10 (store-core `rating.rs`, the Rate sheet, Ratings and reviews with Newest / Highest / Lowest, Your review, Settings' device key rows, NEOSTORE `rate.rs`), browser#29 (STOREGET 1.1: `POST` for `v1/apps/<id>/rating` only, GET's `date` line). Host: the server's Go handler takes the phone's Rust-signed vector (204, replay 409, changed signature 400). Pixel RAM boot (2026-12-16): the first run writes a 32-byte random `device.key`; Settings' fingerprint matches the public key derived off the phone; reset makes a new one; NeoDebug installed from the store shows Rate this app; the Rate sheet picks stars, counts text and sits above the keyboard; Ratings and reviews switches its three sorts; no PlatSec refusals of NEOSTORE or STOREGET. Fixed on the way: two sort chips lit at once (the kit's Chip flips itself), the keyboard stayed up after Cancel. Left: a post from the phone to the live server (owner: host only), reporting reviews, the moderation UI for ratings |
+| ST9 | SisRegistry compatibility | done | 2026-12-16 | NS21 (owner, 2026-12-16): the 2010 client from its sources, fshell `swi` as the old client, the read set. Built: store#12 (SISREG's read set, `inst-core` `swreg`, the SISREGT test), oss.FCL.sf.mw.appinstall#1 (the client starts `SISREG.EXE`), fshell#2 (`swi` lists without SWI's launcher), build#95 (`sisregistryclient` from its `.mmp`: 179 of 216 exports real, the rest install-side stubs; `swi.exe`; USIF shim headers). QEMU `virt`: after NEOINST installs X-plore and Frozen Bubble, `swi list`, `swi list -v`, `swi list -m`, `swi -u` show both (name, vendor, UID), an unknown UID fails with -1; SISREGT 45 ok, 0 failed (UIDs, packages, IsInstalled, the SID queries, entries opened by UID, package and names; Version 1.64.0 and 0.94.0, Language, drives, Size, Sids, all 8 and 26 files, Property, Removable). Pixel RAM boot (2026-12-16, `DISK_C=1`): `swi` lists the two packages already on C:, SISREGT 45 ok, 0 failed, Classic apps shows both and Frozen Bubble runs; no PlatSec refusals. Left: an app on E: through the new client's SID checker on the phone (none was on E:; virt-tested in ST7 with the shim), install and uninstall through `swi` (NEOINST's), a third-party app that reads the registry |
 | ST10 | Links from Files and Settings | done | 2026-12-16 | with ST7 (NS17). Pixel (2026-12-16): Files' Install opens NEOSTORE's side-load sheet; Settings → Apps lists the installed packages and uninstalls X-plore (its files and its Classic apps tile go). Left: the "Install apps from files" switch (NS17, later) |
 | ST11 | STOREGET on the shared certificate store | open | 2026-12-16 | needs browser WB6's certificates; HTTPS itself ships in ST7 |
 <!-- /stages -->
