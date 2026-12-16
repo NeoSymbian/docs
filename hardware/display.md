@@ -34,6 +34,348 @@ Started 2026-12-16 as the display lane of the [GPU program](gpu.md). It replaces
 - **Video:** Venus NV12 goes to a VIG pipe, which scales and converts colour. That needs Venus's linear NV12
   ([venus.md](venus.md) VN5).
 
+## DP0 facts: the SDM670 display processor
+
+Stage DP0 collects facts only: no code, no phone runs. Everything below was read, not copied, from:
+- Linux master (sparse checkout, 2026-12): `drivers/gpu/drm/msm/disp/dpu1/` (catalog `dpu_4_1_sdm670.h`, which reuses
+  `dpu_4_0_sdm845.h`'s CTLs, pingpongs, INTFs, VBIF and caps), `msm_mdss.c`, `registers/display/{mdss,dsi}.xml`,
+  `disp/mdp_format.c`, `clk/qcom/dispcc-sdm845.c`, `gcc-sdm845.c`, `iommu/arm/arm-smmu/arm-smmu{,-qcom}.c`,
+  `soc/qcom/ubwc_config.c`;
+- the phone's DTB (`private/bonito.dtb`, "Pixel 3a XL (with SDC panel)");
+- our own evidence: `private/display/B0`–`B4`, `kernel` `qcom_dsi.cpp`, `qcom_smmu.cpp`, `qcom_telmon.cpp`,
+  `pixel_bonito.cpp`, `a64_dbgmon.cpp`.
+
+Linux is GPL-2.0: register offsets and bit positions are facts; no code or comments leave it.
+
+### What runs today
+
+- ABL leaves a **command-mode** pipeline running (B0): DSI0 CTRL `0x1f5`, STATUS0 `0x5` (the DPU's command stream
+  busy), INTR_CTRL `0x500` = CMD_MDP_DONE (bit 8) set, every DSI interrupt mask off.
+- The kernel scans out ABL's splash at `0x9c000000` (1080×2160 a8r8g8b8, stride 4320, `0x8e6000` bytes) and never
+  writes a DPU register. CPU writes show up without any kick, so **ABL's pipeline must refresh by itself**
+  (pingpong autorefresh, most likely; DP0 read list item P1 checks it).
+- The DTB says: MDSS `0x0ae00000` (+0x1000), DPU "mdp" `0x0ae01000` (+0x8f000), VBIF `0x0aeb0000` (+0x3000),
+  MDSS interrupt **SPI 83** (`<0 0x53 4>`, level high, GIC INTID 115); DPU = MDSS hwirq 0, DSI0 = hwirq 4;
+  `iommus = <apps_smmu 0x880 0x8>, <apps_smmu 0xc80 0x8>`; TE pin **gpio10** (function `mdp_vsync`); DSI0
+  `data-lanes 0 1 2 3`; dispcc `0x0af00000` (`qcom,sdm845-dispcc`); vsync clock assigned **19.2 MHz**.
+
+### 1. The catalog (DPU 4.1)
+
+Physical address = `0x0ae01000` + the catalog offset. All blocks below `0x0ae90000` sit inside
+`pixel_bonito.cpp`'s I/O region `{0x0ae00000, 0x90000}`.
+
+| Block | Offset | Physical | Notes |
+|---|---|---|---|
+| MDP top | 0x0 | `0ae01000` | interrupts, VSYNC_SEL, clock control; `+0x0` = DPU HW revision |
+| CTL_0 … CTL_4 | 0x1000 + 0x200·n | `0ae02000` … `0ae02800` | CTL_0/1 can do split display; start IRQ = INTR2 bit 9+n |
+| VIG0 (sspp_0) | 0x4000 | `0ae05000` | xin 0 |
+| VIG1 (sspp_1) | 0x6000 | `0ae07000` | xin 4 |
+| DMA0 (sspp_8) | 0x24000 | `0ae25000` | xin 1 |
+| DMA1 (sspp_9) | 0x26000 | `0ae27000` | xin 5, cursor-capable |
+| DMA2 (sspp_10) | 0x28000 | `0ae29000` | xin 9, cursor-capable |
+| LM_0 / LM_1 | 0x44000 / 0x45000 | `0ae45000` / `0ae46000` | a pair; → PP_0/PP_1, DSPP_0/DSPP_1 |
+| LM_2 / LM_5 | 0x46000 / 0x49000 | `0ae47000` / `0ae4a000` | a pair; → PP_2/PP_3, no DSPP |
+| DSPP_0 / DSPP_1 | 0x54000 / 0x56000 | `0ae55000` / `0ae57000` | PCC at +0x1700, GC at +0x17c0 |
+| INTF_0 (DP) | 0x6a000 | `0ae6b000` | underrun/vsync IRQ bits 24/25 |
+| **INTF_1 (DSI0)** | 0x6a800 | `0ae6b800` | underrun/vsync IRQ bits 26/27 |
+| INTF_2 (DSI1) | 0x6b000 | `0ae6c000` | bits 28/29 |
+| INTF_3 (DP) | 0x6b800 | `0ae6c800` | bits 30/31 |
+| PP_0 … PP_3 | 0x70000 + 0x800·n | `0ae71000` … `0ae72800` | tear check + autorefresh; dither at +0x30e0 |
+| CDM | 0x79200 | `0ae7a200` | RGB→YUV for writeback (unused) |
+| DSC_0 / DSC_1 | 0x80000 / 0x80400 | `0ae81000` / `0ae81400` | our panel doesn't use DSC |
+| VBIF | own range | `0aeb0000` | **outside** the I/O table |
+
+- **No merge-3D block, no writeback** in the 4.1 catalog. The 3D mux is a CTL_TOP field (bits 19–21).
+- **Caps (sdm845's):** max mixer width 2560, max line width 2560, 11 blend stages + the base per LM, source split
+  (2 pipes per stage), dim layer, idle power collapse, pixel RAM 50 KB. One LM covers 1080 px: Linux uses LM_0 →
+  PP_0 → INTF_1 for a single DSI panel.
+
+**Pipes:**
+
+| | VIG0/VIG1 | DMA0 | DMA1/DMA2 |
+|---|---|---|---|
+| Scaler | QSEED3 v1.3 at +0xa00 | none | none |
+| CSC | 10-bit CSC at +0x1a00 (YUV → RGB) | none | none |
+| Formats | RGB (8888, 2101010, 888, 565, 1555, 4444 in every order) + NV12, NV21, NV16, NV61, YUYV family, YUV420, YVU420, P010 | RGB only | RGB only |
+| UBWC (compressed) | ARGB/XRGB/ABGR/XBGR 8888, 2101010, BGR565, NV12, P010 | the RGB ones | the RGB ones |
+| Rotation | H/V flip only (SRC_OP_MODE bits 13/14; 180° = both); **no 90°** (inline rotation is 7.x) | same | same |
+| Smart DMA 2.0 | yes (2 rects per pipe, REC1 registers at +0x160…) | yes | yes |
+
+- **UBWC on SDM670:** version 2.0, highest bank bit 14 (`ubwc_config.c`); MDSS `UBWC_STATIC` at `0x0ae00144`.
+- Venus's NV12 output can go straight to a VIG plane (scale + YUV→RGB in hardware).
+- **Max planes per LM:** 11 stages × 2 pipes (source split), limited in practice by the 5 pipes (10 rects with
+  smart DMA).
+- Linux's catalog gives VIG1 VIG0's clock-control slot (`dpu_4_1_sdm670.h`); harmless for us, we don't force clocks.
+
+### 2. Register recipe
+
+Offsets are relative to each block's base. Sizes and positions pack `height << 16 | width` and `y << 16 | x`.
+
+**SSPP (one RGB plane, `dpu_hw_sspp.c`):**
+
+| Reg | Off | Value for the 1080×2160 a8r8g8b8 splash |
+|---|---|---|
+| SRC_SIZE | 0x00 | `0x08700438` |
+| SRC_XY | 0x08 | `0` |
+| OUT_SIZE / OUT_XY | 0x0c / 0x10 | `0x08700438` / `0` (position inside the LM) |
+| SRC0_ADDR … SRC3_ADDR | 0x14 … 0x20 | plane 0 address (IOVA as the SMMU sees it); NV12: Y in SRC0, UV in SRC1 |
+| SRC_YSTRIDE0 | 0x24 | `pitch1 << 16 | pitch0` = `4320` |
+| SRC_YSTRIDE1 | 0x28 | `pitch3 << 16 | pitch2` |
+| SRC_FORMAT | 0x30 | ARGB8888 `0x000237ff`, XRGB8888 `0x000236ff` |
+| SRC_UNPACK_PATTERN | 0x34 | `0x03020001` (both) |
+| SRC_OP_MODE | 0x38 | bit 31 (PE override, Linux always sets it); flips bits 13/14; bit 0 UBWC |
+| SRC_CONSTANT_COLOR | 0x3c | solid fill (SRC_FORMAT bit 22) |
+| UBWC_STATIC_CTRL / FETCH_CONFIG | 0x44 / 0x48 | only for UBWC |
+| DANGER/SAFE/CREQ LUT, QOS_CTRL | 0x60–0x6c | ABL's values: keep |
+| CDP_CNTL, TRAFFIC_SHAPER | 0x134, 0x130 | ABL's values: keep |
+
+SRC_FORMAT fields (from `dpu_hw_setup_format_impl`): bits 0–7 = bpc of G, B, R, A (2 bits each, 3 = 8 bit); bit 8
+alpha present; 9–10 bytes per pixel − 1; 12–13 unpack count − 1; 15 YUV (CSC on); 17 tight; 18 MSB-aligned; 19–20
+fetch type (0 interleaved, 1 planar, 2 pseudo-planar); 23–24 chroma subsampling; 30–31 UBWC frame format. UNPACK
+holds the component in memory byte order: C0 = G/Y, C1 = B/Cb, C2 = R/Cr, C3 = A.
+
+**LM (`dpu_hw_lm.c`, DPU ≥ 4 uses the "combined alpha" layout):**
+
+| Reg | Off | Meaning |
+|---|---|---|
+| LM_OP_MODE | 0x00 | bit 31 right mixer of a pair; low bits = stages whose alpha goes out (`color3`) |
+| LM_OUT_SIZE | 0x04 | `0x08700438` |
+| LM_BORDER_COLOR_0/1 | 0x08 / 0x10 | the base (stage 0) colour, 12 bits per component |
+| BLENDn_OP | stage base + 0x00 | stage bases: 0x20, 0x38, 0x50, 0x68, 0x80, 0x98, 0xb0, 0xc8, 0xe0, 0xf8, 0x110 |
+| BLENDn_CONST_ALPHA | stage base + 0x04 | `fg_alpha << 16 | bg_alpha` (8 bits each) |
+
+- BLENDn_OP bits: FG alpha source 0–1 (0 FG const, 1 BG const, 2 FG pixel, 3 BG pixel), FG inv 2, FG mod 3, FG inv
+  mod 4, FG transparent 5; BG the same at 8–13.
+- Opaque plane (Linux's default when the format has no alpha): `BLEND_OP 0x100`, `CONST_ALPHA 0x00ff0000`.
+- Premultiplied alpha, plane opaque: `0x600` (BG alpha = FG pixel, inverted); coverage adds the mod bits.
+
+**CTL (`dpu_hw_ctl.c`, the pre-5.x layout):**
+
+| Reg | Off | Meaning |
+|---|---|---|
+| CTL_LAYER(LM_0/1/2/5) | 0x00 / 0x04 / 0x08 / 0x24 | 3-bit stage per pipe: VIG0 bits 0–2, VIG1 3–5, DMA0 18–20, DMA1 21–23; bit 24 BORDER_OUT |
+| CTL_LAYER_EXT / EXT2 / EXT3 | 0x40 / 0x70 / 0xa0 + 4·(lm−LM_0) | EXT: the 4th stage bit (VIG0 0, VIG1 2, DMA0 16, DMA1 18); EXT2: DMA2 in bits 0–3 |
+| CTL_TOP | 0x14 | bits 4–7 INTF (INTF_1 = 2), bit 17 command mode, 15–16 stream, 19–21 3D mux |
+| CTL_FLUSH | 0x18 | the double-buffer flush mask (below); reads back pending bits |
+| CTL_START | 0x1c | write 1: kick one command-mode frame; bit 0 reads "started" |
+| CTL_SW_RESET | 0x30 | bit 0, self-clearing (~30 µs) |
+| CTL_PREPARE | 0xd0 | Linux writes 1 at the start of every command-mode commit |
+
+- A stage field holds **stage index + 1**, index 0 = the base. Linux stages its bottom plane at index 1 (field value
+  2, blend registers at 0x20). Example: DMA0 as the only plane on LM_0 → `CTL_LAYER(LM_0) = 0x01080000`.
+- **Flush bits:** VIG0 0, VIG1 1, LM_0 6, LM_1 7, LM_2 8, DMA0 11, DMA1 12, DSPP_0 13, DSPP_1 14, **CTL 17**, LM_5
+  20, DMA2 24, INTF_3 28, INTF_2 29, **INTF_1 30**, INTF_0 31. Any LM change also sets bit 17.
+
+**Command-mode frame kick (Linux's order per commit, `dpu_crtc.c`, `dpu_encoder.c`, `dpu_encoder_phys_cmd.c`):**
+1. CTL_PREPARE = 1.
+2. LM blend setup, CTL_LAYER, SSPP registers; collect the flush bits (SSPP, LM, CTL).
+3. Wait until the previous frame is done (pp_done), at most 84 ms (`KICKOFF_TIMEOUT_MS`).
+4. If autorefresh is on: turn it off (below).
+5. CTL_FLUSH = mask, then **CTL_START = 1**.
+6. Wait for the CTL start interrupt (INTR2 bit 9 + ctl), or for pp_done if already started.
+7. Reconnect the external TE.
+
+**TE and vsync (pingpong, `dpu_hw_pingpong.c`):**
+
+| Reg | Off | Linux's value |
+|---|---|---|
+| PP_TEAR_CHECK_EN | 0x000 | 1 |
+| PP_SYNC_CONFIG_VSYNC | 0x004 | bits 0–18 vsync_count = 19.2 MHz / (vtotal × fps); bit 19 counter enable; **bit 20 external TE** |
+| PP_SYNC_CONFIG_HEIGHT | 0x008 | 2 × vtotal (a lost TE doesn't stall at once) |
+| PP_SYNC_WRCOUNT | 0x00c | start_pos + sync_threshold_start + 1 |
+| PP_VSYNC_INIT_VAL | 0x010 | vdisplay |
+| PP_INT_COUNT_VAL | 0x014 | read: frame count << 16 \| read-pointer line |
+| PP_SYNC_THRESH | 0x018 | `4 << 16 | 4` |
+| PP_START_POS | 0x01c | vdisplay |
+| PP_RD_PTR_IRQ | 0x020 | vdisplay + 1: the rd_ptr interrupt line |
+| PP_WR_PTR_IRQ / PP_OUT_LINE_COUNT | 0x024 / 0x028 | |
+| PP_LINE_COUNT | 0x02c | read: write-pointer line |
+| PP_AUTOREFRESH_CONFIG | 0x030 | bit 31 enable, bits 0–15 = one frame every N vsyncs |
+
+- **TE source** (DPU < 5): MDP_VSYNC_SEL at `0x0ae01414`, a 4-bit field per PP (PP_0 bits 12–15, PP_1 8–11, PP_2
+  4–7, PP_3 19–22). 0 = `mdp_vsync_p` (GPIO_0, Linux's default without `qcom,te-source`), 1/2 = the other GPIOs,
+  0xb…0xf = watchdog timers 4…0.
+- **Turning autorefresh off** (Linux's order): clear PP_SYNC_CONFIG_VSYNC bit 20, write PP_AUTOREFRESH_CONFIG 0, poll
+  PP_LINE_COUNT every 2 ms until it is 0 or ≥ vdisplay (the frame in flight is done), set bit 20 again.
+
+**Interrupts (`dpu_hw_interrupts.c`, legacy set; `msm_mdss.c`):**
+
+| Register | Physical | Use |
+|---|---|---|
+| MDSS HW_INTR_STATUS | `0x0ae00010` | bit 0 DPU, bit 4 DSI0, bit 5 DSI1, 8 HDMI, 12 eDP; no enable/clear here |
+| INTR2_EN / STATUS / CLEAR | `0x0ae01008` / `100c` / `102c` | bits 9–13 = CTL_0…4 start done |
+| INTR_EN / STATUS / CLEAR | `0x0ae01010` / `1014` / `1018` | below |
+| HIST_INTR_EN / STATUS / CLEAR | `0x0ae0101c` / `1020` / `1024` | histogram, unused |
+
+INTR bits: **PP_0…3 done 8–11** (frame transfer finished), **PP_0…3 rd_ptr 12–15** (once per TE at PP_RD_PTR_IRQ:
+the command-mode vblank), INTF_0…3 underrun 24/26/28/30, vsync 25/27/29/31 (video mode only). Linux's handler reads
+STATUS and EN, writes STATUS to CLEAR, then handles STATUS & EN. Our pipeline: SPI 83 → HW_INTR_STATUS bit 0 → INTR
+bits 8 (pp_done), 12 (rd_ptr), 26 (underrun); INTR2 bit 9+n (start). DSI0 can't raise SPI 83 today: its INTR_CTRL
+masks are all off.
+
+### 3. A page flip in command mode
+
+- Every SSPP, LM and CTL register written above is **double-buffered**. Linux calls the flush + start "a double
+  buffer flip of the ctl path": CTL_FLUSH arms the new values, and they latch when the next frame starts.
+- In command mode a frame starts only at a **kick**: CTL_START, or an autorefresh trigger. The DPU fetches the
+  buffer only while that frame transfers; the panel then refreshes itself from its own RAM. **With autorefresh off,
+  the old buffer is free as soon as the next frame's pp_done arrives** (no scanout keeps reading it).
+- The tear check holds the transfer behind the panel's read pointer (TE on gpio10), so a kicked frame doesn't tear.
+
+Minimal flip (autorefresh off, same format and size):
+1. Wait for pp_done of the previous kick (INTR bit 8).
+2. Clean the new buffer to the point of coherency (MDSS has no `dma-coherent` in the DTB; the SMMU has).
+3. SSPP SRC0_ADDR = new address.
+4. CTL_FLUSH = the SSPP's bit (Linux flushes SSPP + LM + bit 17 on every commit; the SSPP bit alone should do,
+   DP1 checks).
+5. CTL_START = 1. The frame goes out at the next TE; pp_done ~one frame later.
+
+With autorefresh left on, an armed flush should latch at the next autorefresh frame without CTL_START. Linux never
+does this (it turns autorefresh off before every kick), so it is unverified.
+
+### 4. Phone read list (owner runs it; RAM boot, splash pipeline running)
+
+Monitor: `peek <phys> [n]` reads n words (≤ 256). It uses the board I/O table (`A64_Io`) or, failing that, maps the
+page itself (`DPlatChunkHw`, fully blocking) under an XTRAP: **every address is reachable**, an abort is caught,
+a bus stall is not. "I/O" = covered by `pixel_bonito.cpp`'s table. Reads are SAFE while ABL's pipeline runs: the
+MDSS GDSC and the AHB/core clocks are on (DSI STATUS0 `0x5`). None of these registers clears on read.
+
+| # | Command | What it tells | Safety | I/O |
+|---|---|---|---|---|
+| M1 | `peek 0xae00000 1`, `peek 0xae00010 1`, `peek 0xae00144 1` | MDSS version (4.1 expected), pending sources, UBWC_STATIC | SAFE | yes |
+| M2 | `peek 0xae01000 12` | DPU revision; INTR2_EN/STATUS, INTR_EN/STATUS (+0x8…0x14): which interrupts ABL left on | SAFE | yes |
+| M3 | `peek 0xae01414 1`; `peek 0xae012ac 5` | VSYNC_SEL (TE source per PP); clock control | SAFE | yes |
+| C1 | `peek 0xae02000 64` and the same at `0xae02200`, `…2400`, `…2600`, `…2800` | each CTL: LAYER per LM, TOP (INTF + cmd bit), FLUSH, START, EXT layers, PREPARE (+0xd0): **which CTL drives INTF_1 and which pipe/LM it stages** | SAFE | yes |
+| L1 | `peek 0xae45000 72` (LM_0); then LM_1 `0xae46000`, LM_2 `0xae47000`, LM_5 `0xae4a000` if a CTL stages them | OUT_SIZE, border, blend ops per stage | SAFE | yes |
+| S1 | `peek 0xae25000 32`, `0xae27000 32`, `0xae29000 32`, `0xae05000 32`, `0xae07000 32` | each pipe's sizes, **SRC0_ADDR** (= `0x9c000000`, or an IOVA if ABL translates), stride, format, unpack, op mode, QoS | SAFE | yes |
+| P1 | `peek 0xae71000 13` (twice, a second apart); PP_1…3 at `0xae71800`, `0xae72000`, `0xae72800` | tear check on?, vsync_count (gives vtotal × fps), external TE bit, rd_ptr line, **AUTOREFRESH_CONFIG**, frame counter moving? | SAFE | yes |
+| I1 | `peek 0xae6b800 2`; `peek 0xae6b890 1`; `peek 0xae6b8a8 3`; `peek 0xae6b9c0 3` | INTF_1 timing engine (expect off in command mode), config, panel format, frame/line counts, INTF interrupt regs | SAFE | yes |
+| D1 | `peek 0xae55000 1`; `peek 0xae56700 1`; `peek 0xae567c0 1` | DSPP_0 in the path? PCC/GC on? | SAFE | yes |
+| V1 | `peek 0xaeb0000 1`; `peek 0xaeb0190 2`; `peek 0xaeb0200 2` | VBIF version; XIN_PND_ERR/XIN_SRC_ERR (bus or SMMU errors per client); halt control | SAFE while fetching (AXI clock on), RISKY after any display clock change | **no** |
+| K1 | `peek 0xaf02004 12`; `peek 0xaf02038 1`; `peek 0xaf03000 1`; `peek 0xaf04004 2` | dispcc branches (pclk0, mdp, rot, mdp_lut, vsync, byte0, byte0_intf, esc0), MDSS GDSC, AHB/AXI: bit 31 = clock off | SAFE | **no** |
+| K2 | `peek 0xaf02088 2`, `0xaf020b8 2`, `0xaf02058 2`, `0xaf020d0 2`, `0xaf02108 2` | RCG CMD/CFG for mdp, vsync, pclk0, byte0, esc0: source and divider ABL chose | SAFE | **no** |
+| K3 | `peek 0x10b00c 1`; `peek 0x10b024 1` | GCC_DISP_AHB, GCC_DISP_AXI branches | SAFE | yes (the video GCC page) |
+| X1 | `peek 0xae94008 1`, `peek 0xae94110 1` (as B0) | DSI still streaming, CMD_MDP_DONE | SAFE | yes |
+
+Not on the list:
+- **S2CR (`0x15000c00…`)**: never peeked (B0 hang).
+- The display RSC (`sde_rscc`, `0x0af20000`): a separate power domain, nothing needs it.
+- DSC: not in our path.
+
+**Contradiction to settle:** B0's hang was a monitor peek of S2CR **index 0**. The kernel reads S2CR for **every
+valid SMR** on every IPA or Venus attach (`qcom_smmu.cpp` `FreeBank` and `Route`), and the monitor's `smmu all`
+(`qcom_telmon.cpp`) prints it. The display's SMR 5 is valid, so S2CR[5] (`0x15000c14`) has been read on every boot
+that started IPA, and by `smmu all` on 2026-12-09, without a hang. That log line (SMR 5 → S2CR type and context bank,
+that bank's CBAR, SCTLR, TTBR0, TCR) answers question 5 below in one step. Whether to run `smmu all` again is the
+owner's call.
+
+### 5. The display SMMU
+
+**What we know:**
+- The apps SMMU is an MMU-500 under the hypervisor: SMR/S2CR accesses are trapped and emulated. Only **exact** SMRs
+  we write are routed (a masked one was ignored: C5b). Unmatched streams fault (sCR0.USFCFG = 1).
+- ABL's display SMR: index 5 = `0x80080880` (stream 0x880, mask 0x8: covers 0x880 and 0x888). Unknown: S2CR[5],
+  and whether anything covers 0xc80 (the DTB's second display stream; MDSS votes two memory paths, `mdp0-mem` and
+  `mdp1-mem`).
+- B1: the DSI command DMA read `0x9a027000` (ABL's own packet page) but not `0x9c8f0000`. The splash pixels end at
+  `0x9c8e6000`. **Likely ABL maps exactly the splash buffer and its packet page** (a translating context, or a
+  hypervisor stage-2 window), not the whole 36 MB region. The DMA "completed with no effect": a fault there ended
+  the read, it didn't stall the bus.
+
+**What Linux does** (`arm-smmu-qcom.c`, `arm-smmu.c`):
+- `qcom,sdm670-smmu-500` matches the generic `qcom,smmu-500` entry: no display ACTLR (the ACTLR client list has no
+  sdm670), reset = the plain MMU-500 reset (no SCM wait-for-safe call; that is sdm845-only).
+- **Handoff:** at probe it keeps every valid SMR it finds (id and mask as found) and marks its S2CR "bypass", so
+  ABL's streams keep flowing. It never reads those S2CRs.
+- **Bypass quirk:** it writes BYPASS to the **last** S2CR and reads it back. If the firmware turned it into FAULT,
+  it reserves the last context bank as a fake bypass: CBAR = stage 1 translate + stage 2 bypass, **SCTLR = 0**
+  (MMU off = no translation), and routes every "bypass" stream there as TRANS → that bank.
+- At reset it rewrites every SMR and S2CR (writes only).
+- `qcom,sdm670-mdss` gets an **identity** default domain: Linux never translates display traffic on this SoC.
+
+**DP1 proposal:**
+
+(a) Our own context for the display streams, Linux's way. No S2CR read; each step on a RAM boot; stop at the first
+surprise.
+1. **Look, don't touch:** read list S1 (is SRC0_ADDR `0x9c000000` or an IOVA?) and, if the owner agrees, the
+   `smmu all` line for SMR 5.
+2. **Map without the SMMU:** a DCS packet (brightness, as B1) from the splash's last page `0x9c8e5000` (inside the
+   pixels: one row of noise at the bottom), then from `0x9c8e7000` (just past). The first works and the second
+   doesn't → the exact-window theory holds.
+3. **A bypass bank:** take a free bank (`FreeBank`, as IPA and Venus do; proven safe) and program it as Linux's fake
+   bypass (CBAR S1-trans/S2-bypass, SCTLR 0). Or reuse the existing identity bank (IPA's, 1 GB blocks), which gives
+   the same result through a table.
+4. **Route SMR 5 there:** write S2CR[5] (`0x15000c14`) = type 0 (TRANS) | bank, without reading it first, then
+   TLBIALLNSNH + sync. Keep SMR 5 as it is (a new exact SMR for 0x880 would overlap it: `Route` refuses).
+   - If the hypervisor ignores the write: nothing changes (safe).
+   - If it takes it: the splash keeps showing (identity = the same addresses).
+   - Proof: B1's `0x9c8f0000` packet now works.
+5. **0xc80:** if no SMR covers it, add an exact SMR for 0xc80 (and 0x888/0xc88 if needed) to the same bank.
+6. **Then the DPU:** point the active pipe's SRC0_ADDR at a RAM buffer outside the splash, flush, kick.
+
+What could hang or break:
+- Step 4 routes live scanout. A wrong bank makes the DPU fault: underrun colour or a frozen frame (the panel keeps
+  its last image in command mode), not a CPU hang. We can't restore ABL's S2CR without having read it: a reboot
+  recovers.
+- A bank set to stall on faults (SCTLR.CFCFG = 1) would stall the DPU's AXI port. Program ours to terminate
+  (CFCFG 0), as `Program()` does.
+- An S2CR read of an index that hangs (index 0 did). Step 4 only writes.
+
+(b) Fallback: a swapchain inside the 36 MB carve-out `0x9c000000`–`0x9e400000`.
+- Four 1080×2160×4 buffers fit: `0x9c000000`, `0x9c8e6000`, `0x9d1cc000`, `0x9dab2000`. They end at `0x9e398000`,
+  below the lastlog ring at `0x9e3e0000`.
+- Needs: the I/O table and the MMU's NC block to cover them (today the I/O table maps `0x900000`); the DPU reaching
+  past `0x9c8e6000`. Step 2 above says whether it can. If ABL's window is just the splash, (b) has only one buffer.
+- With one buffer: autorefresh off, CPU draws between pp_done and the next kick. No tearing, but ~30 fps at best
+  (a ~15 ms transfer + the 4 ms copy miss the next TE).
+
+### 6. Clocks and power ABL leaves on
+
+All of these must stay on; our kernel touches none of them today. DP0 read list K1–K3 says which are on and at
+what rate.
+
+| Clock / domain | Register | Role |
+|---|---|---|
+| MDSS GDSC (`mdss_gdsc`) | dispcc +0x3000 | power for MDSS, DPU, DSI |
+| `disp_cc_mdss_ahb_clk`, `axi_clk` | +0x4004, +0x4008 | register access; the DPU's memory port |
+| `gcc_disp_ahb_clk`, `gcc_disp_axi_clk` | GCC `0x10b00c`, `0x10b024` | the GCC side of the same |
+| `disp_cc_mdss_mdp_clk` (+ `mdp_lut`) | +0x200c (+0x201c), RCG +0x2088 | DPU core; Linux's OPPs 19.2/171/358/430 MHz |
+| **`disp_cc_mdss_vsync_clk`** | +0x2024, RCG +0x20b8 | **19.2 MHz**: the tear check's line counter |
+| `byte0`, `byte0_intf`, `pclk0`, `esc0` | +0x2028, +0x202c, +0x2004, +0x2038 | DSI0, fed by the DSI0 PHY PLL |
+| RPMh: MMCX level, `mdp0/mdp1-mem` bandwidth | ABL's votes | the mdp clock's voltage; fetch bandwidth |
+
+- **The vsync clock's role:** PP_SYNC_CONFIG_VSYNC's count is vsync-clock ticks per panel line (19.2 MHz ÷ (vtotal
+  × fps)). The PP counts lines with it, re-synchronised at every TE edge (external TE, bit 20). The counter makes the
+  rd_ptr interrupt and holds a kicked frame behind the panel's read pointer. Without it: no rd_ptr interrupt, and
+  kicks wait on a TE that never comes (Linux's pp_done timeout path).
+- Command mode needs no pixel clock between frames, but ABL's autorefresh keeps the whole path busy: about 560 MB/s
+  of DDR reads (1080 × 2160 × 4 × 60) even when nothing changes.
+
+### 7. Open questions and risks
+
+Open (each closes with a read-list item):
+- Which CTL, pipe and LM ABL uses (C1, S1, L1), and **whether autorefresh is on** (P1). The design assumes it.
+- Is TE (tear check + external TE) set up (P1), or does ABL's autorefresh tear?
+- vtotal and fps: from vsync_count (P1) and the RCGs (K2).
+- **SRC0_ADDR:** a physical address, or an IOVA (S1)? The SMMU plan depends on it.
+- **S2CR[5]:** bypass, or a translating bank? 0xc80: covered at all (`smmu all`)?
+- Does an armed CTL_FLUSH latch under autorefresh without CTL_START? Not in Linux; test in DP1.
+
+Risks:
+- **Turning autorefresh off breaks every direct-to-screen writer.** The 2010 wserv/scdv stack, legacy apps and the
+  kernel console draw into the framebuffer with no update call. Keep autorefresh as the default mode; kick per frame
+  only for clients that flip (neoui), or kick on a timer for the rest.
+- **Page flipping breaks the display HAL contract.** It promises one fixed `iVideoAddress`. Flips need a new
+  interface (smooth-ui S5). The kernel console could get its own overlay pipe instead of drawing into the UI's buffer.
+- **The hypervisor:** a refused S2CR write is harmless; an accepted wrong one blanks the display until reboot.
+  `smmu all` already showed that reading valid S2CRs is safe, but the B0 rule stands until the owner lifts it.
+- **Bandwidth and power votes:** an RPMh vote we send on a shared BCM replaces the AP's whole vote (C5b: a data
+  abort). Voting MM/memory BCMs, or the coming suspend work (H3), could starve or power off the DPU (underruns,
+  black screen).
+- **Cache coherency:** the DPU doesn't snoop. Cacheable back buffers need a clean before every kick.
+- **The stage-2 window:** if the hypervisor, not ABL's bank, limits the display to the splash, (a) can't widen it
+  and (b) has one buffer. Step 2 tells which.
+
 ## Stages
 
 <!-- stages -->
