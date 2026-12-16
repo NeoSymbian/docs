@@ -385,7 +385,7 @@ board below, so check the board when they differ.
 | FA12b | A/V sync and speed fixes | ⬜ open | 2026-11-26 | seven steps in video-sync.md (FA12b plan); step 1 verifies files `fb90512` on the Pixel | [apps/files/](apps/files/README.md) |
 | FA13 | Outside Files: USB, Bluetooth, MMS, .sis | ⬜ open | 2026-11-28 | USB chooser, B5, C10 and ST10 in their owning areas | [apps/files/](apps/files/README.md) |
 | ST12 | System packages: npk-pack, ROM stubs, reviewed caps | ⬜ open | 2026-12-16 | NS18; with ST14 | [apps/store-system-apps](apps/store-system-apps.md) |
-| ST13 | System updates in NEOINST | ⬜ open | 2026-12-16 | after ST12 and ST7; the eclipse rule is settled from the loader's source (above), to confirm on `virt` | [apps/store-system-apps](apps/store-system-apps.md) |
+| ST13 | System updates in NEOINST | 🔵 active | 2026-12-16 | built (store `st13-system`, neoui `st13-system`, protocol 1.25): the `.npk` reader, the update rule, `SYSTEM_KEYS` (empty until ST16), REMOVE_UPDATE, LIST with ROM stubs, reconcile, the update hold through SYSSTART; left: the `virt` run | [apps/store-system-apps](apps/store-system-apps.md) |
 | ST14 | Server channels and machine upload | 🔵 active | 2026-12-16 | NS18 | [apps/store-system-apps](apps/store-system-apps.md) |
 | ST15 | NeoStore lists and updates system apps | ⬜ open | 2026-12-16 | after ST7 and ST13 | [apps/store-system-apps](apps/store-system-apps.md) |
 | ST16 | Build publishes system apps to Dev | ⬜ open | 2026-12-16 | after ST12 and ST14; `store` source public first | [apps/store-system-apps](apps/store-system-apps.md) |
