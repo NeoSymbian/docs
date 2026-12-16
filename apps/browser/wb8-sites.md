@@ -112,8 +112,8 @@ direction: TCG must translate every new piece of JIT code again, so short script
   Encryption with a device key comes later, shared with the Wi-Fi keys. **Save is on** (the owner, 2026-12-09):
   the store is **not encrypted yet**, plain text in the cage (`passwords`: site, user, password per line). A touched
   field of the site's https sign-in form gets its latest sign-in; a sign-in already saved as it is gets no sheet.
-- **The cookie rule** (allow / block third-party) and **the JavaScript switch** need per-webview pref plumbing in the
-  Servo fork.
+- **The cookie rule** (allow / block third-party) and **the JavaScript switch** are applied since WB10d, as Servo
+  prefs for the whole engine (not per webview): checked on the Pixel 2026-12-16.
 - **The gate:** GitHub and Google sign-in, still signed in after an engine restart.
 
 ## The site list and timings
