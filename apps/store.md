@@ -501,9 +501,15 @@ confirmation of `nsstore` database backup coverage remain open.
   | `DOWNLOAD` 2 | 0 URL (`/dl/{sha256}`); 1 sha256 (hex) | a job id; the file goes to `C:\private\e0009004\dl\<sha256>.part`, resumed with Range, renamed to `<sha256>.pkg` once its sha256 matches (`storeget-ipc`) |
   | `WATCH` 3 | 0 job id; 1 out (desc8): `done=… total=… path=…` | completes on the next change: 0, or the job's error |
   | `CANCEL` 4 | 0 job id | 0 |
-- **SISREGSRV** (the ST9 subset): `!SisRegistryServer` with the 2010 `sisregistryclient.dll` and SWI's SID checker
-  (`swisidchecker`, ECOM) in the ROM. It answers what AppArc's checker asks (`IsSidPresent`, `SidToFileName`) from
-  NEOINST's package records; other opcodes return `KErrNotSupported` until ST9.
+- **SISREGSRV** (the ST9 subset): `!SisRegistryServer` 1.0.0, answering `EIsSidPresent` (23: `TPckgC<TUid>` →
+  `TPckgBuf<TBool>`) and `ESidToFileName` (24: SID, out desc16 full name, drive or -1) from NEOINST's package records;
+  other opcodes return `KErrNotSupported` until ST9. The 2010 `sisregistryclient.dll` needs about ten SWI components
+  we don't build (plan, securitymanager with the certificate chain, …), so build ships a **client shim with the real
+  `.def`** (`toolchain/shims/sisregistryclient_neo.cpp`): `Connect` starts `SISREGSRV.EXE` on demand, `IsSidPresentL`
+  and `SidToFileNameL` speak the 2010 wire format, and every other export is the loud unimplemented stub until ST9.
+  SWI's SID checker (`swisidchecker`, ECOM interface 0x20007D8C, implementation 0x10281FBD) is built from its 2010
+  `.mmp`; without a checker AppArc skips every app registered on E:. STOREGET keeps a copy of `storeget-ipc` (the
+  store repo is private, browser is public).
 
 **The app registry in neoui** (`REGISTER`/`UNREGISTER`, reserved in [protocol.md](../neoui-shell/protocol.md#opcodes-app--shell)):
 - `REGISTER {key, exe, uid, caption per language, icon, pages, launcher, resident, hidden, handles}` and
