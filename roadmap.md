@@ -397,6 +397,9 @@ board below, so check the board when they differ.
 | FA12 | Video player: H.264, VP8, VP9 | 🔵 active | 2026-11-26 | neoui#52, files#16; 720p30 plays on the Pixel; V5, V6, release layout open | [apps/files/](apps/files/README.md) |
 | FA12b | A/V sync and speed fixes | ⬜ open | 2026-11-26 | seven steps in video-sync.md (FA12b plan); step 1 verifies files `fb90512` on the Pixel | [apps/files/](apps/files/README.md) |
 | FA13 | Outside Files: USB, Bluetooth, MMS, .sis | ⬜ open | 2026-11-28 | USB chooser, B5, C10 and ST10 in their owning areas | [apps/files/](apps/files/README.md) |
+| ST17 | CI upload on the server (OIDC, tokens, CI keys) | ⬜ open | 2026-12-16 | NS19; after ST14 | [apps/store-ci-publishing](apps/store-ci-publishing.md) |
+| ST18 | Console publishing page and publish-action | ⬜ open | 2026-12-16 | after ST17 and ST12 | [apps/store-ci-publishing](apps/store-ci-publishing.md) |
+| ST19 | Dev testers by invite code, on the phone | ⬜ open | 2026-12-16 | after ST17 and ST14 | [apps/store-ci-publishing](apps/store-ci-publishing.md) |
 | ST12 | System packages: npk-pack, ROM stubs, reviewed caps | ⬜ open | 2026-12-16 | NS18; with ST14 | [apps/store-system-apps](apps/store-system-apps.md) |
 | ST13 | System updates in NEOINST | 🔵 active | 2026-12-16 | built (store#8, neoui#86, protocol 1.25). `virt` (2026-12-16, test key for store + system): LIST shows ROM stubs `source=rom`; VERIFY `kind=npk code=`; a Clock `.npk` installs on C: and the C: copy runs (bare name, the loader's C: before Z:); `instcli remove-update` brings the ROM copy back; reconcile drops an update older than a new ROM's stub at boot; no PlatSec refusals. Left: HOLD/RELEASE with the shell running, `[requires] protocol`, the Pixel run | [apps/store-system-apps](apps/store-system-apps.md) |
 | ST14 | Server channels and machine upload | 🔵 active | 2026-12-16 | NS18 | [apps/store-system-apps](apps/store-system-apps.md) |
