@@ -106,7 +106,7 @@ board below, so check the board when they differ.
 | L2 | Two usable apps | 🔵 active | 2026-11-20 | Frozen Bubble done (legacy#4, #5); X-plore copy, rename, kept settings open | [user-side/legacy](user-side/legacy.md) |
 | L3 | Shell integration, several apps at once | ⬜ open | — | not started: damage-based drawing, a task protocol | [user-side/legacy](user-side/legacy.md) |
 | L4 | Runtime SIS install | ✖ dropped | 2026-11-18 | moved to NeoStore ST6 (apps/store.md): a Rust SIS installer in NEOINST; designed, not built | [user-side/legacy](user-side/legacy.md) |
-| L5 | Breadth: modes, FEP, media, a corpus | 🔵 active | 2026-11-20 | key pads, sound, sockets done; open: AknFep, rotation, IAP records, a corpus | [user-side/legacy](user-side/legacy.md) |
+| L5 | Breadth: modes, FEP, media, a corpus | 🔵 active | 2026-12-16 | key pads, sound, sockets done; open: AknFep, rotation, IAP records, a corpus (now NeoStore ST22 in apps/store-classic.md: archive.org packages graded on the Pixel) | [user-side/legacy](user-side/legacy.md) |
 | R0 | Toolchain spike: Rust in a C++ EXE | ✅ done | 2026-11-06 | NEOHELLO prints on Syborg; symbian-2010 `3167456` | [user-side/rust-integration](user-side/rust-integration.md) |
 | R1 | An EXE written only in Rust | ✅ done | 2026-11-06 | NEOR1 exits 42, NEOPANIC panics RUST; e32-rs `8b903c1` | [user-side/rust-integration](user-side/rust-integration.md) |
 | R2 | The `e32` core: heap, threads, fs | ✅ done | 2026-11-06 | NEOTEST 6/6; C: loading fixed, symbian-2010 `c6b0b10` | [user-side/rust-integration](user-side/rust-integration.md) |
@@ -422,6 +422,9 @@ board below, so check the board when they differ.
 | ST17 | CI upload on the server (OIDC, tokens, CI keys) | ⬜ open | 2026-12-16 | NS19; after ST14 | [apps/store-ci-publishing](apps/store-ci-publishing.md) |
 | ST18 | Console publishing page and publish-action | ⬜ open | 2026-12-16 | after ST17 and ST12 | [apps/store-ci-publishing](apps/store-ci-publishing.md) |
 | ST19 | Dev testers by invite code, on the phone | ⬜ open | 2026-12-16 | after ST17 and ST14 | [apps/store-ci-publishing](apps/store-ci-publishing.md) |
+| ST20 | Server: classic imports, grades, reports, mail, Hide | ⬜ open | 2026-12-16 | NS22–NS24 | [apps/store-classic](apps/store-classic.md) |
+| ST21 | NeoStore: grade badge and the Report sheet | ⬜ open | 2026-12-16 | after ST20 | [apps/store-classic](apps/store-classic.md) |
+| ST22 | The classic corpus: triage, wave 1 (20), wave 2 (bulk), regrade | ⬜ open | 2026-12-16 | after ST20; feeds legacy L5 | [apps/store-classic](apps/store-classic.md) |
 | ST12 | System packages: npk-pack, ROM stubs, reviewed caps | ⬜ open | 2026-12-16 | NS18; with ST14 | [apps/store-system-apps](apps/store-system-apps.md) |
 | ST13 | System updates in NEOINST | 🔵 active | 2026-12-16 | built (store#8, neoui#86, protocol 1.25). `virt` (2026-12-16, test key for store + system): LIST shows ROM stubs `source=rom`; VERIFY `kind=npk code=`; a Clock `.npk` installs on C: and the C: copy runs (bare name, the loader's C: before Z:); `instcli remove-update` brings the ROM copy back; reconcile drops an update older than a new ROM's stub at boot; no PlatSec refusals. Left: HOLD/RELEASE with the shell running, `[requires] protocol`, the Pixel run | [apps/store-system-apps](apps/store-system-apps.md) |
 | ST14 | Server channels and machine upload | 🔵 active | 2026-12-16 | NS18 | [apps/store-system-apps](apps/store-system-apps.md) |

@@ -19,6 +19,7 @@ collects them.
 | [store.md](store.md) | NeoStore's catalogue server, website and console, plus the planned phone app, installer and `.npk` format | active |
 | [store-system-apps.md](store-system-apps.md) | NeoSymbian's own apps as NeoStore packages: in the ROM, updated through the store (NS18) | active |
 | [store-ci-publishing.md](store-ci-publishing.md) | Publishing to NeoStore from a repo's GitHub Actions: OIDC trusted publishing, API tokens, CI keys, Dev testers by invite code (NS19) | open |
+| [store-classic.md](store-classic.md) | The classic S60 catalogue from archive.org: grades on the Pixel, reports and removal requests (NS22–NS24) | open |
 | [browser/README.md](browser/README.md) | The web browser (Servo): the hub and the stage tracker | active |
 | [browser/design.md](browser/design.md) | The choice of engine (2026-11-15): every candidate, why Servo | reference |
 | [browser/architecture.md](browser/architecture.md) | The browser's repositories, forks, processes and platform prerequisites | reference |

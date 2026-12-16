@@ -71,7 +71,8 @@ From the console (owner, 2026-11-18):
   - The web console uses HTTPS only.
   - The phone uses plain HTTP for `/v1` and `/dl` until NEOSTORE ships with HTTPS ([ST7](#phases), NS14). Until
     then a Cloudflare configuration rule turns off Always Use HTTPS for those two paths.
-- **NS12 Old apps must be redistributable.**
+- **NS12 Old apps must be redistributable.** *Replaced by NS22 (owner, 2026-12-16;
+  [store-classic.md](store-classic.md)): unmodified originals that are public on archive.org, credited, non-commercial.*
   - Only freeware and open-source apps whose licence allows redistribution, or apps whose author gave permission.
   - Each release records its licence and the proof.
 
@@ -631,6 +632,8 @@ From the canvas (the full table is on [`spec-map`](https://claude.ai/artifact/Rs
 Each phase ends with host tests, and for the phone, the QEMU `virt` CI (neoui's `virt-taps` workflow) and the Pixel.
 
 NeoSymbian's own apps as store packages (NS18, ST12–ST16) are in [store-system-apps.md](store-system-apps.md).
+The classic S60 catalogue, reports and compatibility grades (NS22–NS24, ST20–ST22) are in
+[store-classic.md](store-classic.md).
 
 | Phase | Work | Repos | Gate | Boards |
 |---|---|---|---|---|
@@ -715,6 +718,5 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 - **OCSP and the Symbian Signed trust chain:** the servers are gone and the roots expired. The certificate is shown;
   trust comes from store review.
 - **User accounts on the phone** and syncing ratings across devices (NS03).
-- **Hosting old apps without redistribution rights** (NS12).
 - **Copying the 2010 SWI or Ovi Store client code:** the 2010 sources (EPL) are reference for formats and behaviour
   only.

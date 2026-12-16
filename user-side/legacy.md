@@ -173,7 +173,7 @@ pad states, console, settings; the spec sheets "Pad keys", "Touch & hold", "Pad 
 | L2 | Two usable apps | active | 2026-11-20 | Frozen Bubble done (legacy#4, #5); X-plore copy, rename, kept settings open |
 | L3 | Shell integration, several apps at once | open | — | not started: damage-based drawing, a task protocol |
 | L4 | Runtime SIS install | dropped | 2026-11-18 | moved to NeoStore ST6 (apps/store.md): a Rust SIS installer in NEOINST; designed, not built |
-| L5 | Breadth: modes, FEP, media, a corpus | active | 2026-11-20 | key pads, sound, sockets done; open: AknFep, rotation, IAP records, a corpus |
+| L5 | Breadth: modes, FEP, media, a corpus | active | 2026-12-16 | key pads, sound, sockets done; open: AknFep, rotation, IAP records, a corpus (now NeoStore ST22 in apps/store-classic.md: archive.org packages graded on the Pixel) |
 <!-- /stages -->
 
 What each milestone covers, when it is done, and where it stood on 2026-11-20:
