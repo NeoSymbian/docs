@@ -91,6 +91,10 @@ Revised from the console (owner, 2026-12-16):
   NEK5, `elf64` (native LP64 programs, [../kernel/modernization.md](../kernel/modernization.md)). One ABI per
   package, no fat packages: the store serves each phone the release it can run, and NEOINST refuses an ABI the phone
   can't run.
+- **NS16 One store signature for both formats.** An approved `.npk` gets the same detached, signed approval record
+  as a SIS package (`neostore-sis-approval-v1`, with `format` `npk` and its `abi`); there is no `META/STORE` entry. The
+  package keeps the developer's bytes and sha256, and inst-core's verifier covers both. NEOINST keeps the record
+  with the installed package, so a later side-load of the same file from Files still finds it.
 
 For the implementation (2026-11-18):
 - **The repo:** `NeoSymbian/store`, laid out like `phone` and `files`.
@@ -216,7 +220,7 @@ AppArc (appsupport `d87d1ec3`) and the file server's loader:
 | file actions: install, run (RI, RR, RB, RW, RS, RBS, RA, FM), text (TC, TS, TA, TE, FA), null; VR on install | FileDescription op + options | `[[file]] op`, `options` |
 | capabilities | FileDescription capabilities, E32 header | `[[exe]] caps`. The header stays authoritative: NEOINST checks they match. |
 | SID, VID, stack, heap, flags | E32 header | `[[exe]] sid`, `vid`, `stack`, `heap` |
-| signatures + certificate chain | SignatureCertificateChain | `META/SIGNATURE` (developer) and `META/STORE` (store), Ed25519 |
+| signatures + certificate chain | SignatureCertificateChain | `META/SIGNATURE` (developer, Ed25519) and the store's detached approval record (NS16) |
 | embedded packages | InstallBlock controllers | none: a dependency on another package instead |
 | caption, short caption per language | LOCALISABLE_APP_INFO | `[text.<lang>] name`, `caption` (≤ 48 bytes, the ENTRY limit) |
 | group (Games, …) | reg rsc `group_name` | `[text.<lang>] group` (Apps, Games). It also picks the default key pad for classic games. |
@@ -338,15 +342,19 @@ sha256  = "51c0…7a2e"
 |---|---|---|
 | 1 | `manifest.toml` | stored, never compressed; read before anything else |
 | 2…n | the files (`sys/`, `private/`, `resource/`, icons) | stored or deflate (miniz_oxide on the phone) |
-| n+1 | `META/SIGNATURE` | the developer's Ed25519 public key + a signature over `sha256(manifest.toml)` followed by every `(path, sha256)` sorted by path |
-| n+2 | `META/STORE` | added by the server on approval: the store key's Ed25519 signature over the same digest + the review id |
+| n+1 | `META/SIGNATURE` | 96 bytes: the developer's Ed25519 public key, then its signature over `"neostore-npk-v1" 0x00 ‖ sha256(manifest.toml) ‖` for every other entry except `META/*`, sorted by name bytes, `name ‖ 0x00 ‖ sha256` (raw 32-byte digests). No other `META/` entry is allowed. |
+
+The store's approval is not in the zip: it is the detached record of NS16, served with the release. The server
+already checks this layout ([server README](https://github.com/NeoSymbian/store/blob/main/server/README.md#neosymbian-packages-npk));
+`crates/npk` builds the same signed bytes.
 
 - **`npk-pack`** (host, `crates/npk`) builds a package from a staticlib build. It takes an `exes.txt` line plus a
   `manifest.toml` and fills in sha256, stack, heap and caps.
 - **`build/emitter/build_rust_exe.py`** gains `caps=` and `vid=` on `exes.txt` lines (today it can set neither) and an
   `npk=` output, so the same build makes the ROM image and a store package.
-- **Developer keys** are registered in the console (`store-web-dev-release`). The store's key pair lives on the
-  server. The phone has the public key built in, with a second slot for rotation.
+- **Developer keys** are registered in the console (`/console/keys`), where a developer also reserves a block of 256
+  UIDs from 0xE1000000. An upload is accepted only when its signer is one of the uploader's active keys and the
+  package UID and every UID3 and SID are in the uploader's blocks. The store's key pair lives on the server. The phone has the public key built in, with a second slot for rotation.
 
 ## How it works
 
@@ -365,17 +373,19 @@ sha256  = "51c0…7a2e"
 - **Migrations** are numbered `.sql` files embedded in the binary, applied by `neostore migrate`.
 
 **The phone API** (JSON; plain HTTP under NS11 until ST7, then HTTPS only, NS14). The table includes later phases. The
-[server README](https://github.com/NeoSymbian/store/blob/main/server/README.md#read-api) documents the shipped routes
-and signature encoding. Update checks, ratings and reviews are still planned.
+[server README](https://github.com/NeoSymbian/store/blob/main/server/README.md#phone-api) documents every route, the
+signed message formats for ratings and reports, and the rate limits.
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/v1/index` | Every listed app, light: id, key, name, kind, platform, icon, rating, latest version + code, size, sha256. It has an ETag, and the `X-Neo-Sig` header carries the store key's signature over the body. |
+| GET | `/v1/index?abi=&device=` | Every listed app, light, with the newest release this ABI (NS15) and device can run: id, key, name, kind, platform, icon, rating, latest version + code, size, sha256. It has an ETag, and the `X-Neo-Sig` header carries the store key's signature over the body. |
 | GET | `/v1/apps/{id}` | Texts, screenshots, banner, releases, capabilities, rating histogram, top reviews |
 | GET | `/v1/apps/{id}/reviews?sort=&cursor=` | Reviews, paged |
-| POST | `/v1/apps/{id}/rating` | `{stars, text, version, ts, pubkey, sig}`, signed by the device key. One per device: a new post replaces the old one. Rate-limited per key and per IP. |
+| POST | `/v1/apps/{id}/rating` | `{stars, text, version, ts, pubkey, sig}`, signed by the device key over `"neostore-rating-v1" 0x00 app 0x00 stars 0x00 version 0x00 ts 0x00 text`. One per device: a newer `ts` replaces it, an older one is a replay. Rate-limited per key and per IP. |
+| POST | `/v1/apps/{id}/reviews/{key}/report` | A device-signed report on a review; the admin's queue lists it. |
 | GET | `/v1/featured`, `/v1/categories`, `/v1/search?q=` | Banners and rows, the vocabulary, search (Postgres full text) |
-| POST | `/v1/updates` | Body: installed `(uid, code)` pairs. Returns the available updates. |
+| POST | `/v1/updates` | Body: `abi`, `device` and the installed `(uid, code)` pairs. Returns the newest approved release with a greater code for each. |
+| GET | `/healthz` | Database reachable: the readiness probe. |
 | GET | `/dl/{sha256}` | The package, proxied from MinIO, with Range |
 | GET | `/img/{sha256}?w=&fmt=png\|argb` | Images pre-sized for the phone. `argb` is raw pixels, so the phone needs no PNG or JPEG decoder for icons. HTTPS-only on Atlas. |
 
@@ -391,8 +401,8 @@ form. The design includes the pages below.
 - **Admin, a review:** the extracted metadata, the capability diff, the licence proof (NS12), and Approve, Ask for
   changes or Reject with a note. [`web-admin-review`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e483852bb49a).
 
-Approve countersigns the package (`META/STORE` for `.npk`; a detached record for SIS) and republishes the signed
-index. Listing changes go through the same queue.
+Approve signs the detached approval record (NS16) with the system capabilities the reviewer ticked (NS07) and
+republishes the signed index. Listing changes go through the same queue.
 
 ST2 also adds an HTTPS website at `/` for catalogue browsing, search and filters, with public details under
 `/apps/{slug}`. It uses the published catalogue and existing `/dl/` routes. Any GitHub account can submit a
@@ -428,7 +438,7 @@ confirmation of `nsstore` database backup coverage remain open.
    ([`downloading`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-42cb74e6cc31)) and in the shade ([`shade`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-26e1d76ed174)).
 3. **Verify.** NEOINST `VERIFY`:
    - the sha256 matches the index;
-   - `META/STORE` and `META/SIGNATURE` are valid (for SIS, the store's detached record);
+   - the store's detached approval record and, for `.npk`, `META/SIGNATURE` are valid;
    - the key and UID belong to this vendor;
    - `[requires]` is met.
 4. **Consent.** The capability sheet ([`consent`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-118ab796bc7a), NS07). For a SIS, also its language, drive and option
@@ -525,7 +535,7 @@ Each phase ends with host tests, and for the phone, the QEMU `virt` CI (neoui's 
 | **ST2** the website and console | Public catalogue and downloads. GitHub OAuth, listing edits, SIS uploads, review and signed approvals, audit log. `.npk` follows ST3 and ratings moderation follows ST8. | store | Local developer submits a fixture, owner approves, signed index changes. Verify CSRF, roles and resumed bytes. On Atlas, verify real OAuth roles, public web pages and the existing signed catalogue and NeoDebug download. | [`web-signin`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-fa9c40f7be3a), [`web-dev-apps`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-d86869e10001), [`web-dev-listing`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-95477f374bcd), [`web-dev-release`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-c1db1c79ae63), [`web-admin-queue`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e577a9a701a0), [`web-admin-review`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e483852bb49a) |
 | **ST3** `.npk` | `crates/npk` (manifest with `abi`, zip, signatures) + fuzzing; `npk-pack`; `caps=`/`vid=`/`npk=` in build; `.npk` uploads and countersigning on the server | store, build | NEOKIT packed as `.npk` round-trips; a tampered file or manifest is refused; a foreign `abi` is refused | [`spec-npk`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-9abf29cffae0) |
 | **ST4** the app registry | `REGISTER`/`UNREGISTER` (reserved in protocol.md); the registry file; the built-in apps moved into it; the grid as a model; OPEN and `connect` for registered keys | neoui | a registered test EXE on C: shows on the grid, opens a page and connects; the ROM apps are unchanged | — |
-| **ST5** NEOINST for `.npk` | the `.npk` reader on ST6's core: `META/STORE` + `META/SIGNATURE`, `[requires]`, NS07 consent, `REGISTER`/`UNREGISTER` to SYSSTART | store, neoui | install, upgrade, uninstall of a test `.npk` on the Pixel; the app joins the grid and OPEN; power cut mid-install leaves the old version | [`consent`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-118ab796bc7a), [`installing`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-8b4a1a4915c5), [`installed`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-338d889e6ca1), [`install-error`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-beaa08ab6295), [`uninstall`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-5c5159a21e52), [`shade`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-26e1d76ed174) |
+| **ST5** NEOINST for `.npk` | the `.npk` reader on ST6's core: the approval record + `META/SIGNATURE`, `[requires]`, NS07 consent, `REGISTER`/`UNREGISTER` to SYSSTART | store, neoui | install, upgrade, uninstall of a test `.npk` on the Pixel; the app joins the grid and OPEN; power cut mid-install leaves the old version | [`consent`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-118ab796bc7a), [`installing`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-8b4a1a4915c5), [`installed`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-338d889e6ca1), [`install-error`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-beaa08ab6295), [`uninstall`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-5c5159a21e52), [`shade`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-26e1d76ed174) |
 | **ST6** NEOINST + SIS on the phone (first, NS13) | NEOINST's core: inst-ipc 1.0, temp-then-rename copy with rollback, the package record, uninstall; `crates/sis` (a port of `sis.py`, then conditions, embedded, SA/SP/PU, FR/FT/FN, `\sys\hash`); the store's detached SIS record checked; AppArc registration; Classic apps refreshes live; a small fshell client (`INSTCLI.EXE`) until ST7/ST10 bring the screens. Replaces legacy L4's SWI port | store, legacy, build | X-plore, Frozen Bubble and NeoDebug installed at runtime from C: and E: match the ROM-built ones and run; upgrade works; uninstall leaves no files; a power cut mid-install leaves the old state; a cap-less EXE still can't write `\sys\bin` or another app's `\private` | [`app-classic`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-05c811454b3c), [`sis-options`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-04c8824816e0) |
 | **ST7** NEOSTORE v1 | STOREGET (HTTPS, NS14), the index cache, the four tabs, search, app page, screenshots, download with resume, updates and Update all, installed apps, settings | store | every phone board matches its host snapshot; a 200-app index scrolls smoothly; Discover works offline | [`discover`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2ab0bd3ae9ca), [`apps`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-9ef244c7a60f), [`games`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-0bcd1b1850a5), [`category`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-01578e09938b), [`filter`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-7fd89bd4aee9), [`search`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-74430da5a9a5), [`search-results`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-797df93ddbdc), [`app`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2f38a283d1c7), [`app-installed`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-1c61fbcaae8c), [`screens`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-6ee5ca7d347d), [`about`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-eedbe11abe2c), [`downloading`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-42cb74e6cc31), [`updates`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-cde1c41781a7), [`updates-empty`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-78a528d3f9f8), [`library`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-413d62f4389a), [`menu`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2b5f6bf2f828), [`settings`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2d739b3f8410), [`offline`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-a5d6fba0d114), [`discover-loading`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-13ef84fd3759), [`b-discover`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-8c686ed8651c), [`b-app`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-44be6aa1cef6) |
 | **ST8** ratings | The device key, signed ratings, reviews list and sort, my review, server rate limits and hiding | store | one rating per device enforced; a forged signature is refused | [`rate`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-614f282e5550), [`reviews`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-b8a64fe52686), [`review-mine`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-f215389ade3e) |
@@ -566,8 +576,14 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
   Public browsing, filtered search, the NeoDebug detail page, signatures and download resume verified on Atlas.
   The publishing console awaits GitHub OAuth and Cloudflare origin configuration and live role checks.
   [Public catalogue](https://store.neosymbian.org/) · [Store implementation](https://github.com/NeoSymbian/store/pull/1)
-- **Later phases.** `.npk` support, the phone app, installers, updates and ratings are still planned. Installing the
-  NeoDebug SIS on-device is part of ST6.
+- **Server for ST3 and ST8, 2026-12-16.** Atlas runs `nsstore-api:st8-4f97117`
+  ([store#3](https://github.com/NeoSymbian/store/pull/3)); migrations 005 and 006 applied. Signed `.npk` releases
+  through the console (developer keys, UID blocks, system caps ticked at review and signed in the detached record),
+  `?abi=&device=` on the index, `POST /v1/updates`, signed ratings and reports, `/healthz`. Verified live: the index
+  signature, the NeoDebug approval and a resumed download, updates for NeoDebug's UID, an empty `elf64` index, a forged
+  rating refused. The `.npk` path is tested end to end against PostgreSQL and MinIO, not yet with a real package.
+- **Later phases.** The phone app, `npk-pack`, NEOINST for `.npk` and the phone side of ratings are still planned.
+  Installing the NeoDebug SIS on-device is part of ST6.
 
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
@@ -575,12 +591,12 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 | ST0 | Spikes: PlatSec proof, HTTPS, SIS enums | open | 2026-12-16 | first (NS13). Done on QEMU `virt`: NEOSECK (e32-rs#23) is refused writing `C:\sys\bin`, another `\private`, reading `\sys\bin` and a WriteDeviceData HAL call (-46 each); `PLATSEC_DIAG=1` (kernel#63, build#87); HTTPS NEOGET (browser#24); the SIS facts above. Pixel (2026-12-16): NEOSECK `5 ok, 0 failed` with a `*PlatSec* ERROR` line per refusal. Left: NEOGET over HTTPS on the phone (that image had no SIM and no saved Wi-Fi) |
 | ST1 | The Go server on Atlas | active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. |
 | ST2 | Public catalogue and publishing console | active | 2026-12-01 | Public website live on Atlas. Console OAuth and live role checks pending. |
-| ST3 | The `.npk` format and `npk-pack` | open | 2026-12-16 | after ST6 (NS13); the manifest names its `abi` (NS15) |
+| ST3 | The `.npk` format and `npk-pack` | open | 2026-12-16 | after ST6 (NS13); the manifest names its `abi` (NS15). Server side live (store#3, `st8-4f97117`): reading and verifying `.npk`, developer keys, UID blocks, review with system caps, per-ABI index and `/v1/updates`. Left: `crates/npk` + `npk-pack` in Rust to the same `META/SIGNATURE` format |
 | ST4 | The app registry in neoui | open | — | after ST3; opcodes reserved in protocol.md |
 | ST5 | NEOINST for `.npk` | open | 2026-12-16 | after ST4, on ST6's installer core |
 | ST6 | NEOINST + SIS installs on the phone | open | 2026-12-16 | next after ST0 (NS13); replaces legacy L4's SWI port. Built: store#2 (NEOINST, INSTCLI, sis, inst-core), neoui#82, legacy#10; on QEMU `virt` X-plore and Frozen Bubble install, reinstall and uninstall, and Classic apps follows. Left: the Pixel, E:, upgrades with other versions, a power cut mid-install |
 | ST7 | NEOSTORE v1, the phone app, HTTPS via STOREGET | open | 2026-12-16 | needs ST1 and ST6 (NS14) |
-| ST8 | Ratings with the device key | open | — | needs ST7 |
+| ST8 | Ratings with the device key | open | 2026-12-16 | needs ST7. Server side live (store#3): signed ratings and reports, reviews with histogram, hide in the console. Left: the phone side in NEOSTORE |
 | ST9 | SisRegistry compatibility | open | — | last group |
 | ST10 | Links from Files and Settings | open | — | last group; replaces Files FA13's install button |
 | ST11 | STOREGET on the shared certificate store | open | 2026-12-16 | needs browser WB6's certificates; HTTPS itself ships in ST7 |
