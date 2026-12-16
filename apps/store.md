@@ -574,14 +574,15 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
   PostgreSQL and MinIO. The owner approval published the signed index and detached SIS record, and the resumed
   download matched the fixture bytes. Atlas runs `nsstore-api:st2-71f44cf` with the public website enabled.
   Public browsing, filtered search, the NeoDebug detail page, signatures and download resume verified on Atlas.
-  The publishing console awaits GitHub OAuth and Cloudflare origin configuration and live role checks.
+  The publishing console went live on 2026-12-16 (see below).
   [Public catalogue](https://store.neosymbian.org/) · [Store implementation](https://github.com/NeoSymbian/store/pull/1)
 - **Server for ST3 and ST8, 2026-12-16.** Atlas runs `nsstore-api:st8-4f97117`
   ([store#3](https://github.com/NeoSymbian/store/pull/3)); migrations 005 and 006 applied. Signed `.npk` releases
   through the console (developer keys, UID blocks, system caps ticked at review and signed in the detached record),
   `?abi=&device=` on the index, `POST /v1/updates`, signed ratings and reports, `/healthz`. Verified live: the index
   signature, the NeoDebug approval and a resumed download, updates for NeoDebug's UID, an empty `elf64` index, a forged
-  rating refused. The `.npk` path is tested end to end against PostgreSQL and MinIO, not yet with a real package.
+  rating refused. The console is on: the owner signs in through GitHub as admin; without the Cloudflare edge header
+  `/console` answers 404, also to a direct origin request with a spoofed `X-Forwarded-Proto`. The `.npk` path is tested end to end against PostgreSQL and MinIO, not yet with a real package.
 - **Later phases.** The phone app, `npk-pack`, NEOINST for `.npk` and the phone side of ratings are still planned.
   Installing the NeoDebug SIS on-device is part of ST6.
 
@@ -590,7 +591,7 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 |---|---|---|---|---|
 | ST0 | Spikes: PlatSec proof, HTTPS, SIS enums | open | 2026-12-16 | first (NS13). Done on QEMU `virt`: NEOSECK (e32-rs#23) is refused writing `C:\sys\bin`, another `\private`, reading `\sys\bin` and a WriteDeviceData HAL call (-46 each); `PLATSEC_DIAG=1` (kernel#63, build#87); HTTPS NEOGET (browser#24); the SIS facts above. Pixel (2026-12-16): NEOSECK `5 ok, 0 failed` with a `*PlatSec* ERROR` line per refusal. Left: NEOGET over HTTPS on the phone (that image had no SIM and no saved Wi-Fi) |
 | ST1 | The Go server on Atlas | active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. |
-| ST2 | Public catalogue and publishing console | active | 2026-12-01 | Public website live on Atlas. Console OAuth and live role checks pending. |
+| ST2 | Public catalogue and publishing console | done | 2026-12-16 | Public website live on Atlas. Console live since 2026-12-16: GitHub OAuth app "NeoStore console" (NeoSymbian org), Cloudflare edge header on `/console*`, owner signed in as admin. Left: a non-owner sign-in check |
 | ST3 | The `.npk` format and `npk-pack` | open | 2026-12-16 | after ST6 (NS13); the manifest names its `abi` (NS15). Server side live (store#3, `st8-4f97117`): reading and verifying `.npk`, developer keys, UID blocks, review with system caps, per-ABI index and `/v1/updates`. Left: `crates/npk` + `npk-pack` in Rust to the same `META/SIGNATURE` format |
 | ST4 | The app registry in neoui | open | — | after ST3; opcodes reserved in protocol.md |
 | ST5 | NEOINST for `.npk` | open | 2026-12-16 | after ST4, on ST6's installer core |
