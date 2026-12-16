@@ -572,13 +572,13 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
-| ST0 | Spikes: PlatSec proof, HTTPS, SIS enums | open | 2026-12-16 | first (NS13). Done on QEMU `virt`: NEOSECK (e32-rs#23) is refused writing `C:\sys\bin`, another `\private`, reading `\sys\bin` and a WriteDeviceData HAL call (-46 each); `PLATSEC_DIAG=1` (kernel#63, build#87); HTTPS NEOGET (browser#24); the SIS facts above. Left: the Pixel run |
+| ST0 | Spikes: PlatSec proof, HTTPS, SIS enums | open | 2026-12-16 | first (NS13). Done on QEMU `virt`: NEOSECK (e32-rs#23) is refused writing `C:\sys\bin`, another `\private`, reading `\sys\bin` and a WriteDeviceData HAL call (-46 each); `PLATSEC_DIAG=1` (kernel#63, build#87); HTTPS NEOGET (browser#24); the SIS facts above. Pixel (2026-12-16): NEOSECK `5 ok, 0 failed` with a `*PlatSec* ERROR` line per refusal. Left: NEOGET over HTTPS on the phone (that image had no SIM and no saved Wi-Fi) |
 | ST1 | The Go server on Atlas | active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. |
 | ST2 | Public catalogue and publishing console | active | 2026-12-01 | Public website live on Atlas. Console OAuth and live role checks pending. |
 | ST3 | The `.npk` format and `npk-pack` | open | 2026-12-16 | after ST6 (NS13); the manifest names its `abi` (NS15) |
 | ST4 | The app registry in neoui | open | — | after ST3; opcodes reserved in protocol.md |
 | ST5 | NEOINST for `.npk` | open | 2026-12-16 | after ST4, on ST6's installer core |
-| ST6 | NEOINST + SIS installs on the phone | open | 2026-12-16 | next after ST0 (NS13); replaces legacy L4's SWI port |
+| ST6 | NEOINST + SIS installs on the phone | open | 2026-12-16 | next after ST0 (NS13); replaces legacy L4's SWI port. Built: store#2 (NEOINST, INSTCLI, sis, inst-core), neoui#82, legacy#10; on QEMU `virt` X-plore and Frozen Bubble install, reinstall and uninstall, and Classic apps follows. Left: the Pixel, E:, upgrades with other versions, a power cut mid-install |
 | ST7 | NEOSTORE v1, the phone app, HTTPS via STOREGET | open | 2026-12-16 | needs ST1 and ST6 (NS14) |
 | ST8 | Ratings with the device key | open | — | needs ST7 |
 | ST9 | SisRegistry compatibility | open | — | last group |
