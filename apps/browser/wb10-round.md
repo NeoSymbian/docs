@@ -28,18 +28,18 @@ merged once it passes on the Pixel by RAM boot; installing it is a separate deci
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
-| WB10a | Owed checks: the controls after a full-screen video ends, contenteditable's keyboard, a 300-option `<select>`, the long one-engine session | open | — | wave 1, image `wb9m` |
-| WB10b | Memory: a heap line every 30 s, heap pressure → tab eviction (protocol 1.10), the heap cap at 1 GB (kernel address space) | open | — | wave 1 |
-| WB10c | The JIT's code flush reaches every core (WB8d's left item) | open | — | wave 1 |
-| WB10d | Logins: per-tab JavaScript switch and cookie rule applied, GitHub (+ Google) sign-in kept across restarts, `set2-app-browser` | open | — | wave 2 |
-| WB10e | `KEYSTORE.EXE`: sealed passwords and Wi-Fi keys | open | — | wave 2 |
-| WB10f | Page loads under 10 s: timing per phase first, then the biggest costs | open | — | wave 2 |
-| WB10g | A NEON YUV → RGB converter in `neo-format-media` (browser and Files) | open | — | wave 3 |
-| WB10h | Venus VN5–VN6: hardware H.264/VP9 decode (hardware/venus.md) | open | — | wave 3, parallel |
-| WB10i | Ion (the optimising JIT) on ARM32 | open | — | wave 4 |
-| WB10j | WebAssembly without POSIX signals | open | — | wave 4 |
-| WB10k | Reading mode, Files opens downloads, Memory card start folder | open | — | wave 4 |
-| WB10l | The page's video player: NeoSymbian controls over the picture in three sizes (wide ≥ 420 px one row, medium the seek bar above the buttons, small the big play + full screen), double tap ±10 s, buffered range, time left, playback speed 0.5–2× with the pitch kept | open | 2026-12-16 | Pixel (engine wb10l7): the three sizes + audio, auto-hide, seek tap, time left, double tap +10 s, speed 2× (21 s of media in 10 s); servo `wb10l`, browser `wb10l` (media-neo `stretch.rs`); boards `br2-video-inline`, `br2-video-inline-sizes`. Left: the owner hears 0.5×/2× sound; merge |
+| WB10a | Owed checks: the controls after a full-screen video ends, contenteditable's keyboard, a 300-option `<select>`, the long one-engine session | done | 2026-12-16 | Pixel: all three, plus the long one-engine session (Results) |
+| WB10b | Memory: a heap line every 30 s, heap pressure → tab eviction (protocol 1.10), the heap cap at 1 GB (kernel address space) | active | 2026-12-16 | 1 GB heap merged (kernel#64); eviction under pressure not yet seen on the Pixel |
+| WB10c | The JIT's code flush reaches every core (WB8d's left item) | done | 2026-12-16 | kernel#64; jssuite 11 ok, smp 7 ok ×3 |
+| WB10d | Logins: per-tab JavaScript switch and cookie rule applied, GitHub (+ Google) sign-in kept across restarts, `set2-app-browser` | active | 2026-12-16 | switch + cookie rule merged; GitHub sign-in across a restart (owner types the credentials) and NEOSET row (neoui `wb10d`) left |
+| WB10e | `KEYSTORE.EXE`: sealed passwords and Wi-Fi keys | active | 2026-12-16 | KEYSTORE merged (neohw#36), Wi-Fi keys sealed; a browser password as a sealed blob not yet checked |
+| WB10f | Page loads under 10 s: timing per phase first, then the biggest costs | active | 2026-12-16 | phases logged, history 2; long-session slowdown open (Wikipedia after YouTube 12.4 s vs 5.6 s cold) |
+| WB10g | A NEON YUV → RGB converter in `neo-format-media` (browser and Files) | done | 2026-12-16 | files#21; NEON YUV, 5.1 Opus; WB7f gate met |
+| WB10h | Venus VN5–VN6: hardware H.264/VP9 decode (hardware/venus.md) | done | 2026-12-16 | neohw#36, files#21: Venus decode in the browser; Files' own Venus playback still to see |
+| WB10i | Ion (the optimising JIT) on ARM32 | done | 2026-12-16 | mozjs#7: Ion 119 ms vs 232 ms |
+| WB10j | WebAssembly without POSIX signals | done | 2026-12-16 | mozjs#7: wasm without signals |
+| WB10k | Reading mode, Files opens downloads, Memory card start folder | active | 2026-12-16 | built and merged (files#21); Reading view, downloads into Files and the picker's start folder not yet checked on the Pixel |
+| WB10l | The page's video player: NeoSymbian controls over the picture in three sizes (wide ≥ 420 px one row, medium the seek bar above the buttons, small the big play + full screen), double tap ±10 s, buffered range, time left, playback speed 0.5–2× with the pitch kept | done | 2026-12-16 | servo#6 + browser: Pixel at all sizes; boards `br2-video-inline`, `br2-video-inline-sizes`; the owner listens to 0.5×/2× |
 <!-- /stages -->
 
 WB7f (the video gate) closes in wave 3, after WB10g.
@@ -129,5 +129,13 @@ All on the Pixel 3a XL by RAM boot (images `wb10j`–`wb10n`, engines up to `wb1
 - **WB10j:** wasm runs without signals. Null indirect calls and `call_ref` on null trap by an explicit test, and the
   GC chunk commits zeroed pages (EKA2 fills new pages with 0x03).
 
-**Still open:** listed in [known-issues.md](../../known-issues.md) as they're confirmed.
+**WB10l (the page's video player):** Servo's media controls restyled in three sizes (servo#6), with playback speed
+keeping the pitch (media-neo `stretch.rs`, WSOLA). On the Pixel: every size and the audio row, auto-hide, a seek tap,
+time left, a double tap +10 s, 2× = 21 s of media in 10 s.
+
+**Merged 2026-12-16:** kernel#64, mozjs#7, servo#5 and #6, build#89, neohw#36, files#21, browser (wb10-int).
+
+**Still open:** the unchecked Pixel items in the stage rows above (WB10b eviction, WB10d sign-in and the NEOSET row,
+WB10e browser password, WB10k), the long-session slowdown (WB10f), and the issues in
+[known-issues.md](../../known-issues.md) and the [browser hub](README.md#open-items).
 

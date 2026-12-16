@@ -63,21 +63,19 @@ Every prerequisite is met ([architecture.md](architecture.md#platform-prerequisi
 
 ### Open items
 
-What's left is planned as WB10 ([wb10-round.md](wb10-round.md)); WB9 did the tab ids, the tabs kept across Quit,
-the history list, the chrome hiding on scroll and scrolling at 38–50 fps.
+WB10 ([wb10-round.md](wb10-round.md)) merged on 2026-12-16: memory, logins, page timing, Venus video, Ion and wasm, the reading view and the page's video player. What it left:
 
 | Item | Where | Stage |
 |---|---|---|
-| Not checked on the Pixel: contenteditable's keyboard, a 300-option `<select>`, the controls after a full-screen video ends | [wb9-daily.md](wb9-daily.md#results) | WB10a |
-| The engine's heap is capped at 576 MB and nothing evicts tabs: a long session can end in "Page crashed" | [wb9-daily.md](wb9-daily.md#results) | WB10b |
-| The JIT's code flush doesn't reach the other cores | [wb8-sites.md](wb8-sites.md#wb8d-jit) | WB10c |
-| JavaScript on/off and the cookie rule are saved, not applied; no GitHub or Google sign-in checked | [wb8-sites.md](wb8-sites.md#wb8e-logins) | WB10d |
-| Passwords are stored unencrypted in the engine's cage (B11) | [wb8-sites.md](wb8-sites.md#wb8e-logins) | WB10e |
-| Big sites take 18–25 s to load | [wb8-sites.md](wb8-sites.md#the-site-list-and-timings) | WB10f |
-| Full-screen 720p H.264 at ~23 fps (goal 25); the WB7f gate | [wb9-daily.md](wb9-daily.md#results) | WB10g, WB10h |
-| No Ion, no WebAssembly | [wb8-sites.md](wb8-sites.md#wb8d-jit) | WB10i, WB10j |
-| The shade's Open lands on Files' home; no reading mode; no Memory card start folder | [ui.md](ui.md#open-items) | WB10k |
-| The Settings app's Browser page (`set2-app-browser`) | [ui-screens.md](ui-screens.md#ui4-library-and-settings) | WB10d |
+| Tab eviction under heap pressure not yet seen on the Pixel | [wb10-round.md](wb10-round.md#results) | WB10b |
+| GitHub sign-in across an engine restart not checked (the owner types the credentials); Google with the Chrome UA untried | [wb10-round.md](wb10-round.md#results) | WB10d |
+| The Settings app's Browser page (`set2-app-browser`) is on neoui `wb10d`, not merged | [ui-screens.md](ui-screens.md#ui4-library-and-settings) | WB10d |
+| A saved browser password as a sealed `NKS1` blob, filled back after a restart: not checked | [wb10-round.md](wb10-round.md#results) | WB10e |
+| Long sessions slow down: Wikipedia after YouTube 12.4 s (cold 5.6 s); GitHub and BBC over 10 s | [wb10-round.md](wb10-round.md#results) | WB10f |
+| Reading view, downloads opening in Files, the picker's start folder: built, not checked on the Pixel | [wb10-round.md](wb10-round.md#results) | WB10k |
+| 5.1 AAC is refused (symphonia), and the whole element fails; one Venus session at a time | [wb10-round.md](wb10-round.md#results) | WB10g, WB10h |
+| An inline video wider than the screen (a media document) draws at ~5 fps through SWGL | [wb10-round.md](wb10-round.md#results) | WB10g |
+| The video controls' glyphs come late on the engine's first page | [known-issues.md](../../known-issues.md) | WB10l |
 
 ## Documents
 
