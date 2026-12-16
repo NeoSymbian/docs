@@ -70,6 +70,13 @@ key, uid, code, the files with their sha256, and the capability ceiling. NEOINST
 
 Anything else keeps today's refusal (`Eclipses`, ROM SIDs).
 
+**Which copy runs.** SYSSTART starts apps by bare name (`Process::spawn("NEOFILES.EXE")`). For a bare name, the 2010
+loader searches `\sys\bin` on Y: down to A: and then Z: (kernel `sf_lepoc.cpp` `RImageFinder::Search`). A candidate
+found later replaces the current one only if its module version is higher (`sf_ldr.cpp` `DetailedCompareVersions`).
+So the `C:` update runs as long as its module version is not below the ROM copy's. Our emitter writes the same module
+version into every build, so updates win; deleting the `C:` files ("Remove updates") brings back the ROM copy. ST13's
+QEMU run still checks this on a device.
+
 **Reconcile at boot.** When the phone is flashed with a newer image, an update on `C:` can be older than the new ROM
 copy. Before SYSSTART starts the resident apps, NEOINST deletes every system update whose code is not above its ROM
 stub's. Private data stays.
@@ -97,7 +104,7 @@ the server leaves such releases out.
 - `crates/npk` and `npk-pack` (the rest of ST3) build the same `META/SIGNATURE` bytes the server checks.
 - `build_rust_exe.py` takes `npk=<key>`: it packs `out/npk/<key>-<code>.npk` from the same E32 image that goes into
   the ROM and writes the ROM stub.
-- `neo npk` packs every system app of a build; `neo publish [--channel dev]` uploads them. The system key lives only on
+- `neo npk` packs every system app of a build; `NPK_KEY=… neo publish` uploads them to Dev (`POST /v1/dev/releases`, `npk-pack sign-upload`'s header). The system key lives only on
   atlas (`/DATA/dev/build/private/`, read-only in build workspaces).
 
 **The phone.** NeoStore's Installed apps and Updates list the system apps with **Update** and **Remove updates**, never
@@ -122,7 +129,7 @@ decides: make it public, or move the phone app to a public repo). The other app 
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
 | ST12 | System packages: npk-pack, ROM stubs, reviewed caps | open | 2026-12-16 | NS18; with ST14 |
-| ST13 | System updates in NEOINST | open | 2026-12-16 | after ST12; first the eclipse spike on `virt` |
+| ST13 | System updates in NEOINST | open | 2026-12-16 | after ST12 and ST7; the eclipse rule is settled from the loader's source (above), to confirm on `virt` |
 | ST14 | Server channels and machine upload | active | 2026-12-16 | NS18 |
 | ST15 | NeoStore lists and updates system apps | open | 2026-12-16 | after ST7 and ST13 |
 | ST16 | Build publishes system apps to Dev | open | 2026-12-16 | after ST12 and ST14; `store` source public first |
