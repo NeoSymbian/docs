@@ -69,7 +69,7 @@ WB10 ([wb10-round.md](wb10-round.md)) merged on 2026-12-16: memory, logins, page
 |---|---|---|
 | Tab eviction under heap pressure not yet seen on the Pixel | [wb10-round.md](wb10-round.md#results) | WB10b |
 | GitHub sign-in across an engine restart not checked (the owner types the credentials); Google with the Chrome UA untried | [wb10-round.md](wb10-round.md#results) | WB10d |
-| The Settings app's Browser page (`set2-app-browser`) is on neoui `wb10d`, not merged | [ui-screens.md](ui-screens.md#ui4-library-and-settings) | WB10d |
+| The Settings app's Browser page (`set2-app-browser`): merged (neoui#84), not yet seen on the Pixel | [ui-screens.md](ui-screens.md#ui4-library-and-settings) | WB10d |
 | A saved browser password as a sealed `NKS1` blob, filled back after a restart: not checked | [wb10-round.md](wb10-round.md#results) | WB10e |
 | Long sessions slow down: Wikipedia after YouTube 12.4 s (cold 5.6 s); GitHub and BBC over 10 s | [wb10-round.md](wb10-round.md#results) | WB10f |
 | Reading view, downloads opening in Files, the picker's start folder: built, not checked on the Pixel | [wb10-round.md](wb10-round.md#results) | WB10k |
