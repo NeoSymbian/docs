@@ -171,10 +171,28 @@ The owner's rule: the manifest must cover every metadata need, now and later. Th
 
 The example is on [`spec-npk`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-9abf29cffae0).
 
-**Not verified yet.** The workspace has no SWI or AppArc headers. These came from the public SIS v2 spec, from memory:
-the SIS field-type IDs, the option bits, the expression operators and the reg-rsc field list. ST0 checks them against
-`oss.FCL.sf.mw.appinstall` (pinned in `build/sources.lock`) and AppArc's `appinfo.rh` before `crates/sis` depends on
-them. What `sis.py` reads today is confirmed.
+**Checked in ST0 (2026-12-16)** against `oss.FCL.sf.mw.appinstall` (pin `8262df3e`, `installationservices/swi/`),
+AppArc (appsupport `d87d1ec3`) and the file server's loader:
+
+- **SIS fields:** every field type, install type (SA 0, SP 1, PU 2, PA 3, PP 4) and install flag (ShutdownApps 1,
+  NonRemovable 2, ROMUpgrade 4, Hide 8) the store server's Go reader uses matches `sisfieldtypes.h`/`installtypes.h`.
+  File ops: Install 1, Run 2, Text 4, Null 8.
+- **File option bits:** RI 0x2, RR 0x4 (RB = both), FM 0x8, RW 0x10, RS 0x20, RBS 0x40, RA 0x80 (makesis sets RI with
+  it); TS 0x400, TA 0x800, TE 0x1000, FA 0x2000 (TC has no bit); VR 0x8000.
+- **Expressions:** operators 1-16 (Equal … Number). Variable 0-0xFFF is `HAL::Get` (an error reads as 0), 0x1000 is
+  the install language; `Exists` (10) also carries `VERSION()` (prefix `\sys\install\pkgversion\?`) and
+  `SUPPORTED_LANGUAGE()` (prefix `\sys\install\supportedlanguage\?`); `DevProperties` (12) is `package(uid)`, "is it
+  installed".
+- **`\sys\hash`:** SWI writes `C:\sys\hash\<name.ext>` (the raw 20-byte SHA-1 of the file) for every `\sys\bin` file,
+  but the loader (`sf_lepoc.cpp`) checks it **only on removable drives**. NEOINST writes it for E: installs only.
+- **SisRegistry** (for ST9): server `!SisRegistryServer`, UID 0x10202DCA, version 1.0.0. The opcodes old apps use:
+  0 open entry by UID (subsession), 3 close, 5 Version, 7-9 names, 12 Property, 33 InstalledUids, 34
+  InstalledPackages, 36 IsInstalled, 41 Uid, 46 Files; a list that doesn't fit returns KErrOverflow with the size in
+  the buffer. Everything from 64 up is SWI's own.
+- **AppArc** rescans `\private\10003a3f\import\apps\` and `\resource\apps\` on every drive by itself (0.25 s after a
+  change, at most every 3 s); `RApaLsSession::SetNotify` reports the change. A reg rsc has UID2 0x101F8021.
+- **Folders a package may write** (`securitycheckutil.cpp`): its own SIDs' `\private\<sid>\`, another SID's
+  `\private\<sid>\import\`, `\sys\bin\` (never a FileNull there), `\resource\`.
 
 ### Every fact and where it goes
 
@@ -195,7 +213,7 @@ them. What `sis.py` reads today is confirmed.
 | per-file target, `!:` drive | FileDescription | `[[file]] target` (`!:` = the drive the user picks) |
 | per-file MIME | FileDescription | not needed: `[[handles]]` says what the app opens |
 | per-file hash | FileDescription (SHA-1) | `[[file]] sha256` |
-| file actions: install, run (RI, RR, RB, RW), text (TC, TS, TA, TE), null | FileDescription op + options | `[[file]] op`, `options` |
+| file actions: install, run (RI, RR, RB, RW, RS, RBS, RA, FM), text (TC, TS, TA, TE, FA), null; VR on install | FileDescription op + options | `[[file]] op`, `options` |
 | capabilities | FileDescription capabilities, E32 header | `[[exe]] caps`. The header stays authoritative: NEOINST checks they match. |
 | SID, VID, stack, heap, flags | E32 header | `[[exe]] sid`, `vid`, `stack`, `heap` |
 | signatures + certificate chain | SignatureCertificateChain | `META/SIGNATURE` (developer) and `META/STORE` (store), Ed25519 |
@@ -554,7 +572,7 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
-| ST0 | Spikes: PlatSec proof, HTTPS, SIS enums | open | 2026-12-16 | first (NS13). PlatSec is enforced by the kernel's forced flags (read from the source); prove it with a cap-less C: EXE and Diagnostics on |
+| ST0 | Spikes: PlatSec proof, HTTPS, SIS enums | open | 2026-12-16 | first (NS13). Done on QEMU `virt`: NEOSECK (e32-rs#23) is refused writing `C:\sys\bin`, another `\private`, reading `\sys\bin` and a WriteDeviceData HAL call (-46 each); `PLATSEC_DIAG=1` (kernel#63, build#87); HTTPS NEOGET (browser#24); the SIS facts above. Left: the Pixel run |
 | ST1 | The Go server on Atlas | active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. |
 | ST2 | Public catalogue and publishing console | active | 2026-12-01 | Public website live on Atlas. Console OAuth and live role checks pending. |
 | ST3 | The `.npk` format and `npk-pack` | open | 2026-12-16 | after ST6 (NS13); the manifest names its `abi` (NS15) |
