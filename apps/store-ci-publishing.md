@@ -5,7 +5,7 @@ Part of [Apps](README.md) · Status: open · Updated: 2026-12-16
 
 Developers link a GitHub repo to their NeoStore apps. After that, a merge to `main` publishes a Dev build, and a
 release tag publishes to Stable, with no manual upload. The design builds on [store.md](store.md): developer keys, UID
-blocks, review, `.npk`. It also builds on the channels and machine upload of `store-system-apps.md` ([docs#103](https://github.com/NeoSymbian/docs/pull/103), a link once it merges)
+blocks, review, `.npk`. It also builds on the channels and machine upload of [store-system-apps.md](store-system-apps.md)
 (ST14). It was designed with the owner in the console on 2026-12-16.
 
 ## NS19 decisions (owner, 2026-12-16)

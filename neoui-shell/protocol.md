@@ -45,6 +45,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 1.22 | 2026-11-27 | **Contract** for TP3–TP9 and home Part 4 (W0a): `MEDIA` 33 / event 23, `REPLY_TEXT` 35 / event 24, `ACTIVITY` 36 / event 25, `TILE` 37 / event 26, `WIDGET` 46, `SHELL_VERSION` 47 (built); INFO 12 `TILES`, ACTION 8 `INSTALL_WALLPAPER`, 12 `EDIT_TILES`, 14 `LOCK_DIALOG` codecs; NOTIFY flag `STICKY` (8) and the Call style's Answer/Reject (0xA0/0xA1); home layout v2 (app widgets); the keys `shell.tap`, `shell.media`, `shell.tiles`, `island.on`, `island.deny`, `lock.on`, `lock.pin_set`, `ui.language`, `power.style`. Landed as codecs, constants and `neoapp` helpers (W0a); **the shell side and the producers were built in W1–W3** (neoui#64, #70, #72; phone#13, files#19, datetime#2; 2026-12-02), and `SHELL_VERSION` now sets `SHELL_CALL_KEYS` | [Protocol 1.22](#protocol-122) |
 | 1.23 | 2026-12-05 | **W5 (neoui#76 `fde284d`):** feature `SHELL_HISTORY` = 2 (the shell keeps the 24 h notification history and shows it); `SETTINGS_ACTION` 13 `OPEN_HISTORY` becomes real | [Protocol 1.23](#protocol-123-w5) |
 | 1.24 | 2026-12-07 | **C10/D13 (neoui#78, open):** `SETTINGS_INFO` kind 16 `INFO_MOBILE_DATA` (paged singleton, Settings only, advertised as info bit 16): the bearer and v4 address from NeoNet STATUS, the v6 address from STATUS6, the monthly usage from USAGE. No new opcodes | [Protocol 1.24](#protocol-124-c10) |
+| 1.25 | 2026-12-16 | **Store ST13 (neoui `st13-system`, open):** `SETTINGS_ACTION` 15 `UPDATE_HOLD` and 16 `UPDATE_RELEASE`, NEOINST only: it closes an app while it swaps the app's files. Advertised as action bits 15–16. No new opcodes | [Protocol 1.25](#protocol-125-store-st13) |
 
 ## Opcodes (app → shell)
 
@@ -80,7 +81,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 37 | `TILE` | 1.22 | built (TP7, neoui#64; [tiles](#tp7-tiles-122)) |
 | 38 / 39 | `REGISTER` / `UNREGISTER` | — | **reserved:** [../apps/store.md](../apps/store.md) ST4 (store.md said "1.12", which Files FA8 took) |
 | 40 | `SETTINGS_INFO` | 1.13 (paged kinds 1.20) | built (neoui#38): [settings.md](settings.md#the-settings-app-neoset) SE0 (`[kind, cursor, Des8 out]`: a bounded snapshot only the shell has; kinds 1 battery history, 2 Wi-Fi IP/portal, 3 clock sync, 4 old apps (1.14), 5 battery usage (1.16), 6 running apps (1.17, Settings only)). 1.20: kinds 7–15 are paged ([below](#paging)) |
-| 41 | `SETTINGS_ACTION` | 1.13 | built (neoui#38): settings.md SE0 (`[kind, Des8 request]`: 1 sign in to the current network, 2 open an old app (1.14), 3 sound profile (1.15; tags [below](#sound-profile-tags-120)), 4 stop an app, 5 reset (0 network, 1 settings), 6 clear an app's data (1.17; confirmed form 1.20), 7 measure an app (1.20); 8–14 reserved ([below](#requested-settings-actions))) |
+| 41 | `SETTINGS_ACTION` | 1.13 | built (neoui#38): settings.md SE0 (`[kind, Des8 request]`: 1 sign in to the current network, 2 open an old app (1.14), 3 sound profile (1.15; tags [below](#sound-profile-tags-120)), 4 stop an app, 5 reset (0 network, 1 settings), 6 clear an app's data (1.17; confirmed form 1.20), 7 measure an app (1.20); 8–14 reserved; 15–16 NEOINST's update hold (1.25) ([below](#requested-settings-actions))) |
 | 42 | `OWNER_REPORT` | 1.20 | built: [owner work](#owner-work) |
 | 43 | `ENTRY_THUMB` | 1.20 | built: [thumbnails](#entry_thumb) |
 | 44 | `CONTROL_FEEDBACK` | 1.20 | built (D6): `[kind, key]` → 0: a control of the app in front accepted a touch (kind 0; the kit reports it with `neoapp::kit_feedback!`) or a dial pad key (kind 1, key = its ASCII `0`–`9`, `*`, `#`). The shell answers at most once per finger-0 press it delivered to that app: a pulse with `sound.touch_vibrate`, the key's DTMF pair with `sound.keypad_tones` out of a call in an audible profile. `KErrNotReady` without a press to answer or not in front, `KErrArgument` for another kind, `KErrNotSupported` from a client older than 1.20 |
@@ -512,6 +513,19 @@ D13's Mobile network pages need data only the shell has, so 1.24 adds one Settin
 - `SETTINGS_INFO` (40) kind 16 `INFO_MOBILE_DATA`: a paged singleton (`crates/neoui-proto/src/settings_app/wire.rs`), Settings only. `Features::SHELL` sets info bit 16.
 - The shell fills it from NeoNet 1.2 ([wifi.md](../hardware/wifi.md#interfaces)): STATUS for the active bearer and its IPv4 address, STATUS6 for the cellular IPv6 address, USAGE for the monthly cellular counts.
 - The mobile switches, the network mode and the APN list go to MODEMD over NeoModem 2.11 ([modem.md](../hardware/modem.md#c10-mobile-data)), not through this protocol.
+
+## Protocol 1.25 (store ST13)
+
+NEOINST updates built-in apps from NeoStore ([store-system-apps.md](../apps/store-system-apps.md)) and must not swap
+the files of a running app. Two `SETTINGS_ACTION` kinds, accepted only from NEOINST's session (app `inst`, secure ID
+0xE0009002; anyone else `KErrPermissionDenied`); the request is the app's secure ID (u32 LE, else `KErrArgument`):
+- 15 `ACTION_UPDATE_HOLD`: the shell stops starting the app and sends it `Quit`, a resident app too, then kills it
+  after the 3 s grace. It answers `KErrInUse` while the process is still running (NEOINST asks again every 100 ms,
+  for 5 s) and 0 once none is; `KErrNotFound` for a secure ID that is no app's (a helper EXE).
+- 16 `ACTION_UPDATE_RELEASE`: the app may start again; a resident one starts at once, from the new files.
+
+NEOINST reads the shell's version with `SHELL_VERSION` (47) and holds only on 1.25 or later; it compares the same
+version with an `.npk`'s `[requires] protocol`.
 
 ## Older numbering, now void
 
