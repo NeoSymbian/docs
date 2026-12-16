@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Smooth UI: from 15 fps redraws to 60 fps on the Pixel
 
-Part of [neoui shell](README.md) · Status: active · Updated: 2026-11-25
+Part of [neoui shell](README.md) · Status: active · Updated: 2026-12-16
 
 **Status: in progress. S1, S2 and S3 are done (2026-11-08; S2's exit check is met by the home swipe, the fades and
 scrolling are 2–3× faster but just over budget); S4 is done (kernel 2026-11-17, the ARMv8 user side 2026-11-25); S5
@@ -61,8 +61,8 @@ NEON and LDREX gains of S4 still count.
 | S2 | Retained layers and a CPU compositor | done | 2026-11-08 | home swipe at budget; fades and scrolling 1–4 ms over |
 | S3 | CPU placement and clocks | done | 2026-11-08 | kernel S3a–S3d; gold 300 → 1996 MHz under touch |
 | S4 | FP/NEON for user code, ARMv8 build | done | 2026-11-25 | kernel#19 (WB1); US4: home renders in 32 ms, was 68–72 |
-| S5 | Display processor: vsync, planes | open | — | not started; needs the panel mode and splash pipe first |
-| S6 | Adreno 615 GPU | parked | — | stretch, not planned (roadmap U4) |
+| S5 | Display processor: vsync, planes | active | 2026-12-16 | moved to hardware/display.md DP0–DP5 (panel: command mode) |
+| S6 | Adreno 615 GPU | active | 2026-12-16 | moved to hardware/gpu.md GX0–GX10 and hardware/gpu-mesa.md GL0–GL4 |
 <!-- /stages -->
 
 ### S1: input and frame pacing
@@ -236,6 +236,8 @@ ns/px). The plan as written:
 
 ### S5: the display processor (DPU)
 
+**Since 2026-12-16 this is [display.md](../hardware/display.md) (DP0–DP5); the text below is the original plan.**
+
 **Owner:** kernel session (driver), then neoui (planes in the compositor). **Status:** not started; needs facts first.
 
 - **Step 1, vsync and double buffer:**
@@ -259,6 +261,8 @@ ns/px). The plan as written:
 - **Gain (estimate):** tear-free output; transitions with no CPU cost; CPU free for drawing content.
 
 ### S6: Adreno 615 GPU (stretch)
+
+**Since 2026-12-16 this is [gpu.md](../hardware/gpu.md); the owner chose a GPU program after all (a Rust 2D engine for the shell and video, Mesa OpenGL ES for the browser).**
 
 **Owner:** kernel + a Rust command-stream builder. **Status:** not planned; this is [roadmap.md](../roadmap.md) U4.
 

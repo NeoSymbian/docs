@@ -206,12 +206,34 @@ board below, so check the board when they differ.
 | OP12 | Audio and haptics | ✅ done | 2026-12-05 | a: ADSP, b: vibration (kernel#55, neohw#26), c: SLIMbus + WCD9340 (kernel#56, neohw#27), d: call audio (kernel#57, neohw#28), e: loudspeaker capped (kernel#58, neohw#29, build#82); the Wi-Fi start crash fixed (MSA in RAM, kernel#58) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP13 | Install | ✅ done | 2026-12-05 | NeoSymbian in `boot_b`, slot b active and marked successful by the launcher; Sailfish stays on slot a (kernel#59, build#83) | [hardware/devices/fajita](hardware/devices/fajita.md) |
 | OP14 | USB-C headphones | ⬜ open | — | FSA4480 switch + WCD9340 headset detection (no 3.5 mm jack on the 6T) | [hardware/devices/fajita](hardware/devices/fajita.md) |
+| DP0 | Facts: the SDM670 DPU catalog, ABL's live pipeline (SSPP, LM, CTL, PP, INTF, autorefresh, source address), the MDSS interrupts, the TE source, the display SMMU path (without S2CR reads) | 🔵 active | 2026-12-16 | facts being gathered | [hardware/display](hardware/display.md) |
+| DP1 | Buffers the DPU can read: our own context bank for streams 0x880/0xc80 (the splash identity-mapped first); fallback: a swapchain in the splash carve-out | ⬜ open | — | exit: the monitor flips scanout between two new buffers without a glitch | [hardware/display](hardware/display.md) |
+| DP2 | Vsync and a swapchain: TE/pingpong-done interrupts, a kick per frame, the `d_display` LDD, the `virt` PDD, `e32::display`; neoui paces on vsync | ⬜ open | — | exit: no tearing in a scroll test; a full-screen copy under 3 ms | [hardware/display](hardware/display.md) |
+| DP3 | Planes: several SSPPs, alpha, z, crop, position | ⬜ open | — | exit: a 4-plane commit matches the CPU reference | [hardware/display](hardware/display.md) |
+| DP4 | The neoui compositor on planes and protocol 1.26 (zero-copy app buffers, PRESENT/RELEASED) | ⬜ open | — | exit: fades and slides at 60 fps with no render frames; smooth-ui's S2 table ≤ 16.7 ms | [hardware/display](hardware/display.md) |
+| DP5 | A video plane: VIG NV12 scaling and colour conversion; Files full screen (after VN5) | ⬜ open | — | exit: 1080p30 from Venus, conversion CPU ≈ 0, ≤ 1 % dropped | [hardware/display](hardware/display.md) |
 | GN0 | This design | ✅ done | 2026-11-20 | read by the owner | [hardware/gnss](hardware/gnss.md) |
 | GN1 | crates/loc; hub port 0x28 | ✅ done | 2026-11-20 | 18 host tests; neohw#10 | [hardware/gnss](hardware/gnss.md) |
 | GN2 | GNSSD.EXE, started by MODEMD | ✅ done | 2026-11-20 | phone: LOC bound, lock and mode answered; neohw#10 | [hardware/gnss](hardware/gnss.md) |
 | GN3 | XTRA download, cache, inject | ⏸ parked | 2026-11-20 | code done (HTTP fetch, neohw 208b878); phone re-test pending | [hardware/gnss](hardware/gnss.md) |
 | GN4 | Dev tools row and actions | ✅ done | 2026-11-20 | phone; neoui#26 | [hardware/gnss](hardware/gnss.md) |
 | GN5 | First fix | ⏸ parked | 2026-11-20 | paused by the owner; resume at GR0 below | [hardware/gnss](hardware/gnss.md) |
+| GL0 | Spike: a static freedreno + GLES + EGL build for the user side; the P.I.P.S. gaps listed and shimmed | 🔵 active | 2026-12-16 | started | [hardware/gpu-mesa](hardware/gpu-mesa.md) |
+| GL1 | `neodrm` over uAPI v1; `NEOGL.EXE` draws a triangle into a buffer and reads it back | ⬜ open | — | exit: correct pixels on the Pixel; the driver reports an A615 | [hardware/gpu-mesa](hardware/gpu-mesa.md) |
+| GL2 | Robustness: a dEQP-GLES3 functional subset, shader compile cost, a shader cache on C: | ⬜ open | — | exit: the agreed subset passes, no GPU faults | [hardware/gpu-mesa](hardware/gpu-mesa.md) |
+| GL3 | The browser on OpenGL ES: WebRender's GL path into a scanned-out buffer, SWGL as fallback | ⬜ open | — | exit: the WB9 sites render; 60 fps scrolling | [hardware/gpu-mesa](hardware/gpu-mesa.md) |
+| GL4 | Inline video as NV12 textures; memory, power, a 30-minute soak | ⬜ open | — | exit: inline 720p ≥ 25 fps | [hardware/gpu-mesa](hardware/gpu-mesa.md) |
+| GX0 | Facts: firmware on `vendor_a`, the speed-bin fuse, GPU_CC, the GMU bring-up and HFI version, PDC/RSC, the Adreno SMMU's state after ABL, the SCM aperture call, PAS 13 | 🔵 active | 2026-12-16 | facts being gathered | [hardware/gpu](hardware/gpu.md) |
+| GX1 | Power + GMU: GPU_CC CX GDSC and clocks, GCC GPU branches, the bandwidth vote, GMU firmware load and boot, HFI init, GX on | ⬜ open | — | exit: RBBM chip id reads 0x06010500, the GMU's HFI answers | [hardware/gpu](hardware/gpu.md) |
+| GX2 | The Adreno SMMU: `qcom_smmu.cpp` as instances; TTBR1 global, TTBR0 per address space; fault logging | ⬜ open | — | exit: GMU and CP buffers mapped, no faults | [hardware/gpu](hardware/gpu.md) |
+| GX3 | The CP: SQE, ring, `CP_ME_INIT`, hwcg, protect, zap via PAS 13, `CP_SET_SECURE_MODE 0`; the RBBM interrupt and fences; `CP_SMMU_TABLE_UPDATE` per submit | ⬜ open | — | exit: a kernel self-test fence lands; two address spaces isolated | [hardware/gpu](hardware/gpu.md) |
+| GX4 | The `d_gpu` LDD (uAPI v1), per-process TTBR0, process-death cleanup, the `virt` stub PDD, `e32::gpu`, `GPUINIT.EXE` | ⬜ open | — | exit: two processes can't read each other's buffers; `virt` CI `NEOGPU1` | [hardware/gpu](hardware/gpu.md) |
+| GX5 | Robustness: hang detection, GMU/CP recovery, the guilty fence fails; idle power collapse and resume | ⬜ open | — | exit: a forced hang recovers; 30-minute soak; `stdtest smp` 7 ok ×3 | [hardware/gpu](hardware/gpu.md) |
+| GX6 | DCVS: GMU performance levels from the OPPs and the speed bin; bandwidth by load; a thermal hook | ⬜ open | — | exit: the clock follows the load | [hardware/gpu](hardware/gpu.md) |
+| GX7 | `neogpu`: register tables, PM4 builder, r2d operations, fixed r3d shaders, host golden tests | 🔵 active | 2026-12-16 | scaffold started | [hardware/gpu](hardware/gpu.md) |
+| GX8 | neoui on the GPU: what the planes can't hold, scroll shifts, copies; the CPU path as the fallback | ⬜ open | — | exit: smooth-ui's S2 table all ≤ 16.7 ms | [hardware/gpu](hardware/gpu.md) |
+| GX9 | Files video through the GPU (zero copy from Venus after VN5) | ⬜ open | — | exit: landscape ≥ 29.5 fps, ≤ 1 % dropped | [hardware/gpu](hardware/gpu.md) |
+| GX10 | The Adreno 630 (OnePlus 6T) through the per-chip table | ⏸ parked | — | later, outside the program's acceptance | [hardware/gpu](hardware/gpu.md) |
 | C0 | Recon and backups | ✅ done | 2026-11-08 | radio partitions hashed, carve-outs safe (kernel 1253e70) | [hardware/modem](hardware/modem.md) |
 | C1 | Linux reference run | ✅ done | 2026-11-08 | GO: LTE and a two-way call under mainline Linux | [hardware/modem](hardware/modem.md) |
 | C2 | Kernel transport | ✅ done | 2026-11-08 | SCM, SMEM, SMP2P, QMP, GLINK (kernel a5283de) | [hardware/modem](hardware/modem.md) |
@@ -305,8 +327,8 @@ board below, so check the board when they differ.
 | S2 | Retained layers and a CPU compositor | ✅ done | 2026-11-08 | home swipe at budget; fades and scrolling 1–4 ms over | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
 | S3 | CPU placement and clocks | ✅ done | 2026-11-08 | kernel S3a–S3d; gold 300 → 1996 MHz under touch | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
 | S4 | FP/NEON for user code, ARMv8 build | ✅ done | 2026-11-25 | kernel#19 (WB1); US4: home renders in 32 ms, was 68–72 | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
-| S5 | Display processor: vsync, planes | ⬜ open | — | not started; needs the panel mode and splash pipe first | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
-| S6 | Adreno 615 GPU | ⏸ parked | — | stretch, not planned (roadmap U4) | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
+| S5 | Display processor: vsync, planes | 🔵 active | 2026-12-16 | moved to hardware/display.md DP0–DP5 (panel: command mode) | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
+| S6 | Adreno 615 GPU | 🔵 active | 2026-12-16 | moved to hardware/gpu.md GX0–GX10 and hardware/gpu-mesa.md GL0–GL4 | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
 | TP0 | Docs and canvas boards | ✅ done | 2026-11-21 | canvas version 67; this folder | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 | TP1 | Status bar v2 and the shade's first stop | ✅ done | 2026-11-26 | neoui#50; Pixel run on image 33 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 | TP2 | Cards; Phone and Messages post their own | ✅ done | 2026-11-27 | TP2a neoui#51 (protocol 1.18); TP2b neoui#61, phone#12 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
