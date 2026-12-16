@@ -96,9 +96,21 @@ Revised from the console (owner, 2026-12-16):
   package keeps the developer's bytes and sha256, and inst-core's verifier covers both. NEOINST keeps the record
   with the installed package, so a later side-load of the same file from Files still finds it.
 
+Revised from the console (owner, 2026-12-16, second round):
+
+- **NS17 The store app first; every install goes through it.**
+  - NEOSTORE owns every install screen: store downloads and packages opened from Files use the same sheets
+    (`consent`, `sis-options`, `sideload`, `installing`, `installed`, `install-error`). Files and Settings link in.
+  - Installing from Files is allowed: the "Not from NeoStore" sheet, user capabilities only. When the package's UID is
+    in the catalogue, **Get it from NeoStore** is the main button and Install anyway the secondary one. A Settings
+    switch "Install apps from files" (default on) comes later.
+  - This round is ST7 v1 without ratings (ST8 next), plus the ST10 links and the `IsSidPresent`/`SidToFileName`
+    part of ST9 so E: installs reach Classic apps.
+  - Uninstall is in NeoStore (Installed apps, the app page) and in Settings → Apps.
+
 For the implementation (2026-11-18):
 - **The repo:** `NeoSymbian/store`, laid out like `phone` and `files`.
-- **UIDs:** the block **0xE0009xxx** (the next free one): `NEOSTORE` 0xE0009001, `NEOINST` 0xE0009002, `SISREGSRV`
+- **UIDs:** the block **0xE0009xxx** (the next free one): `NEOSTORE` 0xE0009001, `NEOINST` 0xE0009002, `SISREG`
   0xE0009003.
 - **Third-party UIDs:** the store assigns them from **0xE1000000–0xE1FFFFFF**, one range per developer. Old SIS apps
   keep their own UIDs, and the package registry refuses a UID that another vendor already installed.
@@ -143,7 +155,7 @@ store/
   symbian/
     app/               NEOSTORE.EXE  0xE0009001  (GPL)
     inst/              NEOINST.EXE   0xE0009002  resident installer server (Apache, no Slint)
-    sisreg/            SISREGSRV.EXE 0xE0009003  SisRegistry-compatible server (Apache)
+    sisreg/            SISREG.EXE 0xE0009003  SisRegistry-compatible server (Apache)
     instcli/           INSTCLI.EXE   0xE0009005  fshell client for NEOINST until the screens exist (Apache)
     exes.txt
   std/                 the std workspace (NS14): the browser's armv8a-symbian-eabi.json, `cargo sym`
@@ -154,7 +166,7 @@ store/
 **Pins:** e32, neoui (`neoui-proto`, `neoapp`, `neoui-kit`) and Slint, by git rev; `std/` pins rustls like the browser. They must match
 neoui's `symbian/Cargo.toml`. Nightly as in neoui. Go as in `server/go.mod`.
 
-**Licences:** Apache-2.0 for the server, the crates, NEOINST and SISREGSRV. GPL-3.0 for `store-ui` and `symbian/app`,
+**Licences:** Apache-2.0 for the server, the crates, NEOINST and SISREG. GPL-3.0 for `store-ui` and `symbian/app`,
 which link Slint.
 
 **CI:**
@@ -426,7 +438,7 @@ confirmation of `nsstore` database backup coverage remain open.
 | `NEOSTORE.EXE` | 0xE0009001 | The UI: catalogue, app pages, consent, ratings. It holds no system capability. Network goes through STOREGET. |
 | `STOREGET.EXE` | 0xE0009004 | A `std` server (NS14): HTTPS GETs into memory (index, app JSON, images) and downloads into `C:\private\e0009004\dl\` with Range resume and progress. Only NetworkServices. |
 | `NEOINST.EXE` | 0xE0009002 | A resident installer server in the ROM, with TCB and AllFiles. The only writer of `\sys\bin`, `\resource` and the package registry. |
-| `SISREGSRV.EXE` | 0xE0009003 | Serves `RSisRegistrySession` for old apps that query installed packages, behind the 2010 `sisregistryclient.dll` (ST9). |
+| `SISREG.EXE` | 0xE0009003 | Serves `RSisRegistrySession` for old apps that query installed packages, behind the 2010 `sisregistryclient.dll` (ST9). |
 | `SYSSTART.EXE` | 0xE0002001 | neoui: the app registry, the Apps grid, OPEN (ST4). |
 | `LEGACY.EXE` | 0xE0002006 | The old apps' runtime (the guest desktop). |
 | `CLASSIC.EXE` | 0xE0002008 | Classic apps, the old apps' list (legacy repo). It refreshes after an AppArc change (ST6). |
@@ -463,6 +475,41 @@ confirmation of `nsstore` database backup coverage remain open.
 | `WATCH` | job id | progress %, phase, error (async) |
 | `UNINSTALL` | package uid | job id |
 | `LIST` | — | installed packages: uid, key, version, code, drive, size, source |
+
+**ST7 contracts** (NS17, 2026-12-16):
+- **Opening NEOSTORE.** neoui-proto `open::store`: `KEY` `store`; page `INSTALL` = 1 with the package's path as the
+  `OPEN` arg (`by_path`; NEOINST reads it with AllFiles); page `APP` = 2 with the store id (`neodebug`); page `LIBRARY` = 3. The handler
+  table maps `sis`, `sisx` and `npk` to `INSTALL`; Files' package viewer opens it from its Install button.
+- **The store approval reaches NEOINST by the package's sha256.** NEOSTORE writes the release's `approval` object from
+  `/v1/apps/{id}` exactly as received (`{"payload":"<base64>","signature":"<base64>"}`) to
+  `C:\private\e0009001\approvals\<sha256 hex>.json`. NEOINST (AllFiles) hashes the package, looks there and checks the
+  record with `verify_approval` (store key, the package's UID and sha256). `INSTALL` without `ALLOW_SIDELOAD` needs a
+  valid record (else `KErrPermissionDenied`, -46); with `ALLOW_SIDELOAD`, a valid record still makes it a store install.
+  The package record keeps a copy (NS16), so a later side-load of the same bytes from Files finds it. VERIFY reports
+  `signer=store` or `signer=sideload`, `sha256=…`, one `text=` line per FileText note (newlines as `\n`) and
+  `languages=` (the package's language codes, comma-separated).
+- **INSTALL's language:** flags bits 8–15 = the chosen language's index in VERIFY's `languages=` plus 1 (0 = the
+  phone's language, as today).
+- **NEOSTORE's pages:** `APP`'s arg is a store id (`neodebug`) or `uid:<8 hex>` (Settings → Apps → Open in NeoStore);
+  page `LIBRARY` = 3 is Installed apps.
+- **STOREGET** (`storeget-ipc`, store `crates/`): server `NeoStoreGet`, version 1.0, only NEOSTORE's SID, only
+  `https://store.neosymbian.org/` URLs.
+
+  | Op | Arguments | Returns |
+  |---|---|---|
+  | `GET` 1 | 0 URL; 1 out body (desc8); 2 out headers (desc8: `x-neo-sig`, `etag` as `name: value` lines) | the body length, or `KErrOverflow` (-9) with the length needed in slot 2's first line `need: N` (the body is kept, so the retry costs no traffic); HTTP errors as `-1000 - status` |
+  | `DOWNLOAD` 2 | 0 URL (`/dl/{sha256}`); 1 sha256 (hex) | a job id; the file goes to `C:\private\e0009004\dl\<sha256>.part`, resumed with Range, renamed to `<sha256>.pkg` once its sha256 matches (`storeget-ipc`) |
+  | `WATCH` 3 | 0 job id; 1 out (desc8): `done=… total=… path=…` | completes on the next change: 0, or the job's error |
+  | `CANCEL` 4 | 0 job id | 0 |
+- **SISREG** (the ST9 subset): `!SisRegistryServer` 1.0.0, answering `EIsSidPresent` (23: `TPckgC<TUid>` →
+  `TPckgBuf<TBool>`) and `ESidToFileName` (24: SID, out desc16 full name, drive or -1) from NEOINST's package records;
+  other opcodes return `KErrNotSupported` until ST9. The 2010 `sisregistryclient.dll` needs about ten SWI components
+  we don't build (plan, securitymanager with the certificate chain, …), so build ships a **client shim with the real
+  `.def`** (`toolchain/shims/sisregistryclient_neo.cpp`): `Connect` starts `SISREG.EXE` on demand, `IsSidPresentL`
+  and `SidToFileNameL` speak the 2010 wire format, and every other export is the loud unimplemented stub until ST9.
+  SWI's SID checker (`swisidchecker`, ECOM interface 0x20007D8C, implementation 0x10281FBD) is built from its 2010
+  `.mmp`; without a checker AppArc skips every app registered on E:. STOREGET keeps a copy of `storeget-ipc` (the
+  store repo is private, browser is public).
 
 **The app registry in neoui** (`REGISTER`/`UNREGISTER`, reserved in [protocol.md](../neoui-shell/protocol.md#opcodes-app--shell)):
 - `REGISTER {key, exe, uid, caption per language, icon, pages, launcher, resident, hidden, handles}` and
@@ -521,7 +568,7 @@ From the canvas (the full table is on [`spec-map`](https://claude.ai/artifact/Rs
 | Install SIS on the phone | build time only | `crates/sis` in NEOINST | store, legacy | ST6 |
 | Classic apps list updates live | refreshed when it starts | watch AppArc's change notification, or refresh on a NEOINST event | legacy | ST6 |
 | Progress in the shade | done: `Notification.progress` (Files FA2) | — | neoui | ST5 |
-| `RSisRegistrySession` for old apps | none | SISREGSRV + the 2010 client DLL in the ROM | store, build | ST9 |
+| `RSisRegistrySession` for old apps | none | SISREG + the 2010 client DLL in the ROM | store, build | ST9 |
 | Open `.npk`/`.sis` from Files | the Package board only | `store:/install?path=` | files, store | ST10 |
 
 ## Phases
@@ -537,10 +584,10 @@ Each phase ends with host tests, and for the phone, the QEMU `virt` CI (neoui's 
 | **ST4** the app registry | `REGISTER`/`UNREGISTER` (reserved in protocol.md); the registry file; the built-in apps moved into it; the grid as a model; OPEN and `connect` for registered keys | neoui | a registered test EXE on C: shows on the grid, opens a page and connects; the ROM apps are unchanged | — |
 | **ST5** NEOINST for `.npk` | the `.npk` reader on ST6's core: the approval record + `META/SIGNATURE`, `[requires]`, NS07 consent, `REGISTER`/`UNREGISTER` to SYSSTART | store, neoui | install, upgrade, uninstall of a test `.npk` on the Pixel; the app joins the grid and OPEN; power cut mid-install leaves the old version | [`consent`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-118ab796bc7a), [`installing`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-8b4a1a4915c5), [`installed`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-338d889e6ca1), [`install-error`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-beaa08ab6295), [`uninstall`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-5c5159a21e52), [`shade`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-26e1d76ed174) |
 | **ST6** NEOINST + SIS on the phone (first, NS13) | NEOINST's core: inst-ipc 1.0, temp-then-rename copy with rollback, the package record, uninstall; `crates/sis` (a port of `sis.py`, then conditions, embedded, SA/SP/PU, FR/FT/FN, `\sys\hash`); the store's detached SIS record checked; AppArc registration; Classic apps refreshes live; a small fshell client (`INSTCLI.EXE`) until ST7/ST10 bring the screens. Replaces legacy L4's SWI port | store, legacy, build | X-plore, Frozen Bubble and NeoDebug installed at runtime from C: and E: match the ROM-built ones and run; upgrade works; uninstall leaves no files; a power cut mid-install leaves the old state; a cap-less EXE still can't write `\sys\bin` or another app's `\private` | [`app-classic`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-05c811454b3c), [`sis-options`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-04c8824816e0) |
-| **ST7** NEOSTORE v1 | STOREGET (HTTPS, NS14), the index cache, the four tabs, search, app page, screenshots, download with resume, updates and Update all, installed apps, settings | store | every phone board matches its host snapshot; a 200-app index scrolls smoothly; Discover works offline | [`discover`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2ab0bd3ae9ca), [`apps`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-9ef244c7a60f), [`games`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-0bcd1b1850a5), [`category`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-01578e09938b), [`filter`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-7fd89bd4aee9), [`search`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-74430da5a9a5), [`search-results`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-797df93ddbdc), [`app`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2f38a283d1c7), [`app-installed`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-1c61fbcaae8c), [`screens`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-6ee5ca7d347d), [`about`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-eedbe11abe2c), [`downloading`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-42cb74e6cc31), [`updates`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-cde1c41781a7), [`updates-empty`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-78a528d3f9f8), [`library`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-413d62f4389a), [`menu`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2b5f6bf2f828), [`settings`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2d739b3f8410), [`offline`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-a5d6fba0d114), [`discover-loading`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-13ef84fd3759), [`b-discover`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-8c686ed8651c), [`b-app`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-44be6aa1cef6) |
+| **ST7** NEOSTORE v1 | STOREGET (HTTPS, NS14), the index cache, the four tabs, search, app page, screenshots, download with resume, updates and Update all, installed apps, settings; since NS17 also every install sheet (store and Files), Install from file, the approval sidecar and SISREG's `IsSidPresent`/`SidToFileName` | store, browser, build | every phone board matches its host snapshot; a 200-app index scrolls smoothly; Discover works offline; NeoDebug installs from the store with its approval; an `.sisx` from Files installs to E: and shows in Classic apps | [`discover`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2ab0bd3ae9ca), [`apps`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-9ef244c7a60f), [`games`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-0bcd1b1850a5), [`category`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-01578e09938b), [`filter`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-7fd89bd4aee9), [`search`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-74430da5a9a5), [`search-results`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-797df93ddbdc), [`app`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2f38a283d1c7), [`app-installed`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-1c61fbcaae8c), [`screens`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-6ee5ca7d347d), [`about`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-eedbe11abe2c), [`downloading`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-42cb74e6cc31), [`updates`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-cde1c41781a7), [`updates-empty`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-78a528d3f9f8), [`library`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-413d62f4389a), [`menu`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2b5f6bf2f828), [`settings`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2d739b3f8410), [`offline`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-a5d6fba0d114), [`discover-loading`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-13ef84fd3759), [`b-discover`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-8c686ed8651c), [`b-app`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-44be6aa1cef6), [`sideload-sis`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-store-sideload-sis), [`sideload-instore`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-store-sideload-instore) |
 | **ST8** ratings | The device key, signed ratings, reviews list and sort, my review, server rate limits and hiding | store | one rating per device enforced; a forged signature is refused | [`rate`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-614f282e5550), [`reviews`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-b8a64fe52686), [`review-mine`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-f215389ade3e) |
-| **ST9** SisRegistry compat | SISREGSRV with the 2010 `sisregistryclient.dll`: installed packages, versions, files | store, build | an old app that queries the registry sees the packages installed in ST6 | — |
-| **ST10** links | Files opens `.npk`/`.sis` in `store:/install?path=` (replaces the Install button on files' Package board, FA13); Settings → Apps uninstalls and shows granted caps | files, neoui, store | a side-loaded `.npk` from E: installs with user caps only | [`sideload`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-808545ab7c45) |
+| **ST9** SisRegistry compat | SISREG with the 2010 `sisregistryclient.dll`: installed packages, versions, files | store, build | an old app that queries the registry sees the packages installed in ST6 | — |
+| **ST10** links | Files opens `.npk`/`.sis` in NEOSTORE's `INSTALL` page (`open::store`, NS17; Files' Install button on its package viewer); Settings → Apps uninstalls and shows granted caps | files, neoui, store | a side-loaded `.npk` from E: installs with user caps only | [`sideload`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-808545ab7c45) |
 | **ST11** shared certificates | STOREGET moves from bundled web roots to the browser's WB6 certificate store (HTTPS itself ships in ST7, NS14) | store, browser | a root removed from the phone's store breaks the store's connection | — |
 
 **Order** (NS13, 2026-12-16):
@@ -595,11 +642,11 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 | ST3 | The `.npk` format and `npk-pack` | open | 2026-12-16 | after ST6 (NS13); the manifest names its `abi` (NS15). Server side live (store#3, `st8-4f97117`): reading and verifying `.npk`, developer keys, UID blocks, review with system caps, per-ABI index and `/v1/updates`. Left: `crates/npk` + `npk-pack` in Rust to the same `META/SIGNATURE` format |
 | ST4 | The app registry in neoui | open | — | after ST3; opcodes reserved in protocol.md |
 | ST5 | NEOINST for `.npk` | open | 2026-12-16 | after ST4, on ST6's installer core |
-| ST6 | NEOINST + SIS installs on the phone | active | 2026-12-16 | replaces legacy L4's SWI port. Built: store#2 (NEOINST, INSTCLI, sis, inst-core), neoui#82, legacy#10. QEMU `virt`: X-plore and Frozen Bubble install, reinstall and uninstall, and Classic apps follows. Pixel RAM boot (2026-12-16, `DISK_C=1`): X-plore installs to C:, reinstalls, shows in Classic apps and runs; uninstall removes every file and its tile; Frozen Bubble installs to E: (hash in `C:\sys\hash`, the EXE loads) and uninstalls clean; 9 resets to fastboot during and after an install: always the old state or the whole install, never part of one; the runtime installs match the ROM-built files byte for byte; NEOSECK `5 ok`, no PlatSec refusals of NEOINST, LEGACY or SYSSTART; a side-loaded NeoDebug (SID 0xE0008A67) is refused (-46). Left: (1) E: apps are missing from Classic apps: AppArc checks an app registered on a non-system internal drive with SWI's SID checker, which asks SisRegistry (`aplappregfinder.cpp`), so the `IsSidPresent`/`SidToFileName` part of ST9 comes forward; (2) Classic apps reads the list only when shown, so an install while it is open shows on the next visit; (3) an upgrade to another version, SP/PU packages, FileRun/FileText (no test packages yet) |
-| ST7 | NEOSTORE v1, the phone app, HTTPS via STOREGET | open | 2026-12-16 | needs ST1 and ST6 (NS14) |
+| ST6 | NEOINST + SIS installs on the phone | active | 2026-12-16 | replaces legacy L4's SWI port. Built: store#2 (NEOINST, INSTCLI, sis, inst-core), neoui#82, legacy#10. QEMU `virt`: X-plore and Frozen Bubble install, reinstall and uninstall, and Classic apps follows. Pixel RAM boot (2026-12-16, `DISK_C=1`): X-plore installs to C:, reinstalls, shows in Classic apps and runs; uninstall removes every file and its tile; Frozen Bubble installs to E: (hash in `C:\sys\hash`, the EXE loads) and uninstalls clean; 9 resets to fastboot during and after an install: always the old state or the whole install, never part of one; the runtime installs match the ROM-built files byte for byte; NEOSECK `5 ok`, no PlatSec refusals of NEOINST, LEGACY or SYSSTART; a side-loaded NeoDebug (SID 0xE0008A67) is refused (-46). (1) E: apps in Classic apps and (2) its refresh while open: fixed with ST7 (SISREG, legacy's 2 s re-read; Pixel 2026-12-16). Left: an upgrade to another version, SP/PU packages, FileRun/FileText (no test packages yet) |
+| ST7 | NEOSTORE v1, the phone app, HTTPS via STOREGET | done | 2026-12-16 | NS17 (owner, 2026-12-16): the store app first, every install through it; without ratings (ST8). Built: store#7 (NEOSTORE, store-core, store-ui with 31 board snapshots, SISREG, approvals by sha256), browser#27 (STOREGET), build#91 (sisregistryclient shim, swisidchecker), neoui#85, files#23, legacy#12. Pixel RAM boot (2026-12-16): Discover loads the signed index over HTTPS; NeoDebug installs from the store (download, consent "reviewed by NeoStore", store approval, no -46), shows "Installed on C:" after a reboot and uninstalls from its page; X-plore side-loaded from Files gets the "Not from NeoStore" sheet, installs to E:, shows in Classic apps at once (SISREG + the swisidchecker) and runs; no PlatSec refusals of NEOSTORE, STOREGET, NEOINST or SISREG. Fixed on the way: NEOINST refused STOREGET's `<sha>.pkg` (now SIS by UID1). Left: a download resume after a power cut on the phone (host-tested; 1.4 MB downloads in under a second), "Get it from NeoStore" for a local copy on the phone (host-tested), uninstall stops a running app first, the side-load sheet's signer (fixed text) and capability count differ from Files', NeoDebug's registration keeps it out of Classic apps (hidden?) |
 | ST8 | Ratings with the device key | open | 2026-12-16 | needs ST7. Server side live (store#3): signed ratings and reports, reviews with histogram, hide in the console. Left: the phone side in NEOSTORE |
 | ST9 | SisRegistry compatibility | open | — | last group, except `IsSidPresent`/`SidToFileName` from NEOINST's records, which ST6 needs for E: apps (with ST10) |
-| ST10 | Links from Files and Settings | open | 2026-12-16 | next (owner, 2026-12-16: ST10, then ST7): the install screen from Files, Settings → Apps; replaces Files FA13's install button |
+| ST10 | Links from Files and Settings | done | 2026-12-16 | with ST7 (NS17). Pixel (2026-12-16): Files' Install opens NEOSTORE's side-load sheet; Settings → Apps lists the installed packages and uninstalls X-plore (its files and its Classic apps tile go). Left: the "Install apps from files" switch (NS17, later) |
 | ST11 | STOREGET on the shared certificate store | open | 2026-12-16 | needs browser WB6's certificates; HTTPS itself ships in ST7 |
 <!-- /stages -->
 
