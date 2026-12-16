@@ -47,7 +47,7 @@ board below, so check the board when they differ.
 | 13 | GNSS first fix | [GN3, GN5](hardware/gnss.md) | parked | Paused by the owner; GN3's phone re-test first |
 | 14 | The OnePlus 6T | [OP14](hardware/devices/fajita.md) | open | OP0–OP13 done: installed in slot b (2026-12-05), Sailfish kept on slot a; left: OP14 (USB-C headphones) |
 | 15 | Release readiness | [NEK0–NEK7](kernel/modernization.md#neo-epoc-delivery) | open | NEK0 qualifies test gates that fail when a guest omits results (KRN-022) |
-| 16 | NeoStore | [ST0–ST2](apps/store.md) | open / active | ST0 platform checks remain. ST1 has one verified release and two deferred. ST2 website live, console OAuth pending. |
+| 16 | NeoStore | [ST0–ST2, ST6](apps/store.md) | open / active | SIS first (NS13, 2026-12-16): ST0 checks, then ST6 runtime SIS installs, then the `.npk` line. ST1 has one verified release and two deferred. ST2 website live, console OAuth pending. |
 
 ## The board
 
@@ -384,18 +384,18 @@ board below, so check the board when they differ.
 | FA12 | Video player: H.264, VP8, VP9 | 🔵 active | 2026-11-26 | neoui#52, files#16; 720p30 plays on the Pixel; V5, V6, release layout open | [apps/files/](apps/files/README.md) |
 | FA12b | A/V sync and speed fixes | ⬜ open | 2026-11-26 | seven steps in video-sync.md (FA12b plan); step 1 verifies files `fb90512` on the Pixel | [apps/files/](apps/files/README.md) |
 | FA13 | Outside Files: USB, Bluetooth, MMS, .sis | ⬜ open | 2026-11-28 | USB chooser, B5, C10 and ST10 in their owning areas | [apps/files/](apps/files/README.md) |
-| ST0 | Spikes: PlatSec on C:, HTTP, SIS enums | ⬜ open | — | first; answers go into this doc | [apps/store](apps/store.md) |
+| ST0 | Spikes: PlatSec proof, HTTPS, SIS enums | ⬜ open | 2026-12-16 | first (NS13). Done on QEMU `virt`: NEOSECK (e32-rs#23) is refused writing `C:\sys\bin`, another `\private`, reading `\sys\bin` and a WriteDeviceData HAL call (-46 each); `PLATSEC_DIAG=1` (kernel#63, build#87); HTTPS NEOGET (browser#24); the SIS facts above. Pixel (2026-12-16): NEOSECK `5 ok, 0 failed` with a `*PlatSec* ERROR` line per refusal. Left: NEOGET over HTTPS on the phone (that image had no SIM and no saved Wi-Fi) | [apps/store](apps/store.md) |
 | ST1 | The Go server on Atlas | 🔵 active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. | [apps/store](apps/store.md) |
 | ST2 | Public catalogue and publishing console | 🔵 active | 2026-12-01 | Public website live on Atlas. Console OAuth and live role checks pending. | [apps/store](apps/store.md) |
-| ST3 | The `.npk` format and `npk-pack` | ⬜ open | — | starts the `.npk` line | [apps/store](apps/store.md) |
+| ST3 | The `.npk` format and `npk-pack` | ⬜ open | 2026-12-16 | after ST6 (NS13); the manifest names its `abi` (NS15) | [apps/store](apps/store.md) |
 | ST4 | The app registry in neoui | ⬜ open | — | after ST3; opcodes reserved in protocol.md | [apps/store](apps/store.md) |
-| ST5 | NEOINST for `.npk` | ⬜ open | — | after ST4 | [apps/store](apps/store.md) |
-| ST6 | SIS installs on the phone | ⬜ open | — | needs ST5; replaces legacy L4's SWI port | [apps/store](apps/store.md) |
-| ST7 | NEOSTORE v1, the phone app | ⬜ open | — | needs ST1 and ST5 | [apps/store](apps/store.md) |
+| ST5 | NEOINST for `.npk` | ⬜ open | 2026-12-16 | after ST4, on ST6's installer core | [apps/store](apps/store.md) |
+| ST6 | NEOINST + SIS installs on the phone | ⬜ open | 2026-12-16 | next after ST0 (NS13); replaces legacy L4's SWI port. Built: store#2 (NEOINST, INSTCLI, sis, inst-core), neoui#82, legacy#10; on QEMU `virt` X-plore and Frozen Bubble install, reinstall and uninstall, and Classic apps follows. Left: the Pixel, E:, upgrades with other versions, a power cut mid-install | [apps/store](apps/store.md) |
+| ST7 | NEOSTORE v1, the phone app, HTTPS via STOREGET | ⬜ open | 2026-12-16 | needs ST1 and ST6 (NS14) | [apps/store](apps/store.md) |
 | ST8 | Ratings with the device key | ⬜ open | — | needs ST7 | [apps/store](apps/store.md) |
 | ST9 | SisRegistry compatibility | ⬜ open | — | last group | [apps/store](apps/store.md) |
 | ST10 | Links from Files and Settings | ⬜ open | — | last group; replaces Files FA13's install button | [apps/store](apps/store.md) |
-| ST11 | HTTPS to the store | ⬜ open | — | needs browser WB6's certificates | [apps/store](apps/store.md) |
+| ST11 | STOREGET on the shared certificate store | ⬜ open | 2026-12-16 | needs browser WB6's certificates; HTTPS itself ships in ST7 | [apps/store](apps/store.md) |
 
 ### Developer tools
 
