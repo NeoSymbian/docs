@@ -38,13 +38,23 @@ the UID block 0xE0000000–0xE0FFFFFF to it. The apps keep today's UIDs (Phone s
 keep getting 0xE1000000–0xE1FFFFFF.
 
 **Versions.** `code` is the app repo's HEAD commit time in UTC as `YYMMDDHHMM`; it only grows along main. A ROM and an
-`.npk` built from the same commit have the same code, so no update is offered. `version` is the Cargo version plus
-`+<short sha>`. Packages from one repo require each other at the same code (`[requires] packages`), so **Update all**
-moves them together.
+`.npk` built from the same commit have the same code, so no update is offered. `version` is `MAJOR.MINOR` from the
+repo's `symbian/npk.toml` plus the repo's commit count as the build number. The store takes only `major.minor.build`,
+up to 127.99.32767, so there is no room for a sha. Packages from one repo require each other at the same code
+(`[requires] packages`), so **Update all** moves them together.
 
-**Capabilities.** `caps=` in each repo's `exes.txt` is the truth for the ROM copy too: rombuild no longer gives the
-system apps every capability. The ROM copy and its update then run with the same rights, and `PLATSEC_DIAG=1` shows any
-capability that is missing.
+**Capabilities.** `caps=` in each repo's `exes.txt` is the truth for the ROM copy too. The XIP ROM always kept an EXE's
+header capabilities. The ROFS gave every EXE `All`; now it keeps them too (kernel `build-userrom.sh`). The ROM copy and
+its update then run with the same rights, and `PLATSEC_DIAG=1` shows any capability that is missing. A package EXE
+must name its capabilities: an empty header still means "all" in the ROM.
+
+**The build.** Each app repo has a `symbian/npk.toml`: one table per package key with `version = "MAJOR.MINOR"`,
+`name` and, optionally, `caption`, `group`, `protocol`, `hidden` (a service such as DTSRV), `resident` and `requires`
+(other keys). Its `exes.txt` lines say `npk=<key>`; the first line of a key is the package's app.
+`tools/npk_stamp.py <repo>/symbian/npk.toml >> rust/npk.toml` adds the code and build number when the libraries are
+copied into build's `rust/`. `neo rom` then writes `out/npk/` (stubs, images, npk-pack arguments) and puts the stubs in
+the ROM. `NPK_KEY=<seed> NPK_PACK=<npk-pack> neo npk` packs them into `.npk` files and checks that npk-pack's stub is
+the ROM's.
 
 **The ROM stub.** For each package the build writes `Z:\private\e0009002\rom\<uid>.toml` (NEOINST's private folder):
 key, uid, code, the files with their sha256, and the capability ceiling. NEOINST's `LIST` reports it with
