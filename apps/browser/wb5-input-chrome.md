@@ -29,7 +29,7 @@ build#47 (the ossrv pin) and docs#52. The gate flows ran on the Pixel by RAM boo
   (Codex review); a hidden tab's dialog shows the visible site's name.
 - contenteditable gets no keyboard; `<select>` lists over one event (4 KiB) lose rows; long link URLs are cut at
   about 2 KiB.
-- JavaScript on/off and the cookie rule are saved but not applied (Servo 0.8 has no switches for them).
+- JavaScript on/off and the cookie rule: applied since WB10d (Pixel 2026-12-16).
 - The Settings app's Browser page (`set2-app-browser`) waits for Settings' Apps list.
 - Found while marking the screens (2026-11-21): the chrome doesn't hide on scroll (`ChromeScroll` is unused with
   Servo); the tab list isn't saved on Quit; no heap budget for eviction; no ←/→ history list; eviction and Buttons
