@@ -492,7 +492,7 @@ confirmation of `nsstore` database backup coverage remain open.
   | Op | Arguments | Returns |
   |---|---|---|
   | `GET` 1 | 0 URL; 1 out body (desc8); 2 out headers (desc8: `x-neo-sig`, `etag` as `name: value` lines) | the body length, or `KErrOverflow` (-9) with the length needed in slot 2's first line `need: N` (the body is kept, so the retry costs no traffic); HTTP errors as `-1000 - status` |
-  | `DOWNLOAD` 2 | 0 URL (`/dl/{sha256}`); 1 sha256 (hex) | a job id; the file goes to `C:\private\e0009004\dl\<sha256>.part`, resumed with Range, renamed to `<sha256>.sis`/`.npk` once its sha256 matches |
+  | `DOWNLOAD` 2 | 0 URL (`/dl/{sha256}`); 1 sha256 (hex) | a job id; the file goes to `C:\private\e0009004\dl\<sha256>.part`, resumed with Range, renamed to `<sha256>.pkg` once its sha256 matches (`storeget-ipc`) |
   | `WATCH` 3 | 0 job id; 1 out (desc8): `done=… total=… path=…` | completes on the next change: 0, or the job's error |
   | `CANCEL` 4 | 0 job id | 0 |
 - **SISREGSRV** (the ST9 subset): `!SisRegistryServer` with the 2010 `sisregistryclient.dll` and SWI's SID checker
