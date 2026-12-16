@@ -1,13 +1,22 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Known issues
 
-Part of [the docs](README.md) · Status: active · Updated: 2026-12-07
+Part of [the docs](README.md) · Status: active · Updated: 2026-12-16
 
 Open problems seen on the phone, on QEMU or in CI. This page owns each issue's disposition (open, fixed and when, the
 fix). Fixed and obsolete entries move to [history/known-issues-fixed.md](history/known-issues-fixed.md), listed under
 [Fixed](#fixed) at the bottom. Kernel findings also have an ID in the [kernel issue register](kernel/issues.md), which
 keeps the source evidence and closure tests and links back here for the status; the
 [modernization roadmap](kernel/modernization.md) orders that work.
+
+## Phone: the video controls' glyphs come late on the engine's first page (2026-12-16)
+
+**Status:** open, found in WB10l.
+- **What happens:** on the first page with a `<video>` after NEOWEBE starts, the controls show for a few seconds as
+  empty circles and a bare time, then their glyphs appear. Later pages draw them at once.
+- **Why (likely):** the glyphs are PNG data URIs in the controls' stylesheet (Servo drew no SVG data URIs there); the
+  image cache decodes them on first use, behind the page's own loads.
+- **Next:** decode them at engine start, or draw the glyphs with CSS shapes.
 
 ## Phone: the browser engine lingers after its last client is gone (2026-12-05)
 

@@ -39,6 +39,7 @@ merged once it passes on the Pixel by RAM boot; installing it is a separate deci
 | WB10i | Ion (the optimising JIT) on ARM32 | open | — | wave 4 |
 | WB10j | WebAssembly without POSIX signals | open | — | wave 4 |
 | WB10k | Reading mode, Files opens downloads, Memory card start folder | open | — | wave 4 |
+| WB10l | The page's video player: NeoSymbian controls over the picture in three sizes (wide ≥ 420 px one row, medium the seek bar above the buttons, small the big play + full screen), double tap ±10 s, buffered range, time left, playback speed 0.5–2× with the pitch kept | open | 2026-12-16 | Pixel (engine wb10l7): the three sizes + audio, auto-hide, seek tap, time left, double tap +10 s, speed 2× (21 s of media in 10 s); servo `wb10l`, browser `wb10l` (media-neo `stretch.rs`); boards `br2-video-inline`, `br2-video-inline-sizes`. Left: the owner hears 0.5×/2× sound; merge |
 <!-- /stages -->
 
 WB7f (the video gate) closes in wave 3, after WB10g.

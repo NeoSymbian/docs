@@ -161,6 +161,7 @@ stock page could never override; fixed in the Servo fork).
 | Screen | Board | Build | Engine | Built | On Servo |
 |---|---|---|---|---|---|
 | Video full screen | `br2-video` | `PAGE` full (720, no status bar, no nav); a tap shows the controls for 3 s: pause, seek, volume, exit full screen | WB7 | ✅ | ✅ Pixel 2026-12-09 (WB7c: seek, mute, exit, pause on hide) |
+| Video in the page | `br2-video-inline` | Servo's media controls restyled (`media-controls.{css,js}`): a gradient bar over the picture, accent seek bar with the buffered range, big play when paused, spinner, hidden 3 s into playing; by width: wide ≥ 420 px (play, time, seek, mute, speed, full screen in one row), medium 240–420 (the seek bar on its own row), small < 240 (big play + full screen); double tap on a side jumps 10 s; the time toggles to the time left; speed 0.5–2× | WB10l | ✅ | — |
 
 ### The prototype
 
