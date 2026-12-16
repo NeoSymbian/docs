@@ -47,7 +47,7 @@ board below, so check the board when they differ.
 | 13 | GNSS first fix | [GN3, GN5](hardware/gnss.md) | parked | Paused by the owner; GN3's phone re-test first |
 | 14 | The OnePlus 6T | [OP14](hardware/devices/fajita.md) | open | OP0–OP13 done: installed in slot b (2026-12-05), Sailfish kept on slot a; left: OP14 (USB-C headphones) |
 | 15 | Release readiness | [NEK0–NEK7](kernel/modernization.md#neo-epoc-delivery) | open | NEK0 qualifies test gates that fail when a guest omits results (KRN-022) |
-| 16 | NeoStore | [ST0–ST2](apps/store.md) | open / active | ST0 platform checks remain. ST1 has one verified release and two deferred. ST2 website live, console OAuth pending. |
+| 16 | NeoStore | [ST0–ST2, ST6](apps/store.md) | open / active | SIS first (NS13, 2026-12-16): ST0 checks, then ST6 runtime SIS installs, then the `.npk` line. ST1 has one verified release and two deferred. ST2 website live, console OAuth pending. |
 
 ## The board
 
@@ -397,18 +397,18 @@ board below, so check the board when they differ.
 | FA12 | Video player: H.264, VP8, VP9 | 🔵 active | 2026-11-26 | neoui#52, files#16; 720p30 plays on the Pixel; V5, V6, release layout open | [apps/files/](apps/files/README.md) |
 | FA12b | A/V sync and speed fixes | ⬜ open | 2026-11-26 | seven steps in video-sync.md (FA12b plan); step 1 verifies files `fb90512` on the Pixel | [apps/files/](apps/files/README.md) |
 | FA13 | Outside Files: USB, Bluetooth, MMS, .sis | ⬜ open | 2026-11-28 | USB chooser, B5, C10 and ST10 in their owning areas | [apps/files/](apps/files/README.md) |
-| ST0 | Spikes: PlatSec on C:, HTTP, SIS enums | ⬜ open | — | first; answers go into this doc | [apps/store](apps/store.md) |
+| ST0 | Spikes: PlatSec proof, HTTPS, SIS enums | ✅ done | 2026-12-16 | first (NS13). Done on QEMU `virt`: NEOSECK (e32-rs#23) is refused writing `C:\sys\bin`, another `\private`, reading `\sys\bin` and a WriteDeviceData HAL call (-46 each); `PLATSEC_DIAG=1` (kernel#63, build#87); HTTPS NEOGET (browser#24); the SIS facts above. Pixel (2026-12-16): NEOSECK `5 ok, 0 failed` with a `*PlatSec* ERROR` line per refusal. NEOGET over HTTPS on the Pixel over Wi-Fi (2026-12-16, ST6 run): the signed index in 188 ms, NeoDebug 0.1.1 (1.39 MB) in 0.8 s, its SHA-256 matching the index | [apps/store](apps/store.md) |
 | ST1 | The Go server on Atlas | 🔵 active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. | [apps/store](apps/store.md) |
-| ST2 | Public catalogue and publishing console | 🔵 active | 2026-12-01 | Public website live on Atlas. Console OAuth and live role checks pending. | [apps/store](apps/store.md) |
-| ST3 | The `.npk` format and `npk-pack` | ⬜ open | — | starts the `.npk` line | [apps/store](apps/store.md) |
+| ST2 | Public catalogue and publishing console | ✅ done | 2026-12-16 | Public website live on Atlas. Console live since 2026-12-16: GitHub OAuth app "NeoStore console" (NeoSymbian org), Cloudflare edge header on `/console*`, owner signed in as admin. Left: a non-owner sign-in check | [apps/store](apps/store.md) |
+| ST3 | The `.npk` format and `npk-pack` | ⬜ open | 2026-12-16 | after ST6 (NS13); the manifest names its `abi` (NS15). Server side live (store#3, `st8-4f97117`): reading and verifying `.npk`, developer keys, UID blocks, review with system caps, per-ABI index and `/v1/updates`. Left: `crates/npk` + `npk-pack` in Rust to the same `META/SIGNATURE` format | [apps/store](apps/store.md) |
 | ST4 | The app registry in neoui | ⬜ open | — | after ST3; opcodes reserved in protocol.md | [apps/store](apps/store.md) |
-| ST5 | NEOINST for `.npk` | ⬜ open | — | after ST4 | [apps/store](apps/store.md) |
-| ST6 | SIS installs on the phone | ⬜ open | — | needs ST5; replaces legacy L4's SWI port | [apps/store](apps/store.md) |
-| ST7 | NEOSTORE v1, the phone app | ⬜ open | — | needs ST1 and ST5 | [apps/store](apps/store.md) |
-| ST8 | Ratings with the device key | ⬜ open | — | needs ST7 | [apps/store](apps/store.md) |
-| ST9 | SisRegistry compatibility | ⬜ open | — | last group | [apps/store](apps/store.md) |
-| ST10 | Links from Files and Settings | ⬜ open | — | last group; replaces Files FA13's install button | [apps/store](apps/store.md) |
-| ST11 | HTTPS to the store | ⬜ open | — | needs browser WB6's certificates | [apps/store](apps/store.md) |
+| ST5 | NEOINST for `.npk` | ⬜ open | 2026-12-16 | after ST4, on ST6's installer core | [apps/store](apps/store.md) |
+| ST6 | NEOINST + SIS installs on the phone | 🔵 active | 2026-12-16 | replaces legacy L4's SWI port. Built: store#2 (NEOINST, INSTCLI, sis, inst-core), neoui#82, legacy#10. QEMU `virt`: X-plore and Frozen Bubble install, reinstall and uninstall, and Classic apps follows. Pixel RAM boot (2026-12-16, `DISK_C=1`): X-plore installs to C:, reinstalls, shows in Classic apps and runs; uninstall removes every file and its tile; Frozen Bubble installs to E: (hash in `C:\sys\hash`, the EXE loads) and uninstalls clean; 9 resets to fastboot during and after an install: always the old state or the whole install, never part of one; the runtime installs match the ROM-built files byte for byte; NEOSECK `5 ok`, no PlatSec refusals of NEOINST, LEGACY or SYSSTART; a side-loaded NeoDebug (SID 0xE0008A67) is refused (-46). Left: (1) E: apps are missing from Classic apps: AppArc checks an app registered on a non-system internal drive with SWI's SID checker, which asks SisRegistry (`aplappregfinder.cpp`), so the `IsSidPresent`/`SidToFileName` part of ST9 comes forward; (2) Classic apps reads the list only when shown, so an install while it is open shows on the next visit; (3) an upgrade to another version, SP/PU packages, FileRun/FileText (no test packages yet) | [apps/store](apps/store.md) |
+| ST7 | NEOSTORE v1, the phone app, HTTPS via STOREGET | ⬜ open | 2026-12-16 | needs ST1 and ST6 (NS14) | [apps/store](apps/store.md) |
+| ST8 | Ratings with the device key | ⬜ open | 2026-12-16 | needs ST7. Server side live (store#3): signed ratings and reports, reviews with histogram, hide in the console. Left: the phone side in NEOSTORE | [apps/store](apps/store.md) |
+| ST9 | SisRegistry compatibility | ⬜ open | — | last group, except `IsSidPresent`/`SidToFileName` from NEOINST's records, which ST6 needs for E: apps (with ST10) | [apps/store](apps/store.md) |
+| ST10 | Links from Files and Settings | ⬜ open | 2026-12-16 | next (owner, 2026-12-16: ST10, then ST7): the install screen from Files, Settings → Apps; replaces Files FA13's install button | [apps/store](apps/store.md) |
+| ST11 | STOREGET on the shared certificate store | ⬜ open | 2026-12-16 | needs browser WB6's certificates; HTTPS itself ships in ST7 | [apps/store](apps/store.md) |
 
 ### Developer tools
 
