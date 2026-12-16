@@ -129,7 +129,7 @@ decides: make it public, or move the phone app to a public repo). The other app 
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
 | ST12 | System packages: npk-pack, ROM stubs, reviewed caps | open | 2026-12-16 | NS18; with ST14 |
-| ST13 | System updates in NEOINST | active | 2026-12-16 | built (store `st13-system`, neoui `st13-system`, protocol 1.25): the `.npk` reader, the update rule, `SYSTEM_KEYS` (empty until ST16), REMOVE_UPDATE, LIST with ROM stubs, reconcile, the update hold through SYSSTART; left: the `virt` run |
+| ST13 | System updates in NEOINST | active | 2026-12-16 | built (store#8, neoui#86, protocol 1.25). `virt` (2026-12-16, test key for store + system): LIST shows ROM stubs `source=rom`; VERIFY `kind=npk code=`; a Clock `.npk` installs on C: and the C: copy runs (bare name, the loader's C: before Z:); `instcli remove-update` brings the ROM copy back; reconcile drops an update older than a new ROM's stub at boot; no PlatSec refusals. Left: HOLD/RELEASE with the shell running, `[requires] protocol`, the Pixel run |
 | ST14 | Server channels and machine upload | active | 2026-12-16 | NS18 |
 | ST15 | NeoStore lists and updates system apps | open | 2026-12-16 | after ST7 and ST13 |
 | ST16 | Build publishes system apps to Dev | open | 2026-12-16 | after ST12 and ST14; `store` source public first |
