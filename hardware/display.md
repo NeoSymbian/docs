@@ -28,9 +28,12 @@ Started 2026-12-16 as the display lane of the [GPU program](gpu.md). It replaces
   - The shell's layers become planes: the status bar, the body or the front app's buffer, the keyboard, the
     incoming screen during a transition, video. Fades and slides are plane alpha and position at each vsync.
   - Back buffers are cacheable and cleaned before a commit.
-  - **Protocol 1.26** ([protocol.md](../neoui-shell/protocol.md)): SURFACE with a buffer count and format;
-    PRESENT(index, damage) → RELEASED(index) replaces the DAMAGE copy; VIDEO_PLANE (a buffer, a rectangle, a
-    transform).
+  - **The next protocol version** (approved 2026-12-16, numbered when DP4 lands; [protocol.md](../neoui-shell/protocol.md)): opcodes 48 SURFACE_BUFFERS, 49 PRESENT, 50 VIDEO_PLANE, event 30 Released: 1–3 GPU buffers per app and a format;
+    PRESENT(index, damage) → Released(index) replaces the DAMAGE copy; VIDEO_PLANE (a buffer, rectangles, a flip).
+    Old clients keep SURFACE + DAMAGE.
+- **Refresh policy (the owner, 2026-12-16):** autorefresh stays on (as ABL leaves it) until SYSSTART opens
+  `d_display`; then the driver kicks per frame and flips. When SYSSTART closes it, the driver restores the splash
+  buffer and autorefresh, so the kernel console and direct-draw clients keep working.
 - **Video:** Venus NV12 goes to a VIG pipe, which scales and converts colour. That needs Venus's linear NV12
   ([venus.md](venus.md) VN5).
 
@@ -269,6 +272,31 @@ that started IPA, and by `smmu all` on 2026-12-09, without a hang. That log line
 that bank's CBAR, SCTLR, TTBR0, TCR) answers question 5 below in one step. Whether to run `smmu all` again is the
 owner's call.
 
+### Phone reads (2026-12-16)
+
+The same RAM boot; logs `private/gpu-w0/dp0-reads*.log`. Nothing hung; the VBIF shows no errors.
+
+| Block | Values | Meaning |
+|---|---|---|
+| MDSS / DPU revision | `40010000` | DPU 4.1, as the catalog says |
+| DPU interrupts | EN `0`; status `00101100` | ABL enables none; PP0 done (8), PP0 rd_ptr (12) and bit 20 sit pending |
+| VSYNC_SEL `0xae01414` | `0` | PP0 takes TE source 0 |
+| CTL_0 | LAYER(LM_0) `01000005`, TOP `00020020` | **CTL_0 → INTF_1, command mode**; one pipe on LM_0, the border colour out; CTL_1–4 idle |
+| LM_0 | OUT_SIZE `08700438`; stages `BLEND_OP 0x400`, `CONST_ALPHA 0x00ff0000` | 1080×2160 |
+| **VIG0** `0xae05000` | SRC_SIZE `08700438`, **SRC0_ADDR `9c000000`**, stride `10e0`, format `000237ff`, unpack `03020001`, op mode `80000000` | **the splash pipe is VIG0, with a physical address**; VIG1 and DMA0–2 are unprogrammed (QoS defaults only) |
+| PP_0 `0xae71000` | TE `1`, SYNC_CONFIG `00180094`, height `0870`, line counter `0896` → `0a28`, **AUTOREFRESH `80000001`** | tear check on; 148 vsync ticks a line at 19.2 MHz = 60 Hz (vtotal ≈ 2162); **autorefresh every frame** |
+| INTF_1 | timing engine off, `0x890 = 00002100` | command mode, as expected |
+| DSPP_0 | `0` | not in the path |
+| VBIF | version `10000000`, XIN errors `0` | no bus or SMMU errors |
+| dispcc | MDSS GDSC `f8222000` (on); branches pclk0, mdp, vsync, byte0, esc0 on | ABL's clocks: keep |
+| DSI0 | STATUS0 `5`, INTR_CTRL `500` | still streaming (as B0) |
+
+**The display SMMU** (`smmu all`, apps SMMU): SMR 5 (`0x880` mask 8) and SMR 6 (`0xc80` mask 8) → S2CR type 0,
+**context bank 3**: CBAR `00010003`, SCTLR `3b35e110` (**M = 0**: no translation), TTBR0 and TCR hold junk. So ABL's
+display context passes physical addresses through, which explains the physical SRC0_ADDR. The B1 packet at
+`0x9c8f0000` failing is then not an SMMU limit. **DP1's first test is direct:** point VIG0 (or DMA0) at a new
+buffer outside the splash and kick; if it shows, no SMMU work is needed for scanout.
+
 ### 5. The display SMMU
 
 **What we know:**
@@ -381,7 +409,7 @@ Risks:
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
-| DP0 | Facts: the SDM670 DPU catalog, ABL's live pipeline (SSPP, LM, CTL, PP, INTF, autorefresh, source address), the MDSS interrupts, the TE source, the display SMMU path (without S2CR reads) | active | 2026-12-16 | facts being gathered |
+| DP0 | Facts: the SDM670 DPU catalog, ABL's live pipeline (SSPP, LM, CTL, PP, INTF, autorefresh, source address), the MDSS interrupts, the TE source, the display SMMU path (without S2CR reads) | done | 2026-12-16 | VIG0 → LM_0 → CTL_0 → PP_0 → INTF_1, autorefresh on, physical 0x9c000000; display SMMU bank 3 has M=0 (pass-through) |
 | DP1 | Buffers the DPU can read: our own context bank for streams 0x880/0xc80 (the splash identity-mapped first); fallback: a swapchain in the splash carve-out | open | — | exit: the monitor flips scanout between two new buffers without a glitch |
 | DP2 | Vsync and a swapchain: TE/pingpong-done interrupts, a kick per frame, the `d_display` LDD, the `virt` PDD, `e32::display`; neoui paces on vsync | open | — | exit: no tearing in a scroll test; a full-screen copy under 3 ms |
 | DP3 | Planes: several SSPPs, alpha, z, crop, position | open | — | exit: a 4-plane commit matches the CPU reference |

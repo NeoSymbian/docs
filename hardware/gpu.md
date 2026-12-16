@@ -67,8 +67,11 @@ One `RBusLogicalChannel` per process; the kernel cleans up when the process dies
 | GEM_IMPORT | prime import | a buffer from another process's chunk handle |
 | GEM_CPU_PREP / FINI | `MSM_GEM_CPU_PREP/FINI` | wait for the GPU, cache maintenance |
 | SUBMITQUEUE_NEW / CLOSE | same | queues with a priority (one ring at first) |
-| SUBMIT | `MSM_GEM_SUBMIT` | IB list + buffer list (read/write flags) → a fence |
+| SUBMIT | `MSM_GEM_SUBMIT` | IB list + buffer list (read/write flags) + in/out sync objects → a fence |
 | WAIT_FENCE | `MSM_WAIT_FENCE` | asynchronous, a `TRequestStatus` |
+| SYNCOBJ_CREATE / DESTROY / RESET / SIGNAL | `DRM_IOCTL_SYNCOBJ_*` | sync objects (the owner, 2026-12-16: in v1, so turnip can use the same interface later) |
+| SYNCOBJ_WAIT | `DRM_IOCTL_SYNCOBJ_WAIT`, `TIMELINE_WAIT` | wait all or any, with a timeout; also asynchronous |
+| SYNCOBJ_EXPORT / IMPORT | sync-file fds | a sync object's fence as a handle another process can wait on |
 | LOAD_FIRMWARE | — | one-shot, `ECapabilityCommDD`, from `GPUINIT.EXE` |
 
 **Isolation:** each channel has its own TTBR0 page table, switched in the ring before its IBs
@@ -425,6 +428,27 @@ Also wanted, no command yet: `Scm_IsAvailable(0x0c, 0x1b)` (the aperture call) a
 `gfx.lvl`, `mx.lvl`, `cx.lvl` (addresses + level lists) and `SH0`, `MC0`, `ACV`, `CN0` (addresses). The monitor's
 `rpmh <name>` **votes** (it isn't a lookup) except for `ldo*`.
 
+### Phone reads (2026-12-16)
+
+RAM boot of `2026-12-16-quokkabat-test.img` (kernel `77416d54`), monitor `peek`, the SAFE lines of the list above.
+Logs: `private/gpu-w0/gx0-reads.log`.
+
+| Read | Value | Meaning |
+|---|---|---|
+| GCC `GPU_CFG_AHB` `0x171004` | `00000001` | running: GPU_CC registers are reachable |
+| GCC `GPU_MEMNOC_GFX` `0x17100c` | `80004220` | off |
+| GCC `DDRSS_GPU_AXI` `0x144038` | `00000000` | not enabled |
+| GCC vote `0x152004` | `01623d7b` | GPLL0's GPU taps (bits 15, 16) not voted |
+| QFPROM `0x7841a0` | `0b588620` | **speed bin 90: the GPU's top level is 430 MHz** (OPPs 180, 267, 355, 430) |
+| `scm pas 13` | `0`, result 0 | the same answer as PAS 1 (ADSP) and 9 (Venus), which both load; PAS 15 errors. Proven only by GX3's load |
+| GPU PDC `0xb284500`, `0xb284520` | `0` | ABL left the GPU PDC unprogrammed |
+| GPU_CC CX GDSCR `0x509106c` / status `0x5091540` | `00222001` / `00005ff4` | CX collapsed (SW_COLLAPSE set, status bit 31 clear) |
+| GX GDSCR `0x509100c` | `00222001` | GX collapsed |
+| CX_GMU / CXO CBCR `0x5091098` | `80004220` / `80000001` | off; the GMU RCG `0x5091120` is off |
+
+ABL never powers the GPU, so the RISKY reads (Adreno SMMU, GMU) were skipped: their conditions (CX on, MEMNOC_GFX
+on) don't hold. They become safe after GX1 powers CX.
+
 ### 8. Open questions and risks
 
 1. **sdm845 constants on an sdm670.** The PDC TCS addresses (`0x30000`, `0x30010`, `0x30080`) and the BW table's
@@ -454,14 +478,14 @@ Also wanted, no command yet: `Scm_IsAvailable(0x0c, 0x1b)` (the aperture call) a
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
-| GX0 | Facts: firmware on `vendor_a`, the speed-bin fuse, GPU_CC, the GMU bring-up and HFI version, PDC/RSC, the Adreno SMMU's state after ABL, the SCM aperture call, PAS 13 | active | 2026-12-16 | facts being gathered |
+| GX0 | Facts: firmware on `vendor_a`, the speed-bin fuse, GPU_CC, the GMU bring-up and HFI version, PDC/RSC, the Adreno SMMU's state after ABL, the SCM aperture call, PAS 13 | done | 2026-12-16 | firmware a630_sqe 0x19a, a630_gmu, a615_zap.mdt; speed bin 90 (430 MHz); GPU off after ABL; aperture SCM and cmd-db addresses checked in GX1 |
 | GX1 | Power + GMU: GPU_CC CX GDSC and clocks, GCC GPU branches, the bandwidth vote, GMU firmware load and boot, HFI init, GX on | open | — | exit: RBBM chip id reads 0x06010500, the GMU's HFI answers |
 | GX2 | The Adreno SMMU: `qcom_smmu.cpp` as instances; TTBR1 global, TTBR0 per address space; fault logging | open | — | exit: GMU and CP buffers mapped, no faults |
 | GX3 | The CP: SQE, ring, `CP_ME_INIT`, hwcg, protect, zap via PAS 13, `CP_SET_SECURE_MODE 0`; the RBBM interrupt and fences; `CP_SMMU_TABLE_UPDATE` per submit | open | — | exit: a kernel self-test fence lands; two address spaces isolated |
 | GX4 | The `d_gpu` LDD (uAPI v1), per-process TTBR0, process-death cleanup, the `virt` stub PDD, `e32::gpu`, `GPUINIT.EXE` | open | — | exit: two processes can't read each other's buffers; `virt` CI `NEOGPU1` |
 | GX5 | Robustness: hang detection, GMU/CP recovery, the guilty fence fails; idle power collapse and resume | open | — | exit: a forced hang recovers; 30-minute soak; `stdtest smp` 7 ok ×3 |
 | GX6 | DCVS: GMU performance levels from the OPPs and the speed bin; bandwidth by load; a thermal hook | open | — | exit: the clock follows the load |
-| GX7 | `neogpu`: register tables, PM4 builder, r2d operations, fixed r3d shaders, host golden tests | active | 2026-12-16 | scaffold started |
+| GX7 | `neogpu`: register tables, PM4 builder, r2d operations, fixed r3d shaders, host golden tests | active | 2026-12-16 | scaffold: adreno-regs (from Mesa rnndb), CmdBuf, r2d fill/copy/scaled copy, 5 golden streams (local, not pushed) |
 | GX8 | neoui on the GPU: what the planes can't hold, scroll shifts, copies; the CPU path as the fallback | open | — | exit: smooth-ui's S2 table all ≤ 16.7 ms |
 | GX9 | Files video through the GPU (zero copy from Venus after VN5) | open | — | exit: landscape ≥ 29.5 fps, ≤ 1 % dropped |
 | GX10 | The Adreno 630 (OnePlus 6T) through the per-chip table | parked | — | later, outside the program's acceptance |
