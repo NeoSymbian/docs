@@ -400,12 +400,13 @@ form. The design includes the pages below.
 - **Admin, the review queue:** releases and reported reviews. [`web-admin-queue`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e577a9a701a0).
 - **Admin, a review:** the extracted metadata, the capability diff, the licence proof (NS12), and Approve, Ask for
   changes or Reject with a note. [`web-admin-review`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e483852bb49a).
-- **Reviews:** the ratings on the developer's own apps, read-only (moderation is the admin's). Built 2026-12-16,
-  no board yet.
-- **Signing keys:** the developer's UID block and Ed25519 keys. Built 2026-12-16, no board yet.
+- **Reviews:** the ratings on the developer's own apps, read-only (moderation is the admin's).
+  [`web-reviews`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-store-web-reviews).
+- **Signing keys:** the developer's UID block and Ed25519 keys. [`web-keys`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-store-web-keys).
 - **Admin, Developers:** console accounts with apps, active keys, UID range and last activity. The admin can revoke
   a key or suspend an account with a note: the developer is signed out and can't sign in, their pending submissions
-  go back to them with the note, and their listed apps stay listed. Built 2026-12-16, no board yet.
+  go back to them with the note, and their listed apps stay listed.
+  [`web-developers`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-store-web-developers).
 
 The console follows these boards since 2026-12-16 (store `web-v2`): the 60 px top bar, the sidebar (My apps, New
 release, Reviews, Signing keys; Review queue and Developers for the admin), tables and chips, and self-hosted Inter.
