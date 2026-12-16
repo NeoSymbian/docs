@@ -207,7 +207,7 @@ AppArc (appsupport `d87d1ec3`) and the file server's loader:
 | names per language, supported languages | SISInfo names[], SupportedLanguages | `[text.<lang>] name` |
 | version (major.minor.build), creation time | SISInfo | `[package] version`, `code`, `created` |
 | install type SA / SP / PU | SISInfo | `[package] install = new / patch / partial` (`upgrade` = SA over an older version) |
-| install type PA / PP (preinstalled) | SISInfo | not used: nothing is preinstalled on removable media |
+| install type PA / PP (preinstalled) | SISInfo | not used for removable media; NeoSymbian's own apps get ROM stubs ([NS18](store-system-apps.md)) |
 | ShutdownApps flag | SISInfo install flags | `[package] shutdown_apps` |
 | user options, If/ElseIf variants (language, device, option) | SupportedOptions, If/ElseIf + Expression | none: one `.npk` per variant, and the store picks it. NEOINST still evaluates them in SIS. |
 | target devices + version ranges | Prerequisites | `[requires] devices` |
@@ -527,6 +527,8 @@ From the canvas (the full table is on [`spec-map`](https://claude.ai/artifact/Rs
 ## Phases
 
 Each phase ends with host tests, and for the phone, the QEMU `virt` CI (neoui's `virt-taps` workflow) and the Pixel.
+
+NeoSymbian's own apps as store packages (NS18, ST12–ST16) are in [store-system-apps.md](store-system-apps.md).
 
 | Phase | Work | Repos | Gate | Boards |
 |---|---|---|---|---|
