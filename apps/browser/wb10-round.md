@@ -93,4 +93,40 @@ WB7f (the video gate) closes in wave 3, after WB10g.
 
 ## Results
 
-None yet.
+All on the Pixel 3a XL by RAM boot (images `wb10j`–`wb10n`, engines up to `wb10q`), 2026-12-12 and 2026-12-16.
+
+**Wave 1 (stability):**
+- **WB10a:** contenteditable's keyboard, a 300-option `<select>` and the controls after a full-screen video ends all
+  work. The long one-engine session (video, GitHub, BBC, Reddit, YouTube, Wikipedia) ran with no crash.
+- **WB10b:** the heap cap is 1 GB. The kernel's hybrid heap keeps its paged zone at most 128 MB, and a paged ReAlloc
+  that doesn't fit moves to DL (kernel#64). The six-site soak peaked at 610 MB with no allocation failure. The
+  address space is 2028 MB in all: the heap chunk 1152 MB, the GC at most 256 MiB (it took 512 MiB, and rayon then
+  failed to start threads with EAGAIN), the JIT 32 MiB, plus the thread stacks.
+- **WB10c:** `IMB_Range`'s ISB broadcast is now a build requirement (kernel#64). jssuite with the JIT gives 11 ok,
+  0 failed; STDTEST's seven `smp` checks give 7 ok ×3. `neo kernel qemu` boots the UI, and `neo nkernsa qemu` ran
+  900 s with no fault.
+
+**Wave 2 (daily use):**
+- **WB10d:** the per-tab JavaScript switch and the third-party cookie rule apply: an httpbin iframe's cookie is
+  blocked, the page's own is kept.
+- **WB10e:** Wi-Fi's saved keys are sealed by `KEYSTORE.EXE`, and Wi-Fi rejoins after the move.
+- **WB10f:** each load logs its phases (`neowebe: phases …`). Servo keeps 20 session-history entries by default;
+  with 2, YouTube went from 17 s to 8 s on the second visit. GitHub's pull list fell from 169 s to 17.5 s.
+
+**Wave 3 (video):**
+- **WB10h:** Venus needed `SYS_CODEC_POWER_PLANE_CTRL` after SYS_INIT: its GDSC is under hardware control, and the
+  firmware stalled in ResetCore without it. The test decode runs 1080p H.264 at 48 fps, with checksums equal to
+  ffmpeg's. The browser and Files start `VENUSD.EXE` when they first need it.
+- **WB10g / WB7f:** 1080p H.264 full screen on Venus plays at 25 fps, |A−V| p95 30 ms. On m.youtube.com, MSE
+  full screen gives 302 frames per 10 s, 0 dropped, |A−V| p95 21 ms. A 10-minute soak ran with TSENS at 52 °C
+  at most. Full screen first leaked about 150 MB a minute (WebRender's frames queued while the video drew
+  directly); one render a second now keeps the heap at 276–316 MB. Commons' WebM transcodes carry 5.1 Opus,
+  which the decoder refused; it now mixes them down to stereo (files `neo-format-media`).
+
+**Wave 4 (JavaScript and extras):**
+- **WB10i:** jssuite `--ion` gives 11 ok, 0 failed, at 119 ms against 232 ms for the baseline.
+- **WB10j:** wasm runs without signals. Null indirect calls and `call_ref` on null trap by an explicit test, and the
+  GC chunk commits zeroed pages (EKA2 fills new pages with 0x03).
+
+**Still open:** listed in [known-issues.md](../../known-issues.md) as they're confirmed.
+
