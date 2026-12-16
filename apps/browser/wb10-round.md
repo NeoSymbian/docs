@@ -88,7 +88,7 @@ WB7f (the video gate) closes in wave 3, after WB10g.
   takes. It becomes the default only if it's faster, and only with the owner's say.
 - **WB10j:** on 32-bit, SpiderMonkey's wasm already checks bounds explicitly. First find which traps still need
   signals (stack overflow, interrupts), replace that path, then turn wasm on.
-- **WB10k:** reading mode (an engine viewport inset and a faster resize); Files' page for a file another app opens;
+- **WB10k:** reading mode (it turned out to be WB9b's chrome hiding over the page, already done; the lane added a Reading view, an Options tile showing the article alone, kept by the owner 2026-12-16); Files' page for a file another app opens;
   the Memory card as the start folder.
 
 ## Results

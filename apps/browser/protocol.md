@@ -3,7 +3,7 @@
 
 Part of [Apps](../README.md) · Status: reference · Updated: 2026-12-12 · Neighbours: [the browser hub](README.md)
 
-**Version 1.10** (2026-12-12, WB10b's heap pressure; 1.9, WB9b's JIT switch in `Prefs`; 1.8 2026-12-10, WB9c's tabs and parts; 1.7 2026-12-09, WB7c's direct path; 1.6 2026-12-08, WB8e and WB7c). The source is
+**Version 1.11** (2026-12-12, WB10k's downloads folder and reading view; 1.10 WB10b's heap pressure; 1.9, WB9b's JIT switch in `Prefs`; 1.8 2026-12-10, WB9c's tabs and parts; 1.7 2026-12-09, WB7c's direct path; 1.6 2026-12-08, WB8e and WB7c). The source is
 [`app/neoweb-proto/src/lib.rs`](https://github.com/NeoSymbian/browser/blob/main/app/neoweb-proto/src/lib.rs); this page
 lists it, and the code wins where they differ.
 
@@ -70,8 +70,11 @@ lists it, and the code wins where they differ.
 | 28 | `SiteInfo` | — (the shown page's connection and certificate: answered by `SiteInfo`) | 1.5 |
 | 29 | `ClearSite` | — (the shown page's site: its cookies and stored data) | 1.5 |
 | 30 | `MediaOp` | op (Play, Pause, Seek, Volume, ExitFullscreen), value (seek ms, or volume 0–100; 0 mutes) | 1.6 (WB7c) |
-| 31 | `Prefs` | js, cookies (Settings' JavaScript switch; 0 all, 1 block third-party) | 1.6 (WB8e) |
+| 31 | `Prefs` | js, cookies (Settings' JavaScript switch; 0 all, 1 block third-party); jit (1.9, from the engine's next start); downloads (1.11: the folder new downloads go to, empty = `C:/Data/Downloads`) | 1.6 (WB8e) |
 | 32 | `VideoShown` | seq (the `VideoFrame` now on screen: the engine may write the surface again) | 1.7 (WB7c) |
+| 33 | `HistoryList` | — (the shown tab's history: answered by `HistoryList`) | 1.8 (WB9c) |
+| 34 | `Go` | steps (negative back, positive forward) | 1.8 |
+| 35 | `Reader` | — (the shown page's reading view on, or off again) | 1.11 (WB10k) |
 
 ## Events (engine → NEOWEB)
 
@@ -155,6 +158,17 @@ Browser `wb9c` (2026-12-10).
   fresh page: its session history and scroll position are not restored) and the "Page reloaded to save memory" note.
 - **New tag:** event 25 `HeapPressure`. Connecting checks only the major version: an older NEOWEB with a 1.10 engine
   fails with KERR_CORRUPT at the first `HeapPressure`.
+
+## Downloads folder and reading view (1.11, WB10k)
+
+- **Downloads folder:** `Prefs` ends with the folder new downloads go to: Settings' *Save downloads to* (Phone, or
+  Memory card when a removable drive with media is present; `neoweb_core::library::memory_card`). A download keeps the
+  folder it started in; empty means `C:/Data/Downloads`.
+- **Reading view:** `Reader` makes the engine run `std/webengine/src/reader.js` in the shown page (on demand only).
+  It finds the article (the parent with the most non-link paragraph text, climbing to the ancestor that holds the
+  article's other sections), shows a cleaned copy in a new body with its own style and the page's style sheets off.
+  `Reader` again restores the page and its scroll position. NEOWEB keeps no state: the Options tile is a toggle.
+- **Changed layout:** `Prefs` gained a field, so NEOWEB and NEOWEBE must both be 1.11.
 
 ## Open
 
