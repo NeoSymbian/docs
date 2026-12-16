@@ -410,8 +410,28 @@ form. The design includes the pages below.
 - **New release:** an `.npk` or `.sis`/`.sisx` upload. The server reads the manifest or the SIS controller,
   checks the developer signature and flags new capabilities. [`web-dev-release`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-c1db1c79ae63).
 - **Admin, the review queue:** releases and reported reviews. [`web-admin-queue`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e577a9a701a0).
-- **Admin, a review:** the extracted metadata, the capability diff, the licence proof (NS12), and Approve, Ask for
-  changes or Reject with a note. [`web-admin-review`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e483852bb49a).
+- **Admin, a review:** the extracted metadata (for SIS also the supported languages and the installed files), the
+  capability diff, the licence proof (NS12), and Approve, Ask for changes or Reject with a note. [`web-admin-review`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-e483852bb49a).
+- **Reviews:** the ratings on the developer's own apps, read-only (moderation is the admin's), 50 a page.
+  [`web-reviews`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-store-web-reviews).
+- **Signing keys:** the developer's UID block and Ed25519 keys. [`web-keys`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-store-web-keys).
+- **Admin, Developers:** console accounts with apps, active keys, UID range and last activity. The admin can revoke
+  a key or suspend an account with a note: the developer is signed out and can't sign in, their pending submissions
+  go back to them with the note, and their listed apps stay listed. The owner grants or revokes admin rights here.
+  [`web-developers`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-store-web-developers).
+
+The console follows these boards since 2026-12-16 (store `web-v2`): the 60 px top bar, the sidebar (My apps, New
+release, Reviews, Signing keys; Review queue and Developers for the admin), tables and chips, and self-hosted Inter.
+The public website uses the same look. **Installs** on My apps counts download starts per package: a `/dl` answer
+of 200, or a 206 whose range starts at byte 0. It is not a count of devices or of completed installs.
+
+**Admins.** The owner (`STORE_GITHUB_OWNER_ID`) is always an admin and is the only one who grants or revokes admin
+rights. A granted admin reviews, approves and signs, moderates reviews and suspends developers, but can't suspend the
+owner or another admin, revoke their keys, or approve their own submission: another admin must. Every change is
+audited (`grant-admin`, `revoke-admin`).
+
+A `store-test` listing (a header-only `.npk` fixture) has been in the index since 2026-12-16. It is the prod check of
+the `.npk` upload, review and signing path, and must be delisted before NEOSTORE (ST7) ships.
 
 Approve signs the detached approval record (NS16) with the system capabilities the reviewer ticked (NS07) and
 republishes the signed index. Listing changes go through the same queue.
@@ -638,7 +658,7 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 |---|---|---|---|---|
 | ST0 | Spikes: PlatSec proof, HTTPS, SIS enums | done | 2026-12-16 | first (NS13). Done on QEMU `virt`: NEOSECK (e32-rs#23) is refused writing `C:\sys\bin`, another `\private`, reading `\sys\bin` and a WriteDeviceData HAL call (-46 each); `PLATSEC_DIAG=1` (kernel#63, build#87); HTTPS NEOGET (browser#24); the SIS facts above. Pixel (2026-12-16): NEOSECK `5 ok, 0 failed` with a `*PlatSec* ERROR` line per refusal. NEOGET over HTTPS on the Pixel over Wi-Fi (2026-12-16, ST6 run): the signed index in 188 ms, NeoDebug 0.1.1 (1.39 MB) in 0.8 s, its SHA-256 matching the index |
 | ST1 | The Go server on Atlas | active | 2026-11-30 | API live. NeoDebug 0.1.1 verified, 1 of 3. NeoTube and NeoMusic deferred. |
-| ST2 | Public catalogue and publishing console | done | 2026-12-16 | Public website live on Atlas. Console live since 2026-12-16: GitHub OAuth app "NeoStore console" (NeoSymbian org), Cloudflare edge header on `/console*`, owner signed in as admin. Left: a non-owner sign-in check |
+| ST2 | Public catalogue and publishing console | done | 2026-12-16 | Public website live on Atlas. Console live since 2026-12-16: GitHub OAuth app "NeoStore console" (NeoSymbian org), Cloudflare edge header on `/console*`, owner signed in as admin. Console and website moved to the `store-web-*` boards (store `web-v2`), with Reviews, Developers (suspend), Installs, admins granted by the owner; `.npk` path checked on prod (`store-test`). Left: a non-owner sign-in check, delisting |
 | ST3 | The `.npk` format and `npk-pack` | open | 2026-12-16 | after ST6 (NS13); the manifest names its `abi` (NS15). Server side live (store#3, `st8-4f97117`): reading and verifying `.npk`, developer keys, UID blocks, review with system caps, per-ABI index and `/v1/updates`. Left: `crates/npk` + `npk-pack` in Rust to the same `META/SIGNATURE` format |
 | ST4 | The app registry in neoui | open | — | after ST3; opcodes reserved in protocol.md |
 | ST5 | NEOINST for `.npk` | open | 2026-12-16 | after ST4, on ST6's installer core |
