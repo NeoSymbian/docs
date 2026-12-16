@@ -246,6 +246,8 @@ touch (H4) worked, and R9 and R10 were measured and checked there. No separate r
     licences are incompatible.
   - Decide before any release: Slint's commercial licence, or a permissive renderer (our own, or
     `embedded-graphics`) behind the same `neoui-render` API.
+  - 2026-12-16 (owner, [NS18](../apps/store-system-apps.md#ns18-owner-2026-12-16)): the apps are published in
+    NeoStore as GPL-3.0 `.npk` packages, each with a link to its source. ROM images are still not published.
 - **Dev tools request 3** ("Share E: over USB", [above](#dev-tools-and-boot-ok-kernel-calls-for-neoui-requests-from-the-kernel-stream-2026-11-08)):
   belongs to the parked [FS6 raw-disk option](../storage/filesystem.md#fs6-usb-mass-storage). The Neo EPOC release uses the [connection chooser](../developer-tools/usb-modes.md) for file and photo transfer and authorized debugging.
 
