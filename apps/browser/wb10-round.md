@@ -31,7 +31,7 @@ merged once it passes on the Pixel by RAM boot; installing it is a separate deci
 | WB10a | Owed checks: the controls after a full-screen video ends, contenteditable's keyboard, a 300-option `<select>`, the long one-engine session | done | 2026-12-16 | Pixel: all three, plus the long one-engine session (Results) |
 | WB10b | Memory: a heap line every 30 s, heap pressure → tab eviction (protocol 1.10), the heap cap at 1 GB (kernel address space) | active | 2026-12-16 | 1 GB heap merged (kernel#64); eviction under pressure not yet seen on the Pixel |
 | WB10c | The JIT's code flush reaches every core (WB8d's left item) | done | 2026-12-16 | kernel#64; jssuite 11 ok, smp 7 ok ×3 |
-| WB10d | Logins: per-tab JavaScript switch and cookie rule applied, GitHub (+ Google) sign-in kept across restarts, `set2-app-browser` | active | 2026-12-16 | switch + cookie rule merged; GitHub sign-in across a restart (owner types the credentials) and NEOSET row (neoui `wb10d`) left |
+| WB10d | Logins: per-tab JavaScript switch and cookie rule applied, GitHub (+ Google) sign-in kept across restarts, `set2-app-browser` | active | 2026-12-16 | switch + cookie rule merged; NEOSET row merged (neoui#84); GitHub sign-in across a restart (owner types the credentials) and the row's phone look left |
 | WB10e | `KEYSTORE.EXE`: sealed passwords and Wi-Fi keys | active | 2026-12-16 | KEYSTORE merged (neohw#36), Wi-Fi keys sealed; a browser password as a sealed blob not yet checked |
 | WB10f | Page loads under 10 s: timing per phase first, then the biggest costs | active | 2026-12-16 | phases logged, history 2; long-session slowdown open (Wikipedia after YouTube 12.4 s vs 5.6 s cold) |
 | WB10g | A NEON YUV → RGB converter in `neo-format-media` (browser and Files) | done | 2026-12-16 | files#21; NEON YUV, 5.1 Opus; WB7f gate met |
@@ -133,7 +133,7 @@ All on the Pixel 3a XL by RAM boot (images `wb10j`–`wb10n`, engines up to `wb1
 keeping the pitch (media-neo `stretch.rs`, WSOLA). On the Pixel: every size and the audio row, auto-hide, a seek tap,
 time left, a double tap +10 s, 2× = 21 s of media in 10 s.
 
-**Merged 2026-12-16:** kernel#64, mozjs#7, servo#5 and #6, build#89, neohw#36, files#21, browser (wb10-int).
+**Merged 2026-12-16:** kernel#64, mozjs#7, servo#5 and #6, build#89, neohw#36, files#21, browser#25, neoui#84.
 
 **Still open:** the unchecked Pixel items in the stage rows above (WB10b eviction, WB10d sign-in and the NEOSET row,
 WB10e browser password, WB10k), the long-session slowdown (WB10f), and the issues in
