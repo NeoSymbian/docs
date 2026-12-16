@@ -478,14 +478,20 @@ confirmation of `nsstore` database backup coverage remain open.
 
 **ST7 contracts** (NS17, 2026-12-16):
 - **Opening NEOSTORE.** neoui-proto `open::store`: `KEY` `store`; page `INSTALL` = 1 with the package's path as the
-  `OPEN` arg (`by_path`; NEOINST reads it with AllFiles); page `APP` = 2 with the store id (`neodebug`). The handler
+  `OPEN` arg (`by_path`; NEOINST reads it with AllFiles); page `APP` = 2 with the store id (`neodebug`); page `LIBRARY` = 3. The handler
   table maps `sis`, `sisx` and `npk` to `INSTALL`; Files' package viewer opens it from its Install button.
-- **The store approval reaches NEOINST as a sidecar.** NEOSTORE writes the release's `approval` (from
-  `/v1/apps/{id}`: `{"payload": base64, "signature": base64}`) next to the package as `<path>.approval`, the raw payload
-  bytes, a `\n`, then the 64 signature bytes in hex. `INSTALL` without `ALLOW_SIDELOAD` reads it and checks it with
-  `verify_approval` (store key, the package's UID and sha256); no valid sidecar is `KErrPermissionDenied` (-46). The
-  package record keeps the record (NS16), so the Files side-load of the same file later finds it. VERIFY reports
-  `signer=store` when a valid sidecar is present.
+- **The store approval reaches NEOINST by the package's sha256.** NEOSTORE writes the release's `approval` object from
+  `/v1/apps/{id}` exactly as received (`{"payload":"<base64>","signature":"<base64>"}`) to
+  `C:\private\e0009001\approvals\<sha256 hex>.json`. NEOINST (AllFiles) hashes the package, looks there and checks the
+  record with `verify_approval` (store key, the package's UID and sha256). `INSTALL` without `ALLOW_SIDELOAD` needs a
+  valid record (else `KErrPermissionDenied`, -46); with `ALLOW_SIDELOAD`, a valid record still makes it a store install.
+  The package record keeps a copy (NS16), so a later side-load of the same bytes from Files finds it. VERIFY reports
+  `signer=store` or `signer=sideload`, `sha256=…`, one `text=` line per FileText note (newlines as `\n`) and
+  `languages=` (the package's language codes, comma-separated).
+- **INSTALL's language:** flags bits 8–15 = the chosen language's index in VERIFY's `languages=` plus 1 (0 = the
+  phone's language, as today).
+- **NEOSTORE's pages:** `APP`'s arg is a store id (`neodebug`) or `uid:<8 hex>` (Settings → Apps → Open in NeoStore);
+  page `LIBRARY` = 3 is Installed apps.
 - **STOREGET** (`storeget-ipc`, store `crates/`): server `NeoStoreGet`, version 1.0, only NEOSTORE's SID, only
   `https://store.neosymbian.org/` URLs.
 
