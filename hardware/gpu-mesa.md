@@ -63,7 +63,8 @@ like any Rust EXE. The image needs Meson, Ninja, Mako, PyYAML, bison and flex (b
 GL2 branch). The Mesa source is not copied into the build volume (nothing there reads it).
 
 **NEOGLES.EXE** (0xE000A003): our own focused GLES 3 cases, not a dEQP slice: dEQP's framework (C++ with exceptions,
-its test log) is out of proportion to the subset the browser needs. 22 cases cover what WebRender uses: state and
+its test log) is out of proportion to the subset the browser needs. `triangle` is NEOGL's GL1 check (so an image can carry NEOGLES
+alone); 22 more cases cover what WebRender uses: state and
 limits, buffers and their maps, its texture formats (RGBA8, BGRA8, R8, RG8, RGBA16F) sampled and rendered to,
 pixel pack/unpack buffers with a row length, mipmaps, framebuffer completeness, blits (1:1, flipped, scaled), a 4x
 MSAA resolve, indexed draws with depth and scissor, instancing, uniform buffers, vertex texture fetch from RGBA32F and
@@ -71,7 +72,7 @@ RGBA32I textures (its GPU cache), transform feedback, fences and occlusion queri
 blending and two colour attachments; `shader_cache` checks the cache's parts (zlib, stdio, a put and get). Then 33 WebRender programs (`brush_*`, `ps_*`, `cs_*`, `composite`; the variants
 a plain page needs first, GLES, from `webrender_build`) are compiled and linked one by one and timed until freedreno's
 compile threads are done (`GL_COMPLETION_STATUS_KHR`). Each line is `NEOGLES <case>: ok|FAIL <why>`, then
-`NEOGLES wr: … min/avg/max …` and `NEOGLES: 56 cases, N ok, N failed`; the case list is in Mesa's
+`NEOGLES wr: … min/avg/max …` and `NEOGLES: 57 cases, N ok, N failed`; the case list is in Mesa's
 `neosymbian/README.md`. Arguments: `fake` (virt), `nocache`, `clean` (an empty cache first), `wronly`.
 
 **The shader cache:** Mesa's disk cache, the database type, in `C:\private\<SID>\mesa_shader_cache_db`. What blocked
@@ -90,18 +91,20 @@ it on P.I.P.S., and the fix:
 
 **Results so far (QEMU `virt`, `fake`: the stub GPU runs no commands, so only the CPU side counts):** NEOGLES runs to
 the end without a fault; the cases that need no GPU results pass (info, limits, state, framebuffer completeness, shader
-errors, shader_cache) and so do all 33 WebRender programs; the 17 cases that read back pixels or GPU-written buffers
+errors, shader_cache) and so do all 33 WebRender programs; the 17 cases (18 with `triangle`) that read back pixels or GPU-written buffers
 fail, as expected there. Compile + link of the 33 programs under QEMU's emulated CPU (TCG on a loaded host, so the
 times only compare within one boot): no cache 28.3 s (min 95 ms, avg 858 ms, max 1.66 s); an empty cache 25.7 s
 (avg 778 ms: the writes cost nothing visible); the next run, warm, 6.6 s (min 110, avg 200, max 425 ms). The cache
 holds 2.3 MB after a run (2 MB of it the key index). The phone numbers
 come from the Pixel run.
 
-**Phone run** (a RAM boot of the GL2 image; the output is in the kernel log):
+**Phone run** (a RAM boot of the GL2 image; the output is in the kernel log). The Pixel's bootloader refuses a RAM
+boot over about 112 MB ("Buffer Too Small"): a ROM with both 15 MB GL EXEs made 141 MB, so the GL2 image carries
+NEOGLES alone and leaves out the browser's 17 MB JSSHELL test shell:
 1. boot, `phone.py sh gpuinit`, the monitor's `gpu cp`;
-2. `neogl` (GL1 still passes), `neogles clean` (cold), `neogles` (warm), `neogles nocache wronly` (no cache).
+2. `neogles clean` (cold), `neogles` (warm), `neogles nocache wronly` (no cache).
 
-Pass: each `neogles` run ends `NEOGLES: 56 cases, 56 ok, 0 failed` / `neogles: PASS (0 failed)` (`wronly`: 34 cases; with `nocache` 33);
+Pass: each `neogles` run ends `NEOGLES: 57 cases, 57 ok, 0 failed` / `neogles: PASS (0 failed)` (`wronly`: 34 cases; with `nocache` 33);
 the warm `NEOGLES wr:` total well under the cold one; no SMMU fault, GPU hang or recovery in the kernel log.
 
 ## Stages
@@ -111,7 +114,7 @@ the warm `NEOGLES wr:` total well under the cold one; no SMMU fault, GPU hang or
 |---|---|---|---|---|
 | GL0 | Spike: a static freedreno + GLES + EGL build for the user side; the P.I.P.S. gaps listed and shimmed | done | 2026-12-16 | libneomesa.a links into egltest.elf, 14.9 MB at -Os; fork/mesa neosymbian b257eb2..18905f9 (local) |
 | GL1 | `neodrm` over uAPI v1; `NEOGL.EXE` draws a triangle into a buffer and reads it back | done | 2026-12-17 | Pixel: NEOGL (surfaceless EGL, GLES 3.2) → GL_RENDERER FD615, a triangle into a 64×64 buffer read back 4096/4096 right, 0 GL errors, 0 SMMU faults; neodrm fixed (SYNCOBJ_IN/OUT flags, relative timeouts); fork/mesa `neosymbian` 78eec60 not published yet |
-| GL2 | Robustness: a dEQP-GLES3 functional subset, shader compile cost, a shader cache on C: | active | 2026-12-17 | NEOGLES (22 GLES 3 cases + the shader cache + 33 WebRender programs) and Mesa in `neo apps` (build `gl2`, mesa `gl2`); virt: the CPU side passes, the 33 WebRender programs 28.3 s without the cache, 6.6 s warm (TCG); next: the Pixel run. Exit: the agreed subset passes, no GPU faults |
+| GL2 | Robustness: a dEQP-GLES3 functional subset, shader compile cost, a shader cache on C: | active | 2026-12-17 | NEOGLES (23 GLES 3 cases incl. NEOGL's triangle + the shader cache + 33 WebRender programs) and Mesa in `neo apps` (build `gl2`, mesa `gl2`); virt: the CPU side passes, the 33 WebRender programs 28.3 s without the cache, 6.6 s warm (TCG); next: the Pixel run. Exit: the agreed subset passes, no GPU faults |
 | GL3 | The browser on OpenGL ES: WebRender's GL path into a scanned-out buffer, SWGL as fallback | open | — | exit: the WB9 sites render; 60 fps scrolling |
 | GL4 | Inline video as NV12 textures; memory, power, a 30-minute soak | open | — | exit: inline 720p ≥ 25 fps |
 <!-- /stages -->
