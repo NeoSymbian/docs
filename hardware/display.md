@@ -28,7 +28,7 @@ Started 2026-12-16 as the display lane of the [GPU program](gpu.md). It replaces
   - The shell's layers become planes: the status bar, the body or the front app's buffer, the keyboard, the
     incoming screen during a transition, video. Fades and slides are plane alpha and position at each vsync.
   - Back buffers are cacheable and cleaned before a commit.
-  - **The next protocol version** (approved 2026-12-16, numbered when DP4 lands; [protocol.md](../neoui-shell/protocol.md)): opcodes 48 SURFACE_BUFFERS, 49 PRESENT, 50 VIDEO_PLANE, event 30 Released: 1–3 GPU buffers per app and a format;
+  - **Protocol 1.26** (approved 2026-12-16, numbered in DP4; [protocol.md](../neoui-shell/protocol.md#protocol-126-app-buffers)): opcodes 48 SURFACE_BUFFERS, 49 PRESENT, 50 VIDEO_PLANE, event 30 Released: 1–3 buffers per app and a format;
     PRESENT(index, damage) → Released(index) replaces the DAMAGE copy; VIDEO_PLANE (a buffer, rectangles, a flip).
     Old clients keep SURFACE + DAMAGE.
 - **Refresh policy (the owner, 2026-12-16):** autorefresh stays on (as ABL leaves it) until SYSSTART opens
@@ -480,6 +480,22 @@ picture: the planes added one at a time, one opaque card on each DMA pipe, the c
 position, the 4 planes with the pipes in z order, with LM_OP_MODE's low bits 0, with the checker as XRGB). Pass: the last line reads `dpu planetest: PASS (exact tier matches, control
 ok; 0); boot framebuffer back: 0`.
 
+**What DP4 does** (kernel, neoui and docs branches `dp4`):
+- **uAPI:** `ENeoDisplayCommit` (op 7, `KNeoDisplayCapPlanes`): `TNeoDisplayCommit { iCount, iSerial, iPlanes[4] }`,
+  each `TNeoDisplayPlane { iBuffer, iFormat, iSrc, iX, iY, iAlpha, iFlags, iClean }`. Plane 0 is full screen; the
+  others go on DMA2, DMA1, DMA0 (VIG1 stays free for video). `iClean` is what the CPU wrote into that buffer since it
+  was last shown: the driver cleans it from the caches, as a PRESENT's damage. One present or commit in flight; a
+  PRESENT after a stack shows its buffer alone again. 8 buffers per channel (the shell's 2 + imported app buffers).
+- **DP4a, the shell:** SYSSTART opens `d_display` (`scanout.rs`), draws into 2 cached display buffers and presents
+  the damage at the next loop turn after waiting for the last present (vsync pacing; the perf line's `display
+  wait`). A fade (home ↔ menu, the shade) renders the new screen once into the back buffer and commits a stack per
+  vsync: the old screen, then the new one in pieces at the fade's alpha with the body lifted. A home page slide is
+  two planes moving. Without `d_display`, or when a call fails, the boot frame buffer and the CPU path come back.
+  The perf line counts `layer frames … (N on planes)`. The Back-edge peek scales a card: still CPU (DMA pipes don't
+  scale).
+- **DP4b, apps:** protocol 1.26. The front app's display buffer is a plane over the shell's while nothing of the
+  shell's covers it (`neoui: app buffer on a plane (no copy)` / `app plane off`).
+
 ## Stages
 
 <!-- stages -->
@@ -487,9 +503,9 @@ ok; 0); boot framebuffer back: 0`.
 |---|---|---|---|---|
 | DP0 | Facts: the SDM670 DPU catalog, ABL's live pipeline (SSPP, LM, CTL, PP, INTF, autorefresh, source address), the MDSS interrupts, the TE source, the display SMMU path (without S2CR reads) | done | 2026-12-16 | VIG0 → LM_0 → CTL_0 → PP_0 → INTF_1, autorefresh on, physical 0x9c000000; display SMMU bank 3 has M=0 (pass-through) |
 | DP1 | Buffers the DPU can read: our own context bank for streams 0x880/0xc80 (the splash identity-mapped first); fallback: a swapchain in the splash carve-out | done | 2026-12-16 | no SMMU work needed (bank 3 M=0): any RAM scans out; a flip latches under autorefresh in 1 frame; fliptest 120/120, MISR CRCs (kernel#66) |
-| DP2 | Vsync and a swapchain: the frame interrupt, flips under autorefresh, the `d_display` LDD, the `virt` PDD, `e32::display`; neoui paces on vsync | active | 2026-12-17 | Pixel: NEODISP1 9/9, vsync 16.70 ms (0 outliers), presents 120/120 at 15.6 ms; frame IRQ = pp_done (kernel#68, e32-rs#24); next: neoui paces on vsync |
+| DP2 | Vsync and a swapchain: the frame interrupt, flips under autorefresh, the `d_display` LDD, the `virt` PDD, `e32::display`; neoui paces on vsync | active | 2026-12-17 | Pixel: NEODISP1 9/9, vsync 16.70 ms (0 outliers), presents 120/120 at 15.6 ms; frame IRQ = pp_done (kernel#68, e32-rs#24); neoui paces on vsync in DP4a (neoui `dp4`); next: its Pixel run |
 | DP3 | Planes: several SSPPs, alpha, z, crop, position | done | 2026-12-17 | Pixel: 4 planes (VIG0 + DMA0–2: z, crop, position, alpha) latch under autorefresh, no underruns; the owner's photos of the hardware and CPU pictures match. LM_0's MISR differs across pipe types (bits not on the panel): an exact check needs an INTF/DSI MISR or writeback (kernel#70) |
-| DP4 | The neoui compositor on planes and protocol 1.26 (zero-copy app buffers, PRESENT/RELEASED) | open | — | exit: fades and slides at 60 fps with no render frames; smooth-ui's S2 table ≤ 16.7 ms |
+| DP4 | The neoui compositor on planes and protocol 1.26 (zero-copy app buffers, PRESENT/RELEASED) | active | 2026-12-17 | QEMU `virt`: fades and home slides commit plane stacks (no render frames during them), apps present buffers; next: the Pixel run (S2 table ≤ 16.7 ms, 60 fps fades) |
 | DP5 | A video plane: VIG NV12 scaling and colour conversion; Files full screen (after VN5) | open | — | exit: 1080p30 from Venus, conversion CPU ≈ 0, ≤ 1 % dropped |
 <!-- /stages -->
 

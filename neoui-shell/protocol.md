@@ -46,6 +46,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 1.23 | 2026-12-05 | **W5 (neoui#76 `fde284d`):** feature `SHELL_HISTORY` = 2 (the shell keeps the 24 h notification history and shows it); `SETTINGS_ACTION` 13 `OPEN_HISTORY` becomes real | [Protocol 1.23](#protocol-123-w5) |
 | 1.24 | 2026-12-07 | **C10/D13 (neoui#78, open):** `SETTINGS_INFO` kind 16 `INFO_MOBILE_DATA` (paged singleton, Settings only, advertised as info bit 16): the bearer and v4 address from NeoNet STATUS, the v6 address from STATUS6, the monthly usage from USAGE. No new opcodes | [Protocol 1.24](#protocol-124-c10) |
 | 1.25 | 2026-12-16 | **Store ST13 (neoui `st13-system`, open):** `SETTINGS_ACTION` 15 `UPDATE_HOLD` and 16 `UPDATE_RELEASE`, NEOINST only: it closes an app while it swaps the app's files. Advertised as action bits 15–16. No new opcodes | [Protocol 1.25](#protocol-125-store-st13) |
+| 1.26 | 2026-12-17 | **DP4b (neoui `dp4`, open):** app buffers: `SURFACE_BUFFERS` 48, `PRESENT` 49, `VIDEO_PLANE` 50 (reserved), event 30 `Released` (only to 1.26 clients). The shell scans the front app's buffer out as a display plane with no copy when it can. Old clients keep `SURFACE` + `DAMAGE` | [Protocol 1.26](#protocol-126-app-buffers) |
 
 ## Opcodes (app → shell)
 
@@ -88,7 +89,10 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 45 | `REPAINT` | 1.20 | built (D2 fix): no arguments → 0: something drew straight onto the screen (the kernel console overlay, just turned off), so the shell copies its whole frame and the front app's whole surface at the next frame. `KErrNotSupported` from an older shell |
 | 46 | `WIDGET` | 1.22 | built (home Part 4, neoui#64; [1.22](#widget-46)): checked against the catalogue. home.md's first `WIDGET = 12` (and the plan's 11) were 1.4's retired `TOOLBAR`/`TITLE`: numbers are never reused |
 | 47 | `SHELL_VERSION` | 1.22 | built: no arguments → `features << 16 \| major << 8 \| minor` (`ipc::ShellVersion`; 15 feature bits, so it stays positive), for any app: a publisher's way to learn the shell reads 1.22 and what it draws. Bit 0 `SHELL_CALL_KEYS`: the shell draws a Call card's Answer and Reject (set since W2, neoui#70; the shell answers `0x1_0116`). An older shell answers `KErrNotSupported` |
-| 48 | — | — | next free |
+| 48 | `SURFACE_BUFFERS` | 1.26 | built (DP4b): `[count, format, index]` → the handle of buffer `index` ([1.26](#protocol-126-app-buffers)) |
+| 49 | `PRESENT` | 1.26 | built (DP4b): `[index, x \| y << 16, w \| h << 16]` → 0 at once; event 30 gives the buffer back |
+| 50 | `VIDEO_PLANE` | 1.26 | reserved (DP5): a video buffer on its own plane; `KErrNotSupported` until then |
+| 51 | — | — | next free |
 
 ## AppEvent kinds (shell → app)
 
@@ -120,7 +124,8 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 27 | `SettingsInfo { kind, rev }` | 1.20 | built: `[27, kind, rev, 0]`, to the Settings session that read that paged kind ([below](#paging)) |
 | 28 | `ClearData` / `ClearTicket { ticket }` | 1.17 / 1.20 | built: `[28, 0, 0, 0]` is the 1.17 event (Settings → Apps → an app → Clear data; the app deletes its own data and quits, SE4a). `[28, ticket, 0, 0]`, ticket nonzero, is 1.20's acknowledged clear, only to a registered 1.20 owner ([owner work](#owner-work)) |
 | 29 | `OwnerWork { ticket }` | 1.20 | built: `[29, ticket, 0, 0]`, to a registered owner: claim a measurement |
-| 30 | — | — | next free |
+| 30 | `Released { index }` | 1.26 | built (DP4b): `[30, index, 0, 0]`, index 0–2: the app may draw into that buffer again |
+| 31 | — | — | next free |
 
 ## Services (1.19)
 
@@ -193,7 +198,7 @@ duplicate identity, an invalid enum, a reserved bit, trailing bytes or an overfl
 | 1.22 | `REPLY_TEXT=35`, `NotifyReply`, event 24 | `[card_id, Des8 out, 0, 0]` takes the reply text; event `[24, card_id, 0, 0]` tells the owner it is ready | built ([1.22](#reply_text-35)) |
 | 1.22 | `TILE=37`, `Tile`, event 26 | `[DesC8 offer, 0, 0, 0]`; event `[26, local_id, hold, 0]`, hold 0 tap, 1 hold | built ([tiles](#tp7-tiles-122)) |
 | 1.22 | `MEDIA=33`/event 23, `ACTIVITY=36`/event 25, `WIDGET=46` | see [Protocol 1.22](#protocol-122) | built |
-| — | TP2, Store | 31 `BLOB`, 38/39 `REGISTER`/`UNREGISTER` | reserved. 32 `NOTIFY_CLEAR` is built; event 8 stays retired. Next free: opcode 48, event 30 |
+| — | TP2, Store | 31 `BLOB`, 38/39 `REGISTER`/`UNREGISTER` | reserved. 32 `NOTIFY_CLEAR` is built; event 8 stays retired. Next free: opcode 51, event 31 |
 
 **Never to an older client.** The shell drops an event a client can't decode (`AppEvent::needs_minor`: 22 for 23–26;
 20 for 27, 29 and the ticketed 28; 18 for `NotifyGone`) before it queues it, so a 1.19 app never sees one. Owner wakes and hints go
@@ -526,6 +531,28 @@ the files of a running app. Two `SETTINGS_ACTION` kinds, accepted only from NEOI
 
 NEOINST reads the shell's version with `SHELL_VERSION` (47) and holds only on 1.25 or later; it compares the same
 version with an `.npk`'s `[requires] protocol`.
+
+## Protocol 1.26 (app buffers)
+
+DP4b of [display.md](../hardware/display.md): an app draws into buffers it hands over, instead of one surface the
+shell copies from.
+- `SURFACE_BUFFERS` (48) `[count, format, index]`: count 2–3, format 1 (`BUFFER_XRGB8888`, `0x00RRGGBB`), index
+  `0..count`. Index 0 makes them (every buffer `width × screen height` pixels, `width` a row, like `SURFACE`); each
+  call answers one buffer's chunk handle. `KErrArgument` for another count, format or index; an older shell
+  `KErrNotSupported` (the app then uses `SURFACE`). The shell makes them display buffers (physically contiguous,
+  cached) when the app is as wide as the screen and the display has planes, else plain chunks.
+- `PRESENT` (49) `[index, x | y << 16, w | h << 16]` → 0 at once: buffer `index` is the app's picture from the next
+  frame on; the rectangle is everything the app wrote into that buffer since it last presented it (the shell cleans
+  it from the caches before the display reads it). The shell holds the buffer until a newer one replaces it and the
+  display no longer shows it, then sends `Released { index }` (event 30, `[30, index, 0, 0]`). A buffer presented
+  and replaced before any frame showed it comes back at once. `KErrArgument` for a buffer the shell holds.
+- **Zero-copy:** while nothing of the shell's lies over the app (no toast, banner, HUD, island, edge hint or touch
+  rings, no shade or dialog, no transition), the front app's display buffer is a plane over the shell's (DMA pipe):
+  nothing is copied. Otherwise the shell copies the presented rectangle as with `DAMAGE`.
+- `VIDEO_PLANE` (50) is reserved for DP5 (a video buffer on a VIG pipe); `KErrNotSupported`.
+- `SURFACE` after `SURFACE_BUFFERS` ends the buffers (the app writes pixels itself: `raw_target`); `DAMAGE` keeps
+  working on the surface. `neoapp` asks for 3 buffers on its first visible frame, brings each up to date with the
+  newest picture before drawing into it, and handles `Released` itself (`next_event` never returns it).
 
 ## Older numbering, now void
 
