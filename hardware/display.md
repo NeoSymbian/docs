@@ -405,6 +405,74 @@ Risks:
 - **The stage-2 window:** if the hypervisor, not ABL's bank, limits the display to the splash, (a) can't widen it
   and (b) has one buffer. Step 2 tells which.
 
+## DP3 facts: planes
+
+Read, not copied, from Linux master `dpu1/` (`dpu_hw_ctl.c`, `dpu_hw_lm.c`, `dpu_hw_sspp.{c,h}`, `dpu_hw_mdss.h`,
+`dpu_crtc.c`, `dpu_plane.c`, catalog `dpu_4_1_sdm670.h`), 2026-12-17. Code: kernel `qcom_dpu.cpp`
+(`NeoDisplayHw_Commit`), `d_display.cpp` (the CPU composer, `dpu planetest`).
+
+**The pipes on LM_0** (CTL_0; a stage field holds stage + 1, 1 = the base, 0 = not staged):
+
+| Pipe | SSPP base | xin | Stage field | 4th stage bit (stage ≥ 7) | Flush bit |
+|---|---|---|---|---|---|
+| VIG0 | `0ae05000` | 0 | CTL_LAYER(LM_0) `+0x00` bits 0–2 | CTL_LAYER_EXT `+0x40` bit 0 | 0 |
+| VIG1 | `0ae07000` | 4 | bits 3–5 | EXT bit 2 | 1 |
+| DMA0 | `0ae25000` | 1 | bits 18–20 | EXT bit 16 | 11 |
+| DMA1 | `0ae27000` | 5 | bits 21–23 | EXT bit 18 | 12 |
+| DMA2 | `0ae29000` | 9 | **CTL_LAYER_EXT2 `+0x70` bits 0–3** (4-bit field) | — | 24 |
+
+- CTL_LAYER bit 24 BORDER_OUT: Linux always sets it; the base under stage 1 is LM_BORDER_COLOR (0 = black).
+  CTL_LAYER_EXT3 `+0xa0` holds the smart-DMA second rectangles (cleared). Flush LM_0 = bit 6, the CTL = bit 17.
+- Linux puts a plane at stage `1 + normalized zpos` (bottom plane: stage 1, field value 2); two pipes may share a
+  stage only with source split (left/right halves). ABL's VIG0 sits at stage 4 (field 5).
+- **LM_0 blend registers** per stage 1…11 at `0x20, 0x38, 0x50, 0x68, 0x80, 0x98, 0xb0, 0xc8, 0xe0, 0xf8, 0x110`:
+  BLENDn_OP, then BLENDn_CONST_ALPHA (`fg << 16 | bg`, 8 bits each on DPU 4.x). Linux's ops (`dpu_crtc.c`):
+
+| Plane | BLEND_OP | CONST fg / bg |
+|---|---|---|
+| Opaque format (XRGB), plane alpha a | `0x100` (FG const, BG const) | a / 255 − a |
+| ARGB coverage, a = 255 | `0x602` (FG pixel, BG = FG pixel inverted) | 255 / 0 |
+| ARGB coverage, a < 255 | `0x1a1a` (+ FG mod, FG inv-mod, BG mod, BG inv-mod) | a / a |
+| ARGB premultiplied, a = 255 | `0x600` (FG const, BG = FG pixel inverted) | 255 / 0 |
+| ARGB premultiplied, a < 255 | `0x1a00` (+ BG mod, BG inv-mod) | a / a |
+
+- LM_OP_MODE's low bits (which stages' alpha goes out) are left as ABL set them: the panel doesn't take alpha.
+- **SSPP rectangles (no scaling):** SRC_XY `+0x08` = crop origin `y << 16 | x` inside the buffer at SRC0_ADDR (the
+  buffer's first pixel, not the crop's); SRC_SIZE `+0x00` = crop size; OUT_SIZE `+0x0c` = the same; OUT_XY `+0x10`
+  = position inside the LM. With SRC_OP_MODE bit 31 (pixel-extension override, Linux always) the pixel-extension
+  registers must say "none": C0 `+0x100/104/108`, C1C2 `+0x110/114/118`, C3 `+0x120/124/128` = LR 0, TB 0, REQ_PIXELS
+  = the crop's `h << 16 | w`. MULTIRECT_OPMODE `+0x170` = 0 (one rectangle). DMA pipes have no scaler; VIG pipes have
+  QSEED3 at `+0xa00` (OP_MODE `+0xa04`, bit 0 enable).
+- Formats: SRC_FORMAT ARGB8888 `0x000237ff` (bit 8 = use the alpha), XRGB8888 `0x000236ff`, UNPACK `0x03020001`.
+- The display has **no writeback** on DPU 4.1 and INTF_1's MISR reads 0 in command mode (DP1). The check is LM_0's
+  MISR: two pictures are equal when the CRCs are.
+
+**What DP3 does** (kernel `dp3`): `NeoDisplayHw_Commit(planes, n)` puts up to 4 planes, bottom first, on VIG0, DMA2,
+DMA1, DMA0 at stages 1–4 (pipe order ≠ stage order, so the test shows the stage fields set z). It writes the SSPP,
+LM and CTL registers, then one CTL_FLUSH (`0x01021841`: the 4 pipes, LM_0, the CTL), which the next autorefresh
+frame latches, as a flip. `Commit(NULL, 0)` writes ABL's saved CTL_0, LM_0 and VIG0 registers back. Limits:
+VIG0 must show a full-screen crop 1:1 (its QSEED3 stays as ABL set it); VIG1 is unused. QEMU `virt` composes the
+list with the CPU into ramfb (`NeoDisplay_Compose`, DRM's blend rules). The uAPI (`neo_display.h`) keeps one plane:
+the plane list reaches the user side with DP4.
+
+**The exit check, `dpu planetest`:** four buffers with position-coded patterns (a grid + per-pixel gradients, so a
+wrong crop or position changes the picture): a full-screen background (VIG0), a cropped opaque card (DMA2), an ARGB
+checker with alpha 0/255 holes, cropped on both sides (DMA1, coverage), a cropped card on top (DMA0); planes 1–3
+overlap. Then:
+1. The **exact tier**: commit the 4 planes, read LM_0's MISR; compose the same picture with the CPU, commit it as
+   one VIG0 plane, read the MISR. With alpha only 0 or 255 the result can't depend on rounding: the CRCs must match.
+2. **A control:** the same 4 planes with plane 1's crop 1 px off must give another CRC (the check can see a crop
+   error).
+3. **The blend tier** (information): the top card at plane alpha 0x80; the CPU composes it with four roundings
+   (`/255` rounded or truncated, `>>8` with `a + (a >> 7)` truncated or rounded); the line says which matches (or
+   −1: none, e.g. if LM_0 blends at 10 bits).
+4. `Commit(NULL, 0)`: ABL's splash pipeline back.
+
+Phone recipe (RAM boot of `private/display/dp3/boot.img`, no other display client open: `dpu` shows `channel
+closed`): `dpu planetest` (add `kick` to commit the command-mode way if the autorefresh latch times out; a number
+holds each picture that many seconds). Pass: the last line reads `dpu planetest: PASS (exact tier matches, control
+ok; 0); boot framebuffer back: 0`.
+
 ## Stages
 
 <!-- stages -->
@@ -413,7 +481,7 @@ Risks:
 | DP0 | Facts: the SDM670 DPU catalog, ABL's live pipeline (SSPP, LM, CTL, PP, INTF, autorefresh, source address), the MDSS interrupts, the TE source, the display SMMU path (without S2CR reads) | done | 2026-12-16 | VIG0 → LM_0 → CTL_0 → PP_0 → INTF_1, autorefresh on, physical 0x9c000000; display SMMU bank 3 has M=0 (pass-through) |
 | DP1 | Buffers the DPU can read: our own context bank for streams 0x880/0xc80 (the splash identity-mapped first); fallback: a swapchain in the splash carve-out | done | 2026-12-16 | no SMMU work needed (bank 3 M=0): any RAM scans out; a flip latches under autorefresh in 1 frame; fliptest 120/120, MISR CRCs (kernel#66) |
 | DP2 | Vsync and a swapchain: the frame interrupt, flips under autorefresh, the `d_display` LDD, the `virt` PDD, `e32::display`; neoui paces on vsync | active | 2026-12-17 | Pixel: NEODISP1 9/9, vsync 16.70 ms (0 outliers), presents 120/120 at 15.6 ms; frame IRQ = pp_done (kernel#68, e32-rs#24); next: neoui paces on vsync |
-| DP3 | Planes: several SSPPs, alpha, z, crop, position | open | — | exit: a 4-plane commit matches the CPU reference |
+| DP3 | Planes: several SSPPs, alpha, z, crop, position | active | 2026-12-17 | kernel `dp3`: 4 planes (VIG0, DMA2, DMA1, DMA0) on LM_0, `dpu planetest` (MISR of 4 planes vs the CPU picture on one plane); next: the Pixel run; exit: a 4-plane commit matches the CPU reference |
 | DP4 | The neoui compositor on planes and protocol 1.26 (zero-copy app buffers, PRESENT/RELEASED) | open | — | exit: fades and slides at 60 fps with no render frames; smooth-ui's S2 table ≤ 16.7 ms |
 | DP5 | A video plane: VIG NV12 scaling and colour conversion; Files full screen (after VN5) | open | — | exit: 1080p30 from Venus, conversion CPU ≈ 0, ≤ 1 % dropped |
 <!-- /stages -->
