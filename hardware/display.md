@@ -470,7 +470,9 @@ overlap. Then:
 
 Phone recipe (RAM boot of `private/display/dp3/boot.img`, no other display client open: `dpu` shows `channel
 closed`): `dpu planetest` (add `kick` to commit the command-mode way if the autorefresh latch times out; a number
-holds each picture that many seconds). Pass: the last line reads `dpu planetest: PASS (exact tier matches, control
+holds each picture that many seconds; `dpu planetest steps` is the diagnosis: 14 commits, each against its own CPU
+picture: the planes added one at a time, one opaque card on each DMA pipe, the card as ARGB, cropped, at an odd
+position, the 4 planes with the pipes in z order, with LM_OP_MODE's low bits 0, with the checker as XRGB). Pass: the last line reads `dpu planetest: PASS (exact tier matches, control
 ok; 0); boot framebuffer back: 0`.
 
 ## Stages
