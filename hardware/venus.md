@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Venus: hardware video decode
 
-Part of [Hardware](README.md) · Status: active · Updated: 2026-12-09 · Neighbours: [audio](audio.md), the browser's media (WB7)
+Part of [Hardware](README.md) · Status: active · Updated: 2026-12-18 · Neighbours: [audio](audio.md), the browser's media (WB7)
 
 Started 2026-12-08 (the owner: "Venus in parallel now", beside the browser's WB7).
 Software decode (Files' `neo-format-media`) stays the fallback: it reaches 720p H.264, VP9 720p only at
@@ -15,11 +15,16 @@ Software decode (Files' `neo-format-media`) stays the fallback: it reaches 720p 
 - **User side** (neohw branch `vn`): `VENUSD.EXE` (0xE0003005) streams the firmware from `vendor_a`, gives the
   firmware its HFI queues, sends `SYS_INIT` and exits (VN4). The `hfi` crate has the queues and packets.
 - VN3 and VN4 passed on the Pixel on 2026-12-09: `SYS_INIT` done and the firmware's version string ([the VN3–VN4 phone test](#the-vn3vn4-phone-test)).
+- VN5 decodes H.264 and VP9 into linear NV12 (neohw#36, WB10h, 2026-12-16): `hfi::vdec`, video PLL0 at 100 MHz,
+  `VENUSD --test-decode`; the NeoVideo server (VN6) serves the browser and Files. Since 2026-12-18 (neohw `vn5`) its
+  pictures also go out with no copy, as chunk handles for the display and the GPU
+  ([the hand-over](#vn5-pictures-for-the-display-and-the-gpu)).
 
 **What is still missing:**
-- video PLL0 (Fabia): the core clock stays on XO (19.2 MHz) until VN5;
-- sessions, buffers per session and decoding (VN5): the packets are in `hfi`, VENUSD doesn't use them yet;
-- linear NV12 output (Venus defaults to UBWC): VN5.
+- VN5's exit check on the Pixel: 1080p30 VP9, a sustained run, latency and CPU, through the zero-copy path
+  ([the VN5 phone test](#the-vn5-phone-test));
+- clock levels above 100 MHz (1080p60, 4K), a CX vote, codec power collapse between sessions;
+- a size change mid-stream (the session fails; the client opens a new one) and 10-bit VP9 (software decodes it).
 
 ## VN0 facts
 
@@ -270,11 +275,91 @@ A DFC completes the waiting request; the next wait unmasks the line, so a stuck 
 - Linux also turns on codec power collapse (`SYS_CODEC_POWER_PLANE_CTRL`) at init. VENUSD doesn't yet, so the
   firmware stays awake.
 
-VN5 adds:
-- the PLL, and rates from the load (sdm845's table: 244800 macroblocks/s → 100 MHz for 1080p30);
-- the per-session bandwidth and the CX vote;
-- linear NV12;
-- a NeoVideo server (`video-ipc`) for VN6's `VideoDecode`.
+## VN5: decode sessions (built, WB10h)
+
+Built in the WB10h lane (neohw#36 `ee4d38f`…`e3a378f`, kernel op 13; merged 2026-12-16) and written down here on
+2026-12-18. Linux's `vdec.c`, `helpers.c` and `hfi_*` (GPL-2.0) gave the facts; the code is ours.
+
+**The session** (`crates/hfi/src/vdec.rs`, `Decoder`, a host-tested state machine with no I/O):
+1. `SESSION_INIT` (decoder, H.264 or VP9), then at 96×96 (Linux's minimum): one core (vcodec0), the input frame
+   size, the conceal colour, the work mode (2 above 720p), and the outputs.
+2. **Linear NV12 is the split mode:** Venus v4 always decodes into UBWC pictures. `OUTPUT` holds them (the DPB, ours
+   and never read: `Memory::Internal`, uncached); `OUTPUT2` gets each picture again as linear NV12
+   (`PROP_MULTI_STREAM` OUTPUT2 on, its format `COLOR_NV12`, its frame size). No other property gives linear output
+   on this firmware.
+3. The buffer requirements; the sizes and counts (32 actual on both outputs); the requirements again for the internal
+   buffers (scratch, scratch 1/2, persist, persist 1); `SET_BUFFERS`, `LOAD_RESOURCES`, `START`.
+4. The firmware reads the first headers and sends `SEQUENCE_CHANGED` (the coded size, crop, bit depth, DPB count).
+   The outputs are set up again at that size, the scratch buffers released and given again, then one UBWC + one
+   NV12 buffer per picture (the DPB count, at least 11 for VP9: Linux's firmware workaround), `SESSION_CONTINUE`,
+   and every output buffer queued (`FILL_BUFFER`).
+5. Pictures come back on `OUTPUT2` (`FBD` stream 1). A picture flagged `READONLY` is still a reference: it isn't
+   queued again until `RELEASE_BUFFER_REFERENCE`. Flush (a seek), drain (EOS on an empty input) and close
+   (`STOP`, `RELEASE_RESOURCES`, the internal buffers released, `SESSION_END`) follow Linux.
+
+**The NV12 layout** (Linux `get_framesize_raw_nv12`): stride = width rounded up to 128, Y rows = height rounded up
+to 32, CbCr right after the Y rows (rounded up to 16 rows of its own), the whole buffer rounded up to 4 KB. 1080p:
+stride 1920, CbCr at 1920 × 1088 = 0x1fe000, 3 133 440 bytes. The visible picture is the crop (0, 0, 1920, 1080).
+
+**Found on the Pixel (WB10h):**
+- `SYS_CODEC_POWER_PLANE_CTRL` must follow `SYS_INIT`: vcodec0's GDSC is under hardware control (VN2), and without it
+  the first session stalls with `<VFW_E> ResetCore: HW polling reached max iterations`.
+- **Clocks (HAL op 13):** video PLL0 (Fabia) at 400 MHz (L 0x14, alpha 0xd556), `venus_clk_src` = PLL0 / 4 =
+  100 MHz, and the 1080p30 decode vote (530000/659000 kbps on MM3/MM2) while a session is open; XO and the keepalive
+  vote after it. 100 MHz is Linux's rate for 1080p30 (244800 macroblocks/s on sdm845's table).
+- `VENUSD --test-decode` decoded 1080p H.264 at 48 fps, the checksums equal to ffmpeg's. The browser played 1080p
+  H.264 full screen at 25 fps through NeoVideo's copying `PICTURE` (WB10g).
+
+## VN5: pictures for the display and the GPU
+
+The display (DP5, a VIG plane: NV12 scaled and converted in hardware) and the GPU (GX9, NV12 → RGB in a compute
+kernel) read Venus's pictures where Venus wrote them. **NeoVideo 1.1** (neohw `crates/neovideo`, VENUSD `serve.rs`)
+hands them over by chunk handle; `PICTURE`, which copies the planes into the client's descriptors, stays for CPU
+readers (the software paths, older clients).
+
+**The buffer:** each NV12 picture is a buffer of its own from HAL 0x4e2c op 6, cached: a shared kernel chunk
+(`ESharedKernelMultiple`, `EMapAttrCachedMax`, owning its memory), committed physically contiguous, zeroed, mapped at
+an IOVA in Venus's window. That is the kind NeoDisplay allocates (`d_display.cpp` `AllocLocked`) and the kind
+`ENeoDisplayBufferImport` and `ENeoGpuGemImport` (`ForeignBo`) accept: a contiguous chunk by handle, held with a
+reference of their own. No kernel change is needed for zero copy.
+
+**The protocol (NeoVideo 1.1):**
+
+| Op | Args | Completes |
+|---|---|---|
+| `SHARED` (6) | 0: writable des8 of `Shared::SIZE` (40 bytes); 3: `WAIT` (1) \| `CPU` (2) | a new chunk handle in the client's thread (> 2); 0: no picture yet (no `WAIT`); 2 (`END`): the drain is done |
+| `RELEASE` (7) | 0: the picture's slot | 0; KErrArgument if this session doesn't hold that slot |
+
+`Shared`: the visible width and height, the stride, the time (µs), the **slot**, the crop's origin `x`, `y`, the
+CbCr offset in the chunk (Y at 0) and the chunk's size. `Shared::offsets()` gives the visible planes' offsets: Y at
+`y × stride + x`, CbCr at `uv_offset + y / 2 × stride + (x & ~1)`.
+
+**The rules:**
+- **Hold few.** Venus decodes into the pictures the client doesn't hold. A display holds the picture on screen and the
+  next (2); RELEASE the older one once the newer is shown (NeoDisplay's Released / pp_done for its buffer).
+- **Import once per slot.** A session's slots and chunks don't change (a size change ends the session). Each `SHARED`
+  brings a new handle: import it the first time a slot comes, close the duplicates.
+- **Caches:** Venus wrote the picture and VENUSD never did, so a device reads it from memory as it is: no clean is
+  needed before a scanout or a GPU read (pass an empty `iClean`). The CPU's caches may hold stale lines of an earlier
+  picture in the same buffer, so a CPU reader asks for `CPU`: VENUSD invalidates the buffer first (op 8, direction 2).
+  The GPU's `GEM_CPU_PREP` on an imported (foreign, cached) buffer costs cache maintenance it doesn't need here.
+- **Never write into it.** The pages are VENUSD's picture; Venus writes the next picture into them after RELEASE.
+- **Lifetime:** the session's end frees the buffers in Venus's window; the pages stay while any handle or import
+  holds the chunk, so a display can keep scanning out the last picture.
+- **Flush** keeps held pictures held: release them as usual.
+- Handles cross processes: the client may pass the chunk to SYSSTART (protocol 1.26's `VIDEO_PLANE`, DP5) as a
+  handle argument; NeoDisplay opens it in SYSSTART.
+
+**What DP5 and GX9 add on their side:** `ENeoDisplayBufferImport` and the plane setup for NV12 (two source
+addresses: `SRC0` = Y, `SRC1` = CbCr; a stride of 1920 for 1080p, 128-aligned in general; a crop from `x`, `y`); the
+GPU's NV12 → RGB kernel reading Y and CbCr from one GEM buffer at two offsets.
+
+**The checks:** `VENUSD --test-client <file> [frames] [fps] [hold]` is such a client in its own process: it opens a
+session on the serving VENUSD (starting one if none runs), feeds the file, takes every picture with `SHARED`, holds
+`hold` of them (default 2), checksums the first 8 and every 30th through the CPU flag (the same sums as
+`--test-decode`), and logs the rate, the latency (DECODE's completion to the picture, B-frame reordering included)
+and its CPU time. VENUSD logs its own CPU time when the session closes. neohw `tools/venus-sums.py CLIP [FRAMES]` gives
+ffmpeg's sums for the same pictures.
 
 ## The VN3–VN4 phone test
 
@@ -318,6 +403,33 @@ The steps, for the next image: RAM-boot it and wait for `[hwhub] adsp: running`.
 | replies but `0 interrupts` | SPI 174 doesn't arrive: the GIC line or the wrapper mask |
 | `venus: … smmu fault fsr … far …` | Venus touched an unmapped IOVA (FAR) |
 
+## The VN5 phone test
+
+Two 10 s 1080p30 clips are in the test image's ROM (`Z:\Resource\Venus\h264.h264`, High profile with B-frames;
+`Z:\Resource\Venus\vp9.ivf`, profile 0), and 30 s versions on the LAN phone drop (`vn5-h264.h264`,
+`vn5-vp9.ivf`). None of it is committed. The recipe and the expected lines are in
+[the VN5 recipe](#the-vn5-recipe).
+
+### The VN5 recipe
+
+RAM-boot the image; no SIM, Wi-Fi or UI step is needed. Then, through `phone.py --device <the Pixel> sh`:
+1. `venusd --test-decode Z:\Resource\Venus\h264.h264 300`: the in-process decode (Venus boots, then exits).
+   Expected: `test: configured … stride 1920 rows 1088, crop (0, 0, 1920, 1080)`, picture lines whose sums equal
+   `venus-sums.py`'s, `300 pictures in … ms = 4x.xx fps`, `session closed`.
+2. The same for `vp9.ivf`.
+3. `venusd --test-client Z:\Resource\Venus\h264.h264 300`: the zero-copy path at full speed. Expected: the serving
+   VENUSD's boot lines, `client: … holding 2`, `client: picture N pts … slot … sum …` (the same sums as step 1),
+   `client: 300 pictures in … ms = … fps; latency avg …; client cpu …; 0 errors`, then VENUSD's
+   `close: 300 pictures (300 shared, 0 held) in … ms; VENUSD cpu … ms`.
+4. `venusd --test-client Z:\Resource\Venus\h264.h264 300 30`: real time; the latency and the CPU at a player's
+   load. Then the VP9 clip, both ways.
+5. Optional, sustained: `neoget http://<phone drop>/vn5-h264.h264 C:/vn5.h264` (and `vn5-vp9.ivf`), then
+   `venusd --test-client C:\vn5.h264 900`.
+6. `cmd venus`: no SMMU fault record (FSR 0), the buffers back to 1 (the queues) after the sessions.
+
+**Exit:** ≥ 30 fps at full speed for both codecs, the real-time runs at 30 fps with no stall, sums equal to
+`venus-sums.py`'s, no SMMU fault.
+
 ## Stages
 
 <!-- stages -->
@@ -328,8 +440,8 @@ The steps, for the next image: RAM-boot it and wait for `[hwhub] adsp: running`.
 | VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | done | 2026-12-08 | venus + vcodec0 GDSCs, XO core clock, MM3/MM2; on the Pixel after the HW-gated branch fix (`e44968df`) |
 | VN3 | An SMMU context for Venus | done | 2026-12-09 | kernel `vn` (`Smmu_Attach`/`Map`/`Unmap`, streams 0x10a0/0x10a8/0x10b0 on bank 45, window 0x80000000–0xdfffffff): Pixel 2026-12-09 |
 | VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | done | 2026-12-09 | HAL 0x4e2c ops 6–12, SPI 174; neohw `crates/hfi` + VENUSD: `SYS_INIT done`, firmware `VIDEO.VE.5.2-00074-PROD-1` on the Pixel 2026-12-09 |
-| VN5 | H.264 and VP9 decode to linear NV12; 1080p30 on the Pixel | open | — | |
-| VN6 | A `VideoDecode` implementation in `neo-format-media`: the browser and Files pick Venus, with software as the fallback | open | — | |
+| VN5 | H.264 and VP9 decode to linear NV12; 1080p30 on the Pixel | active | 2026-12-18 | built (neohw#36, WB10h): split mode (UBWC DPB + linear NV12 on OUTPUT2), PLL0 100 MHz, 1080p H.264 48 fps, sums = ffmpeg's. Zero-copy pictures by chunk handle for DP5/GX9 (NeoVideo 1.1, neohw `vn5`); left: the [VN5 phone test](#the-vn5-phone-test) (VP9, sustained, latency, CPU) |
+| VN6 | A `VideoDecode` implementation in `neo-format-media`: the browser and Files pick Venus, with software as the fallback | active | 2026-12-18 | NeoVideo (VENUSD, started on demand) serves the browser (WB10g: 1080p full screen 25 fps) and Files (files#21); Files' own Venus playback still to check on the Pixel |
 <!-- /stages -->
 
 ## Risks
