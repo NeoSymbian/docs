@@ -91,7 +91,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 47 | `SHELL_VERSION` | 1.22 | built: no arguments → `features << 16 \| major << 8 \| minor` (`ipc::ShellVersion`; 15 feature bits, so it stays positive), for any app: a publisher's way to learn the shell reads 1.22 and what it draws. Bit 0 `SHELL_CALL_KEYS`: the shell draws a Call card's Answer and Reject (set since W2, neoui#70; the shell answers `0x1_0116`). An older shell answers `KErrNotSupported` |
 | 48 | `SURFACE_BUFFERS` | 1.26 | built (DP4b): `[count, format, index]` → the handle of buffer `index` ([1.26](#protocol-126-app-buffers)) |
 | 49 | `PRESENT` | 1.26 | built (DP4b): `[index, x \| y << 16, w \| h << 16]` → 0 at once; event 30 gives the buffer back |
-| 50 | `VIDEO_PLANE` | 1.26 | reserved (DP5): a video buffer on its own plane; `KErrNotSupported` until then |
+| 50 | `VIDEO_PLANE` | 1.26 | (DP5) a video buffer on the display's video plane over the app: sub-ops `VIDEO_BUFFERS`, `VIDEO_SHOW`, `VIDEO_OFF` |
 | 51 | — | — | next free |
 
 ## AppEvent kinds (shell → app)
@@ -549,7 +549,16 @@ shell copies from.
 - **Zero-copy:** while nothing of the shell's lies over the app (no toast, banner, HUD, island, edge hint or touch
   rings, no shade or dialog, no transition), the front app's display buffer is a plane over the shell's (DMA pipe):
   nothing is copied. Otherwise the shell copies the presented rectangle as with `DAMAGE`.
-- `VIDEO_PLANE` (50) is reserved for DP5 (a video buffer on a VIG pipe); `KErrNotSupported`.
+- `VIDEO_PLANE` (50, DP5; an older shell answers `KErrNotSupported`): the sub-op is arg 0's low byte.
+  - `VIDEO_BUFFERS` (1) `| format << 8 | index << 16, w | h << 16` → buffer `index`'s chunk handle (index 0 makes
+    the set of 3, replacing an earlier one). Format 1 XRGB8888, 2 NV12 (`h` lines of Y, then `h / 2` of Cb Cr);
+    lines `video_stride` bytes (a multiple of 64); physically contiguous, write-combined (write in order, never
+    read). `KErrNotSupported` without a video plane (NV12) or planes.
+  - `VIDEO_SHOW` (2) `| flags << 8 | index << 16, x | y << 16, w | h << 16` → 0: the whole buffer shows over the app
+    at that surface rectangle, scaled (flag 1: BT.709). The shell holds it until `Released { index: 0x80 | i }`.
+    `KErrNotReady`: no plane now (something of the shell's over the app, a transition, not in front): the app
+    draws the frame itself and tries again later.
+  - `VIDEO_OFF` (3): no video plane.
 - `SURFACE` after `SURFACE_BUFFERS` ends the buffers (the app writes pixels itself: `raw_target`); `DAMAGE` keeps
   working on the surface. `neoapp` asks for 3 buffers on its first visible frame, brings each up to date with the
   newest picture before drawing into it, and handles `Released` itself (`next_event` never returns it).

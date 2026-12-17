@@ -496,6 +496,32 @@ ok; 0); boot framebuffer back: 0`.
 - **DP4b, apps:** protocol 1.26. The front app's display buffer is a plane over the shell's while nothing of the
   shell's covers it (`neoui: app buffer on a plane (no copy)` / `app plane off`).
 
+## DP5 facts: the video plane
+
+Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from Files' software decoder (owner,
+2026-12-18); Venus's linear NV12 (VN5) plugs in at Files' `plane::fill_nv12`. Not yet run on the Pixel.
+
+- **The pipe:** VIG1 (`0x0ae07000`, CTL flush bit 1, CTL_LAYER bits 3–5, VBIF xin 4) carries the one video plane
+  of a stack; plane 0 stays on VIG0, the other planes on DMA0–2.
+- **NV12 fetch:** SRC_FORMAT `0x0192923f` (2 planes, chroma 4:2:0, 8 bits), UNPACK `0x0201`, SRC0 = Y, SRC1 = Cb Cr,
+  YSTRIDE0 = Y stride | UV stride << 16. The pixel extension (REQ_PIXELS) is the crop's size, halved for C1C2.
+- **Scaling, QSEED3 v1.3 at +0xa00:** phase step = 2^21 × src / dst (Cb Cr half of it), initial phases 0, preload
+  `0x03040304`, sizes at +0xa40/+0xa44/+0xa48; bilinear (Linux's defaults, as facts). The driver allows 1/4 to 20×
+  and lines up to 2560 pixels.
+- **Colour, 10-bit CSC at +0x1a00:** BT.601 or BT.709 limited range (plane flag), pre-bias −64/−512/−512,
+  pre-clamp 64–940 / 64–960, post-clamp 0–1023; the matrix is S4.9.
+- **The interface (`neo_display.h`):** `KNeoDisplayCapVideo` (0x40); `KNeoDisplayFormatNv12`; a buffer may have its
+  own height (`iHeight`) and be write-combined (`KNeoDisplayBufferWc`: no cache cleaning at commit);
+  `TNeoDisplayPlane` gains `iDstWidth`/`iDstHeight`, read when Commit's a2 is the plane's size (64; 0 = DP4's 56).
+- **Diagnosis:** the monitor's `dpu pipes` (read-only while the LDD drives) prints the flush, underruns, VBIF errors
+  and both VIGs' scaler and CSC registers.
+- **Protocol 1.26 `VIDEO_PLANE`** ([protocol.md](../neoui-shell/protocol.md#protocol-126-app-buffers)): the shell
+  makes three write-combined buffers per app and shows one over the app while nothing of the shell's is over it.
+- **Files:** portrait playback with the controls hidden goes NV12 → the plane (the CPU only copies the planes); a
+  refusal (`KErrNotReady`: a toast, the shade, a transition) puts the CPU back for a second. Its 5 s log gains
+  `files: video path plane (DP5, NV12 on VIG1): fill … ms, gpu … ms, show … ms`.
+- **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
+
 ## Stages
 
 <!-- stages -->
@@ -506,7 +532,7 @@ ok; 0); boot framebuffer back: 0`.
 | DP2 | Vsync and a swapchain: the frame interrupt, flips under autorefresh, the `d_display` LDD, the `virt` PDD, `e32::display`; neoui paces on vsync | done | 2026-12-17 | Pixel: NEODISP1 9/9, vsync 16.70 ms (0 outliers), presents 120/120 at 15.6 ms; frame IRQ = pp_done (kernel#68, e32-rs#24); neoui paces on vsync since DP4 (neoui#87, #88) |
 | DP3 | Planes: several SSPPs, alpha, z, crop, position | done | 2026-12-17 | Pixel: 4 planes (VIG0 + DMA0–2: z, crop, position, alpha) latch under autorefresh, no underruns; the owner's photos of the hardware and CPU pictures match. LM_0's MISR differs across pipe types (bits not on the panel): an exact check needs an INTF/DSI MISR or writeback (kernel#70) |
 | DP4 | The neoui compositor on planes and protocol 1.26 (zero-copy app buffers, PRESENT/RELEASED) | done | 2026-12-17 | Pixel (kernel#72 #73, neoui#87 #88): fades, home slides and the shade as plane stacks, 0 render frames during them; with the commit queue armed from pp_done (the latch is at rd_ptr, ~3 ms later) 13 scripted transition windows had **0 missed vsyncs**, build+commit avg 0.1–0.6 ms; protocol 1.26 apps (Settings) scanned out with no copy; the owner saw no glitches. Left: the back-edge peek is still drawn by the CPU (GX8) |
-| DP5 | A video plane: VIG NV12 scaling and colour conversion; Files full screen (after VN5) | open | — | exit: 1080p30 from Venus, conversion CPU ≈ 0, ≤ 1 % dropped |
+| DP5 | A video plane: VIG NV12 scaling and colour conversion; Files full screen (software decoder first, Venus after VN5) | active | 2026-12-18 | built (kernel `dp5`, neoui `dp5` VIDEO_PLANE, files `dp5`), Pixel run next; exit: 1080p30, conversion CPU ≈ 0, ≤ 1 % dropped |
 <!-- /stages -->
 
 ## Risks
