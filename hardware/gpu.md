@@ -26,6 +26,7 @@ Started 2026-12-16. This replaces smooth-ui's parked S6. The program has three d
 | 4 | The Pixel first. Per-chip tables keep the OnePlus 6T (Adreno 630) a later small stage (GX10). |
 | 5 | **Per-process GPU page tables from the first submit.** |
 | 6 | The kernel interface is a Symbian LDD whose operations mirror Linux msm's uAPI, so Mesa's msm backend needs only a shim. |
+| 7 | (2026-12-17) **UID block 0xE000Axxx** for the GPU program's user-side EXEs: `NEOGL.EXE` 0xE000A001 (Mesa GLES test), `NEOGPUT.EXE` 0xE000A002 (neogpu ops test), `NEOGLES.EXE` 0xE000A003 (GLES3 subset); the next is 0xE000A004. Earlier ones keep their UIDs (NEOGPU1 0xE000100D, NEODISP1 0xE000100E in e32-rs; GPUINIT 0xE0003007 in neohw). |
 
 ## Architecture
 
