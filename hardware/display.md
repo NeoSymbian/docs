@@ -444,6 +444,11 @@ Read, not copied, from Linux master `dpu1/` (`dpu_hw_ctl.c`, `dpu_hw_lm.c`, `dpu
   = the crop's `h << 16 | w`. MULTIRECT_OPMODE `+0x170` = 0 (one rectangle). DMA pipes have no scaler; VIG pipes have
   QSEED3 at `+0xa00` (OP_MODE `+0xa04`, bit 0 enable).
 - Formats: SRC_FORMAT ARGB8888 `0x000237ff` (bit 8 = use the alpha), XRGB8888 `0x000236ff`, UNPACK `0x03020001`.
+- **VIG pipes' 10-bit CSC** op mode at `+0x1a00`: bit 0 enable, bit 1 source data is YUV (`dpu_hw_sspp.c`); Linux
+  writes both bits for YUV formats and clears both for RGB. ABL leaves VIG0 at `0x2` (Pixel, 2026-12-17), and its
+  coefficients are BT.601 limited-range YUV→RGB. With `0x2` the Pixel's VIG0 output of RGB differs from DMA2's for
+  every colour but white (a full red and a full black screen gave the same LM_0 MISR), so DP3's commits write 0 there
+  and restore ABL's value with the rest.
 - The display has **no writeback** on DPU 4.1 and INTF_1's MISR reads 0 in command mode (DP1). The check is LM_0's
   MISR: two pictures are equal when the CRCs are.
 
