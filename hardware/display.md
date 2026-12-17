@@ -32,8 +32,9 @@ Started 2026-12-16 as the display lane of the [GPU program](gpu.md). It replaces
     PRESENT(index, damage) → Released(index) replaces the DAMAGE copy; VIDEO_PLANE (a buffer, rectangles, a flip).
     Old clients keep SURFACE + DAMAGE.
 - **Refresh policy (the owner, 2026-12-16):** autorefresh stays on (as ABL leaves it) until SYSSTART opens
-  `d_display`; then the driver kicks per frame and flips. When SYSSTART closes it, the driver restores the splash
-  buffer and autorefresh, so the kernel console and direct-draw clients keep working.
+  `d_display`, and stays on after: DP1 showed that a flip (SRC0_ADDR + CTL_FLUSH) latches at the next autorefresh
+  frame, so no per-frame kick is needed. When SYSSTART closes the channel, the driver points VIG0 back at the
+  splash buffer, so the kernel console and direct-draw clients keep working.
 - **Video:** Venus NV12 goes to a VIG pipe, which scales and converts colour. That needs Venus's linear NV12
   ([venus.md](venus.md) VN5).
 
@@ -410,8 +411,8 @@ Risks:
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
 | DP0 | Facts: the SDM670 DPU catalog, ABL's live pipeline (SSPP, LM, CTL, PP, INTF, autorefresh, source address), the MDSS interrupts, the TE source, the display SMMU path (without S2CR reads) | done | 2026-12-16 | VIG0 → LM_0 → CTL_0 → PP_0 → INTF_1, autorefresh on, physical 0x9c000000; display SMMU bank 3 has M=0 (pass-through) |
-| DP1 | Buffers the DPU can read: our own context bank for streams 0x880/0xc80 (the splash identity-mapped first); fallback: a swapchain in the splash carve-out | open | — | exit: the monitor flips scanout between two new buffers without a glitch |
-| DP2 | Vsync and a swapchain: TE/pingpong-done interrupts, a kick per frame, the `d_display` LDD, the `virt` PDD, `e32::display`; neoui paces on vsync | open | — | exit: no tearing in a scroll test; a full-screen copy under 3 ms |
+| DP1 | Buffers the DPU can read: our own context bank for streams 0x880/0xc80 (the splash identity-mapped first); fallback: a swapchain in the splash carve-out | done | 2026-12-16 | no SMMU work needed (bank 3 M=0): any RAM scans out; a flip latches under autorefresh in 1 frame; fliptest 120/120, MISR CRCs (kernel#66) |
+| DP2 | Vsync and a swapchain: the frame interrupt, flips under autorefresh, the `d_display` LDD, the `virt` PDD, `e32::display`; neoui paces on vsync | active | 2026-12-17 | kernel `dp2` built: LDD + bonito/virt sides; QEMU vsynctest ~16.66 ms, presenttest 120/120; next: the Pixel run, then e32 + neoui |
 | DP3 | Planes: several SSPPs, alpha, z, crop, position | open | — | exit: a 4-plane commit matches the CPU reference |
 | DP4 | The neoui compositor on planes and protocol 1.26 (zero-copy app buffers, PRESENT/RELEASED) | open | — | exit: fades and slides at 60 fps with no render frames; smooth-ui's S2 table ≤ 16.7 ms |
 | DP5 | A video plane: VIG NV12 scaling and colour conversion; Files full screen (after VN5) | open | — | exit: 1080p30 from Venus, conversion CPU ≈ 0, ≤ 1 % dropped |

@@ -479,7 +479,7 @@ on) don't hold. They become safe after GX1 powers CX.
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
 | GX0 | Facts: firmware on `vendor_a`, the speed-bin fuse, GPU_CC, the GMU bring-up and HFI version, PDC/RSC, the Adreno SMMU's state after ABL, the SCM aperture call, PAS 13 | done | 2026-12-16 | firmware a630_sqe 0x19a, a630_gmu, a615_zap.mdt; speed bin 90 (430 MHz); GPU off after ABL; aperture SCM and cmd-db addresses checked in GX1 |
-| GX1 | Power + GMU: GPU_CC CX GDSC and clocks, GCC GPU branches, the bandwidth vote, GMU firmware load and boot, HFI init, GX on | open | — | exit: RBBM chip id reads 0x06010500, the GMU's HFI answers |
+| GX1 | Power + GMU: GPU_CC CX GDSC and clocks, GCC GPU branches, the bandwidth vote, GMU firmware load and boot, HFI init, GX on | active | 2026-12-17 | kernel `gx` built + boots on QEMU; first Pixel run blocked by a wedged bootloader; exit: the GMU's HFI answers, GX on |
 | GX2 | The Adreno SMMU: `qcom_smmu.cpp` as instances; TTBR1 global, TTBR0 per address space; fault logging | open | — | exit: GMU and CP buffers mapped, no faults |
 | GX3 | The CP: SQE, ring, `CP_ME_INIT`, hwcg, protect, zap via PAS 13, `CP_SET_SECURE_MODE 0`; the RBBM interrupt and fences; `CP_SMMU_TABLE_UPDATE` per submit | open | — | exit: a kernel self-test fence lands; two address spaces isolated |
 | GX4 | The `d_gpu` LDD (uAPI v1), per-process TTBR0, process-death cleanup, the `virt` stub PDD, `e32::gpu`, `GPUINIT.EXE` | open | — | exit: two processes can't read each other's buffers; `virt` CI `NEOGPU1` |
