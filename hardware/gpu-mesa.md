@@ -105,6 +105,16 @@ after the sampled one), and `transform_feedback` drew with no framebuffer bound,
 (INVALID_FRAMEBUFFER_OPERATION: the surfaceless default framebuffer is incomplete), so nothing was written; both fixed
 in mesa 06623b7 (a failed case now also prints a pending GL error).
 
+**Second Pixel run (image 3, mesa 06623b7):** both fixes confirmed (every `tex_*` case, `transform_feedback`,
+`triangle` ok), but a Mesa worker thread panicked KERN-EXEC 0 (a bad handle) right after the WebRender line and the
+process hung, so the run has no summary and the next runs never started. One cause found and fixed (mesa 40117b5):
+neodrm forgot a GEM handle's chunk only after the LDD's GEM_CLOSE, and the LDD reuses the lowest free handle at once,
+so another thread's new buffer could get the closing buffer's chunk from GEM_INFO, closed a moment later; its next
+map then used a closed handle. Freedreno frees and allocates buffers on several threads (its compile threads, the
+threaded context), so the window is real; a host test now reproduces it. Whether it was this run's panic, the next run
+shows: Mesa's threads now carry their queue names (`ir3q0`, `gdrv0`, `disk$0`) in a panic line, and NEOGLES logs each
+teardown step (`NEOGLES end: …`).
+
 **Phone run** (a RAM boot of the GL2 image; the output is in the kernel log). The Pixel's bootloader refuses a RAM
 boot over about 112 MB ("Buffer Too Small"): a ROM with both 15 MB GL EXEs made 141 MB, so the GL2 image carries
 NEOGLES alone and leaves out the browser's 17 MB JSSHELL test shell:
@@ -121,7 +131,7 @@ the warm `NEOGLES wr:` total well under the cold one; no SMMU fault, GPU hang or
 |---|---|---|---|---|
 | GL0 | Spike: a static freedreno + GLES + EGL build for the user side; the P.I.P.S. gaps listed and shimmed | done | 2026-12-16 | libneomesa.a links into egltest.elf, 14.9 MB at -Os; fork/mesa neosymbian b257eb2..18905f9 (local) |
 | GL1 | `neodrm` over uAPI v1; `NEOGL.EXE` draws a triangle into a buffer and reads it back | done | 2026-12-17 | Pixel: NEOGL (surfaceless EGL, GLES 3.2) → GL_RENDERER FD615, a triangle into a 64×64 buffer read back 4096/4096 right, 0 GL errors, 0 SMMU faults; neodrm fixed (SYNCOBJ_IN/OUT flags, relative timeouts); fork/mesa `neosymbian` 78eec60 not published yet |
-| GL2 | Robustness: a dEQP-GLES3 functional subset, shader compile cost, a shader cache on C: | active | 2026-12-17 | NEOGLES (23 GLES 3 cases incl. NEOGL's triangle + the shader cache + 33 WebRender programs) and Mesa in `neo apps` (build `gl2`, mesa `gl2`); Pixel: 51/57 ok, no GPU faults, WebRender compile 4.55 s cold → 0.83 s warm; the 6 failures trace to case bugs, fixed in mesa 06623b7; next: the Pixel run of the fixed image. Exit: the agreed subset passes, no GPU faults |
+| GL2 | Robustness: a dEQP-GLES3 functional subset, shader compile cost, a shader cache on C: | active | 2026-12-17 | NEOGLES (23 GLES 3 cases incl. NEOGL's triangle + the shader cache + 33 WebRender programs) and Mesa in `neo apps` (build `gl2`, mesa `gl2`); Pixel: 51/57 ok, no GPU faults, WebRender compile 4.55 s cold → 0.83 s warm; the 6 failures were case bugs (fixed, confirmed on image 3); image 3's worker panic at teardown: a neodrm GEM-handle race fixed in mesa 40117b5, to confirm; next: the Pixel run of the fixed image. Exit: the agreed subset passes, no GPU faults |
 | GL3 | The browser on OpenGL ES: WebRender's GL path into a scanned-out buffer, SWGL as fallback | open | — | exit: the WB9 sites render; 60 fps scrolling |
 | GL4 | Inline video as NV12 textures; memory, power, a 30-minute soak | open | — | exit: inline 720p ≥ 25 fps |
 <!-- /stages -->
