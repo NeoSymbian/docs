@@ -26,6 +26,7 @@ Started 2026-12-16. This replaces smooth-ui's parked S6. The program has three d
 | 4 | The Pixel first. Per-chip tables keep the OnePlus 6T (Adreno 630) a later small stage (GX10). |
 | 5 | **Per-process GPU page tables from the first submit.** |
 | 6 | The kernel interface is a Symbian LDD whose operations mirror Linux msm's uAPI, so Mesa's msm backend needs only a shim. |
+| 7 | (2026-12-17) **UID block 0xE000Axxx** for the GPU program's user-side EXEs: `NEOGL.EXE` 0xE000A001 (Mesa GLES test), `NEOGPUT.EXE` 0xE000A002 (neogpu ops test), `NEOGLES.EXE` 0xE000A003 (GLES3 subset); the next is 0xE000A004. Earlier ones keep their UIDs (NEOGPU1 0xE000100D, NEODISP1 0xE000100E in e32-rs; GPUINIT 0xE0003007 in neohw). |
 
 ## Architecture
 
@@ -479,13 +480,13 @@ on) don't hold. They become safe after GX1 powers CX.
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
 | GX0 | Facts: firmware on `vendor_a`, the speed-bin fuse, GPU_CC, the GMU bring-up and HFI version, PDC/RSC, the Adreno SMMU's state after ABL, the SCM aperture call, PAS 13 | done | 2026-12-16 | firmware a630_sqe 0x19a, a630_gmu, a615_zap.mdt; speed bin 90 (430 MHz); GPU off after ABL; aperture SCM and cmd-db addresses checked in GX1 |
-| GX1 | Power + GMU: GPU_CC CX GDSC and clocks, GCC GPU branches, the bandwidth vote, GMU firmware load and boot, HFI init, GX on | open | — | exit: RBBM chip id reads 0x06010500, the GMU's HFI answers |
-| GX2 | The Adreno SMMU: `qcom_smmu.cpp` as instances; TTBR1 global, TTBR0 per address space; fault logging | open | — | exit: GMU and CP buffers mapped, no faults |
-| GX3 | The CP: SQE, ring, `CP_ME_INIT`, hwcg, protect, zap via PAS 13, `CP_SET_SECURE_MODE 0`; the RBBM interrupt and fences; `CP_SMMU_TABLE_UPDATE` per submit | open | — | exit: a kernel self-test fence lands; two address spaces isolated |
-| GX4 | The `d_gpu` LDD (uAPI v1), per-process TTBR0, process-death cleanup, the `virt` stub PDD, `e32::gpu`, `GPUINIT.EXE` | open | — | exit: two processes can't read each other's buffers; `virt` CI `NEOGPU1` |
-| GX5 | Robustness: hang detection, GMU/CP recovery, the guilty fence fails; idle power collapse and resume | open | — | exit: a forced hang recovers; 30-minute soak; `stdtest smp` 7 ok ×3 |
-| GX6 | DCVS: GMU performance levels from the OPPs and the speed bin; bandwidth by load; a thermal hook | open | — | exit: the clock follows the load |
-| GX7 | `neogpu`: register tables, PM4 builder, r2d operations, fixed r3d shaders, host golden tests | active | 2026-12-16 | scaffold: adreno-regs (from Mesa rnndb), CmdBuf, r2d fill/copy/scaled copy, 5 golden streams (local, not pushed) |
+| GX1 | Power + GMU: GPU_CC CX GDSC and clocks, GCC GPU branches, the bandwidth vote, GMU firmware load and boot, HFI init, GX on | done | 2026-12-17 | Pixel: chip id 06010500, GMU cold boot (babeface), HFI answers, GX on, speed bin 90 → 430 MHz (kernel#68) |
+| GX2 | The Adreno SMMU: `qcom_smmu.cpp` as instances; TTBR1 global, TTBR0 per address space; fault logging | done | 2026-12-17 | Pixel: TTBR1 global + TTBR0 per address space; `gpu selftest` maps both spaces, the only fault is its deliberate cross-space write (kernel#68) |
+| GX3 | The CP: SQE, ring, `CP_ME_INIT`, hwcg, protect, zap via PAS 13, `CP_SET_SECURE_MODE 0`; the RBBM interrupt and fences; `CP_SMMU_TABLE_UPDATE` per submit | done | 2026-12-17 | Pixel: SQE 0x19a, ME_INIT, zap accepted (PAS 13), aperture SCM 0; `gpu selftest` 4/4: fences by IRQ in 1 ms, the CP switches TTBR0, spaces isolated (kernel#68) |
+| GX4 | The `d_gpu` LDD (uAPI v1), per-process TTBR0, process-death cleanup, the `virt` stub PDD, `e32::gpu`, `GPUINIT.EXE` | done | 2026-12-17 | Pixel: NEOGPU1 15/15 on the Adreno, incl. `hw_write` (two channels' CP_MEM_WRITEs isolated) and process death (kernel#68, e32-rs#24); `virt` CI: NEOGPU1 + NEODISP1 ok on e32-rs main (run 50034734808); GPUINIT.EXE in neohw#37 |
+| GX5 | Robustness: hang detection, GMU/CP recovery, the guilty fence fails; idle power collapse and resume | done | 2026-12-17 | Pixel: `gpu hang` recovered 1014 ms after the submit (recovery 2 ms), selftest 4/4 after; 30-min soak 899988 submits, 0 bad, 0 hangs, NEOGPU1 alongside; stdtest smp 7 ok ×3; idle collapse wakes in 1 ms (off by default) (kernel#69) |
+| GX6 | DCVS: GMU performance levels from the OPPs and the speed bin; bandwidth by load; a thermal hook | done | 2026-12-17 | Pixel (kernel#71): legacy GMU DCVS OOB (return 0), levels 180/267/355/430 MHz from bin 90; busy from GMU counter XOCLK_0, 50 ms governor; `gpu stress 30 load` → 430 MHz at 85 % busy, 0 hangs; light load stays 180; idle → 180; gfx PLL L 18/44 confirms; thermal cap from DTB gpu0/gpu1 zones (TSENS 0 sensors 11/12, 95 °C); DDR vote off by default (needs RPMh aggregation); param `CurFreq` 0x100 |
+| GX7 | `neogpu`: register tables, PM4 builder, r2d operations, fixed r3d shaders, host golden tests | done | 2026-12-17 | Pixel: NEOGPUT 9/9 three runs (r2d fill/copy/scaled copy; compute kernels for blend, NV12→RGB, rotate 90/180/270, bit-exact against the CPU references; scaled copy ≤ 2), 0 faults (neogpu#1); compute instead of r3d draws: a tenth of the state, after Mesa computerator; kernels in ir3 asm via `tools/ir3asm` |
 | GX8 | neoui on the GPU: what the planes can't hold, scroll shifts, copies; the CPU path as the fallback | open | — | exit: smooth-ui's S2 table all ≤ 16.7 ms |
 | GX9 | Files video through the GPU (zero copy from Venus after VN5) | open | — | exit: landscape ≥ 29.5 fps, ≤ 1 % dropped |
 | GX10 | The Adreno 630 (OnePlus 6T) through the per-chip table | parked | — | later, outside the program's acceptance |

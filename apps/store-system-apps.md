@@ -99,13 +99,38 @@ the server leaves such releases out.
 - Dev releases from the system developer are approved and signed at once (the NS16 record); everyone else's uploads go
   to the review queue. **Promote to Stable** is the owner's, in the console, and lands in the audit log.
 - Listings get a `source_url`.
+- **Listings of system apps (ST16).** The system developer's first signed upload of a uid in 0xE0000000–0xE0FFFFFF
+  creates the listing: id = the package key, name and caption from the package (summary = caption), category `system`
+  ("Built-in apps", migration 010), kind from the group, the icon from the package's `[app] icon` (512×512 PNG), the
+  licence from `X-Neo-Licence` (`GPL-3.0-only` or `Apache-2.0`) and the source from `X-Neo-Source`
+  (`https://github.com/NeoSymbian/<repo>/tree/<40-hex commit>`), which also becomes the release's source. A first
+  upload without both headers gets 400; later uploads reuse the listing. Other developers still make their first
+  release in the console. Screenshots and longer descriptions are edited in the console.
 
 **The build.**
 - `crates/npk` and `npk-pack` (the rest of ST3) build the same `META/SIGNATURE` bytes the server checks.
 - `build_rust_exe.py` takes `npk=<key>`: it packs `out/npk/<key>-<code>.npk` from the same E32 image that goes into
   the ROM and writes the ROM stub.
 - `neo npk` packs every system app of a build; `NPK_KEY=… neo publish` uploads them to Dev (`POST /v1/dev/releases`, `npk-pack sign-upload`'s header). The system key lives only on
-  atlas (`/DATA/dev/build/private/`, read-only in build workspaces).
+  atlas (`/DATA/dev/build/private/neosys.key`, root, 0600, read-only in build workspaces; public half
+  `db29b4a6…0d93` in NEOINST's `SYSTEM_KEYS`, registered on prod with `neostore admin dev-key add` and
+  `admin system-uids`).
+- `neo apps` (`tools/apps.sh`, in the toolchain image) clones neoui, phone, files, datetime, neoterm, legacy, browser
+  and store at `main` (or `<REPO>_REF`), builds them with `cargo arm` (STOREGET with `cargo sym`,
+  `tools/apps-std.sh`), and fills `rust/` with the staticlibs, `exes.txt`, `npk.toml` (stamped with `code`, the
+  version, `licence` from the SPDX line and `source` = the repo at HEAD) and `icons/<key>.png` (neoui's launcher SVG at
+  512×512). `build_rust_exe.py` passes the icon to `npk-pack --icon` and writes `out/npk/<key>.publish` (licence,
+  source), which `neo publish` sends as headers. A package of several EXEs names its own in `npk.toml` (`exe =`, the
+  package's UID and launcher; `store` = NEOSTORE.EXE, STOREGET.EXE rides along); otherwise it is the first `exes.txt`
+  line's. A package's own `licence =` beats its `npk.toml`'s SPDX line, which is the file's (Clock, Calendar and the
+  Browser link Slint: GPL-3.0-only, though their `npk.toml` files are Apache-2.0).
+
+**Publishing (by hand, on atlas).** In a `neosymbian` workspace (the toolbox is Alpine: npk-pack is a musl build):
+`neo fetch && neo apps && neo rom && NPK_KEY=/DATA/dev/build/private/neosys.key neo npk`, then
+`NPK_KEY=… neo publish` prints one line per package (`<key> <the server's answer>`, or `REFUSED`). Builds aren't byte-for-byte
+reproducible, so `neo publish` first asks the store for the key's newest code and skips a package whose code it
+already has (`<key> unchanged`): only repos that moved get a new release. The releases land on Dev,
+approved; the owner promotes them to Stable in the console.
 
 **The phone.** NeoStore's Installed apps and Updates list the system apps with **Update** and **Remove updates**, never
 **Uninstall**; Settings → Apps shows the same. NeoStore's settings get **Development updates**.
@@ -122,15 +147,15 @@ the server leaves such releases out.
 
 Order: ST14 and ST12 in parallel, then ST13, then ST15 (after ST7), ST16 last.
 
-**Before ST16 publishes the `store` package**, its source must be public: the `store` repo is private today (the owner
-decides: make it public, or move the phone app to a public repo). The other app repos are public.
+The `store` package (NEOSTORE + STOREGET) needs public source: `NeoSymbian/store` was made public on 2026-12-16
+(owner), after a gitleaks scan of its whole history found nothing.
 
 <!-- stages -->
 | Stage | What | State | Updated | Next / evidence |
 |---|---|---|---|---|
-| ST12 | System packages: npk-pack, ROM stubs, reviewed caps | open | 2026-12-16 | NS18; with ST14 |
-| ST13 | System updates in NEOINST | active | 2026-12-16 | built (store#8, neoui#86, protocol 1.25). `virt` (2026-12-16, test key for store + system): LIST shows ROM stubs `source=rom`; VERIFY `kind=npk code=`; a Clock `.npk` installs on C: and the C: copy runs (bare name, the loader's C: before Z:); `instcli remove-update` brings the ROM copy back; reconcile drops an update older than a new ROM's stub at boot; no PlatSec refusals. Left: HOLD/RELEASE with the shell running, `[requires] protocol`, the Pixel run |
-| ST14 | Server channels and machine upload | active | 2026-12-16 | NS18 |
+| ST12 | System packages: npk-pack, ROM stubs, reviewed caps | done | 2026-12-16 | merged: store#5, build#90 (`npk=`, `caps=` for ROM EXEs, ROM stubs, `neo npk`), kernel#65 + build#93 (the ROFS keeps header caps), neoui#83 phone#15 files#22 datetime#4 neoterm#3 browser#26 legacy#11 (reviewed `caps=`, `npk.toml`). `virt-taps` with every app on its reviewed caps and `PLATSEC_DIAG=1`: no refusals |
+| ST13 | System updates in NEOINST | active | 2026-12-16 | merged (store#8, neoui#86, protocol 1.25). `virt` (2026-12-16, test key for store + system): LIST shows ROM stubs `source=rom`; VERIFY `kind=npk code=`; a Clock `.npk` installs on C: and the C: copy runs (bare name, the loader's C: before Z:); `instcli remove-update` brings the ROM copy back; reconcile drops an update older than a new ROM's stub at boot; no PlatSec refusals. Pixel (2026-12-16, real keys, RAM boot): the published Clock with the ROM's code is refused ("not newer"); the newer one installs on C: while the shell holds and releases Clock (`app clock held for an update` / `released`); `remove-update` gives back the ROM copy. Left: `[requires] protocol`, a power cut mid-update, a newer image's reconcile on the phone |
+| ST14 | Server channels and machine upload | done | 2026-12-16 | merged (store#6, with the console web v2 store#4) and live on atlas (`nsstore-api:main-66d5f74`, after a prod backup): migration 009, `channel=dev` on the index and updates, `POST /v1/dev/releases` (unsigned: 401), Promote to Stable in the console. The system UID block's owner was set in ST16 |
 | ST15 | NeoStore lists and updates system apps | open | 2026-12-16 | after ST7 and ST13 |
-| ST16 | Build publishes system apps to Dev | open | 2026-12-16 | after ST12 and ST14; `store` source public first |
+| ST16 | Build publishes system apps to Dev | done | 2026-12-17 | merged: store#9 (listings from the first signed upload, migration 010, `npk-pack --icon`/`keygen`, NEOSTORE packaged, `SYSTEM_KEYS`), browser#28, build#94 + #96 (`neo apps`, `neo publish` headers and skip), datetime#5, browser#30, store#13; the system key on atlas, registered on prod; `store` repo public; prod `nsstore-api:main-5f69222`. Dev has all 13 packages (approved, icons, licence, source); a second run published only the four that moved. The owner promoted all 13 to Stable (2026-12-17); `/v1/index` lists them. The `store` listing's UID was set to 0xE0009001 (owner-approved row update) and NeoStore 0.1.80 (`exe NEOSTORE.EXE`) republished and promoted; store#17 drops a built-in app's stale draft before a build's upload (prod `nsstore-api:main-23eb0bc`, 2026-12-17). Pixel run: a same-code Clock refused, a newer one installed, `remove-update` back to ROM |
 <!-- /stages -->
