@@ -421,6 +421,8 @@ RAM-boot the image; no SIM, Wi-Fi or UI step is needed. Then, through `phone.py 
    VENUSD's boot lines, `client: … holding 2`, `client: picture N pts … slot … sum …` (the same sums as step 1),
    `client: 300 pictures in … ms = … fps; latency avg …; client cpu …; 0 errors`, then VENUSD's
    `close: 300 pictures (300 shared, 0 held) in … ms; VENUSD cpu … ms`.
+   The serving VENUSD stays up after it. A later `--test-decode` would reset Venus under it, so run the
+   `--test-decode` steps first (or `kill venusd` before one).
 4. `venusd --test-client Z:\Resource\Venus\h264.h264 300 30`: real time; the latency and the CPU at a player's
    load. Then the VP9 clip, both ways.
 5. Optional, sustained: `neoget http://<phone drop>/vn5-h264.h264 C:/vn5.h264` (and `vn5-vp9.ivf`), then
@@ -440,7 +442,7 @@ RAM-boot the image; no SIM, Wi-Fi or UI step is needed. Then, through `phone.py 
 | VN2 | VIDEO_CC clocks and GDSCs; an RPMh bandwidth vote | done | 2026-12-08 | venus + vcodec0 GDSCs, XO core clock, MM3/MM2; on the Pixel after the HW-gated branch fix (`e44968df`) |
 | VN3 | An SMMU context for Venus | done | 2026-12-09 | kernel `vn` (`Smmu_Attach`/`Map`/`Unmap`, streams 0x10a0/0x10a8/0x10b0 on bank 45, window 0x80000000–0xdfffffff): Pixel 2026-12-09 |
 | VN4 | A kernel buffer API (physical pages, cache maintenance) and an HFI queue driver in a new neohw EXE (UID from the 0xE0003xxx block) | done | 2026-12-09 | HAL 0x4e2c ops 6–12, SPI 174; neohw `crates/hfi` + VENUSD: `SYS_INIT done`, firmware `VIDEO.VE.5.2-00074-PROD-1` on the Pixel 2026-12-09 |
-| VN5 | H.264 and VP9 decode to linear NV12; 1080p30 on the Pixel | active | 2026-12-18 | built (neohw#36, WB10h): split mode (UBWC DPB + linear NV12 on OUTPUT2), PLL0 100 MHz, 1080p H.264 48 fps, sums = ffmpeg's. Zero-copy pictures by chunk handle for DP5/GX9 (NeoVideo 1.1, neohw `vn5`); left: the [VN5 phone test](#the-vn5-phone-test) (VP9, sustained, latency, CPU) |
+| VN5 | H.264 and VP9 decode to linear NV12; 1080p30 on the Pixel | active | 2026-12-18 | built (neohw#36, WB10h): split mode (UBWC DPB + linear NV12 on OUTPUT2), PLL0 100 MHz, 1080p H.264 48 fps, sums = ffmpeg's. Zero-copy pictures by chunk handle for DP5/GX9 (NeoVideo 1.1, neohw `vn5`); left: the VN5 phone test below (VP9, sustained, latency, CPU) |
 | VN6 | A `VideoDecode` implementation in `neo-format-media`: the browser and Files pick Venus, with software as the fallback | active | 2026-12-18 | NeoVideo (VENUSD, started on demand) serves the browser (WB10g: 1080p full screen 25 fps) and Files (files#21); Files' own Venus playback still to check on the Pixel |
 <!-- /stages -->
 
