@@ -91,7 +91,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 47 | `SHELL_VERSION` | 1.22 | built: no arguments → `features << 16 \| major << 8 \| minor` (`ipc::ShellVersion`; 15 feature bits, so it stays positive), for any app: a publisher's way to learn the shell reads 1.22 and what it draws. Bit 0 `SHELL_CALL_KEYS`: the shell draws a Call card's Answer and Reject (set since W2, neoui#70; the shell answers `0x1_0116`). An older shell answers `KErrNotSupported` |
 | 48 | `SURFACE_BUFFERS` | 1.26 | built (DP4b): `[count, format, index]` → the handle of buffer `index` ([1.26](#protocol-126-app-buffers)) |
 | 49 | `PRESENT` | 1.26 | built (DP4b): `[index, x \| y << 16, w \| h << 16]` → 0 at once; event 30 gives the buffer back |
-| 50 | `VIDEO_PLANE` | 1.26 | (DP5) a video buffer on the display's video plane over the app: sub-ops `VIDEO_BUFFERS`, `VIDEO_SHOW`, `VIDEO_OFF` |
+| 50 | `VIDEO_PLANE` | 1.26 | (DP5) a video buffer on the display's video plane over the app: sub-ops `VIDEO_BUFFERS`, `VIDEO_SHOW`, `VIDEO_OFF`, `VIDEO_SHARE` (a decoder's own picture, no copy) |
 | 51 | — | — | next free |
 
 ## AppEvent kinds (shell → app)
@@ -559,6 +559,16 @@ shell copies from.
     `KErrNotReady`: no plane now (something of the shell's over the app, a transition, not in front): the app
     draws the frame itself and tries again later.
   - `VIDEO_OFF` (3): no video plane.
+  - `VIDEO_SHARE` (4) `| index << 16`, a chunk handle (as a handle argument), des8 of a `VideoShare` (24 bytes:
+    stride, lines, crop x, y, w, h; u32 LE) → 0: an NV12 picture of the app's own (a hardware decoder's buffer,
+    VN5's `SHARED`: contiguous, written by a device, nothing to clean) becomes video buffer `index` with no copy: the
+    shell opens the chunk and imports it into NeoDisplay (`lines` rows of Y from byte 0, then Cb Cr); `VIDEO_SHOW`
+    shows its crop. It comes back with `Released` like a set's buffer (the shell frees the import then); the app
+    keeps the picture unchanged until then. The first one replaces a set; a set replaces the shared ones.
+    `KErrInUse` while the shell holds `index`; `KErrArgument` for a bad layout (stride a multiple of 64, the rest
+    even, the crop inside); the display's import errors otherwise.
+  - Handles: what the shell completes `VIDEO_BUFFERS` with is the client thread's; `neoapp` makes it the process's
+    (`process_owned`), since an app's GPU imports it on another thread (GX9's `KErrBadHandle`, 2026-12-18).
 - `SURFACE` after `SURFACE_BUFFERS` ends the buffers (the app writes pixels itself: `raw_target`); `DAMAGE` keeps
   working on the surface. `neoapp` asks for 3 buffers on its first visible frame, brings each up to date with the
   newest picture before drawing into it, and handles `Released` itself (`next_event` never returns it).

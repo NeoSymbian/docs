@@ -520,6 +520,16 @@ Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from 
 - **Files:** portrait playback with the controls hidden goes NV12 → the plane (the CPU only copies the planes); a
   refusal (`KErrNotReady`: a toast, the shade, a transition) puts the CPU back for a second. Its 5 s log gains
   `files: video path plane (DP5, NV12 on VIG1): fill … ms, gpu … ms, show … ms`.
+- **Pixel run 1 (2026-12-18, boot2):** 720p portrait on the plane 29.5–29.9 fps with 0–3 dropped per 5 s, the
+  picture right; 1080p portrait failed (6–14 fps): Files copied each picture three times on the CPU (VENUSD's
+  PICTURE into its heap, the Cb Cr split for the software path, then `fill_nv12` into the write-combined buffer,
+  whose two-byte Cb Cr stores took 14 ms at 720p).
+- **Zero copy (VN5, round 2):** a Venus picture (NeoVideo 1.1 `SHARED`) goes to the plane where Venus wrote it:
+  `VIDEO_SHARE` hands its chunk to the shell, which imports it (`ENeoDisplayBufferImport`, NV12, `iHeight` = the CbCr
+  offset / stride: 1088 at 1080p) and shows the crop; no kernel change. The picture goes back to VENUSD (`RELEASE`)
+  once the shell's `Released` comes (the next picture on screen). Files holds at most 6 Venus pictures (VENUSD has
+  about 7 at 720p, 9 at 1080p) so a DECODE never waits on its own RELEASE. The copy stays for the software decoders
+  and a VENUSD 1.0, with whole-row stores into the write-combined buffer. The 5 s line gains `zero copy N of M`.
 - **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
 
 ## Stages
