@@ -558,6 +558,14 @@ Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from 
   (the shell's 2, the app's 3) and the clip's last NV12 set waited for a later frame to be freed. The shell now frees
   a set off screen at once (neoui `0c3f8e1`), and Files makes the GPU's set ready whenever landscape waits on the CPU
   (the controls, a pause, the end), trying again a second after a refusal (files `437b639`).
+- **Pixel run 7 (2026-12-18, boot7):** the turn's warm-up works, but the controls forced the CPU path (~14 fps under
+  them: Slint drew the picture under the controls, which the video plane would hide), and a clip's end left the view
+  black (a picture not yet due when the clock stopped; files `b8604cd`). The owner chose an **overlay**: the shell
+  copies the front app's pixels in the video's rectangle into two write-combined buffers (only where the app's damage
+  touches it) and commits them as an ARGB plane over the video plane, black see-through (neoui `c7e356e`; kernel
+  `69ed964c`: 12 buffers a channel, for the shell's 2, an app's 3, a video set's 3 and the overlay's 2). Files keeps
+  the plane or the GPU while the controls show; the CPU draws only when paused, after a refusal and on GPU failure
+  (files `522faf0`).
 - **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
 
 ## Stages
