@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # neoweb-proto: the Browser app ↔ the engine
 
-Part of [Apps](../README.md) · Status: reference · Updated: 2026-12-12 · Neighbours: [the browser hub](README.md)
+Part of [Apps](../README.md) · Status: reference · Updated: 2026-12-17 · Neighbours: [the browser hub](README.md)
 
-**Version 1.11** (2026-12-12, WB10k's downloads folder and reading view; 1.10 WB10b's heap pressure; 1.9, WB9b's JIT switch in `Prefs`; 1.8 2026-12-10, WB9c's tabs and parts; 1.7 2026-12-09, WB7c's direct path; 1.6 2026-12-08, WB8e and WB7c). The source is
+**Version 1.12** (2026-12-17, GL3's GPU page path; 1.11 2026-12-12, WB10k's downloads folder and reading view; 1.10 WB10b's heap pressure; 1.9, WB9b's JIT switch in `Prefs`; 1.8 2026-12-10, WB9c's tabs and parts; 1.7 2026-12-09, WB7c's direct path; 1.6 2026-12-08, WB8e and WB7c). The source is
 [`app/neoweb-proto/src/lib.rs`](https://github.com/NeoSymbian/browser/blob/main/app/neoweb-proto/src/lib.rs); this page
 lists it, and the code wins where they differ.
 
@@ -12,7 +12,7 @@ lists it, and the code wins where they differ.
 | Process | What | Built for |
 |---|---|---|
 | `NEOWEB.EXE` (ROM) | The neoui app: the Slint chrome, every screen of [ui-screens.md](ui-screens.md), the library on C: | `armv8a-neosymbian-eabi`, `no_std` (`armv5te-none-eabi` until US4, 2026-11-25) |
-| `NEOWEBE.EXE` (C:, `drive=c`) | The engine: Servo 0.8 with SWGL, downloads (ureq + rustls) | `armv8a-symbian-eabi`, `std`, built with `cargo sym` (`armv7a-symbian-eabi` until US4, 2026-11-25) |
+| `NEOWEBE.EXE` (C:, `drive=c`) | The engine: Servo 0.8 with WebRender on OpenGL ES (Mesa linked in, GL3) or SWGL, downloads (ureq + rustls) | `armv8a-symbian-eabi`, `std`, built with `cargo sym` (`armv7a-symbian-eabi` until US4, 2026-11-25) |
 
 - **Transport:** NEOWEBE runs the Symbian server `NeoWebEngine`; NEOWEB starts it (`neowebe.exe --serve`) when it
   can't connect. Each message is a tag byte and little-endian fields; strings are a `u32` length and UTF-8; lists a
@@ -25,6 +25,8 @@ lists it, and the code wins where they differ.
 | `FRAMES` | 3 | Completes with a handle to the frame chunk |
 | `CANCEL` | 4 | Completes the held `NEXT_EVENT` with `KErrCancel`, before NEOWEB drops it |
 | `SURFACE` | 5 | The direct video path (1.7): argument 0 NEOWEB's neoui surface chunk as a handle argument, 1 its width (pixels a row; 0 ends the path), 2 its rows, 3 the turn (0 none, 1 a quarter clockwise) |
+| `BUFFERS` | 6 | The GPU page path (1.12), one message per buffer: argument 0 a neoui 1.26 app buffer as a handle argument, 1 `index \| count << 8 \| skip << 16` (count 0 ends the path), 2 its width, 3 `top \| rows << 16` |
+| `FILL` | 7 | The GPU page path (1.12): argument 0 a buffer's index; completes once the newest page frame is in that buffer's rows |
 
 - **Frames:** an unnamed global chunk holds a `FrameHeader` (magic `NWF1`, width, height, stride, two buffer offsets;
   4096 bytes) and two RGBA8 buffers. `Event::Frame` names the buffer just written; the engine writes into it again
@@ -170,6 +172,26 @@ Browser `wb9c` (2026-12-10).
   `Reader` again restores the page and its scroll position. NEOWEB keeps no state: the Options tile is a toggle.
 - **Changed layout:** `Prefs` gained a field, so NEOWEB and NEOWEBE must both be 1.11.
 
+## GPU page path (1.12, GL3)
+
+With Mesa linked in (`NEOMESA_DIR` at build time) the engine draws with WebRender's GL path on the Adreno
+([gpu-mesa.md](../../hardware/gpu-mesa.md) GL3); SWGL stays the fallback when EGL fails (no GPU, as on QEMU `virt`) or
+`C:/neowebe.swgl` exists. The engine logs `neowebe: renderer gles (FD615 ...) in N ms` or `renderer gles failed: ...; swgl`.
+
+- **No copy:** on a neoui 1.26 shell NEOWEB hands the engine its app buffers (`BUFFERS`, the chunks the display scans
+  out; the kernel's GEM_IMPORT takes them). The page rows become neoapp's *foreign* rows: Slint never draws them, and
+  before neoapp presents a buffer it asks the engine to `FILL` it. A compute shader copies WebRender's frame (an
+  engine-owned RGBA8 texture: the Adreno's linear render targets need a 64-byte pitch, 1080 × 4 is not) into the
+  buffer's rows, and the engine waits for its fence before it completes the request.
+- **Frames:** after a paint the engine posts `Frame` with buffer `GL_FRAME` (3) and waits for `FrameShown` as before;
+  NEOWEB marks the foreign rows changed, and the next present fills them.
+- **Rows:** the rows start and end on even buffer rows (two rows of 1080 pixels are whole cache lines); `skip` is the
+  page row the first buffer row shows.
+- **Fallbacks:** a SWGL engine answers `BUFFERS` with `KErrNotSupported` and NEOWEB uses WB9b's `SURFACE` path; a
+  GPU engine refuses `SURFACE` (it can't composite into a CPU surface), so without 1.26 buffers its frames go through
+  `FRAMES` (read back with `glReadPixels`).
+- **Timing:** every 2 s `neowebe: gl N paints/T ms (F fps): gpu avg X ms, fill N avg Y ms, read N avg Z ms`.
+
 ## Open
 
-- Nothing open on the format; WB9b's page path through `SURFACE` is described when it lands.
+- WB9b's page path through `SURFACE` is described when it lands.

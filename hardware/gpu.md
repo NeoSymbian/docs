@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # GPU: the Adreno 615
 
-Part of [Hardware](README.md) · Status: active · Updated: 2026-12-19 · Neighbours: [display](display.md) (the DPU),
+Part of [Hardware](README.md) · Status: active · Updated: 2026-12-18 · Neighbours: [display](display.md) (the DPU),
 [gpu-mesa](gpu-mesa.md) (OpenGL ES), [venus](venus.md), [smooth-ui](../neoui-shell/smooth-ui.md)
 
 Started 2026-12-16. This replaces smooth-ui's parked S6. The program has three documents:
@@ -485,6 +485,12 @@ Program acceptance item 6. **Passed.**
 - **Finding:** the browser kept painting while it was in the background and cut Files' video to 10–27 fps. Fixed in
   engine gl13 with protocol 1.13 Visible (the engine stops painting while hidden); Files is back to 29.9 fps, 0 dropped.
 
+## The release (2026-12-18)
+
+The program's work is in the named build **2026-12-18-yakquill** (build `releases/2026-12-18-yakquill.txt`,
+kernel 7eb50a3f, engine gl18 on C:), installed on the Pixel's slot a on 2026-12-18; slot b keeps 2026-12-16-quokkabat.
+The GPU comes up by itself at boot (GX11): the shell, Files' video and the browser use it with no manual steps.
+
 ## Stages
 
 <!-- stages -->
@@ -501,7 +507,7 @@ Program acceptance item 6. **Passed.**
 | GX8 | neoui on the GPU: what the planes can't hold, scroll shifts, copies; the CPU path as the fallback | done | 2026-12-18 | Pixel (kernel#75, neoui#91, #92, #93, #95): the shell's catch-up copies and list scroll shifts run on the Adreno inside the cached display buffers (GEM_IMPORT of display chunks, GEM_SYNC row cache ops). Apps-menu drags (round 7): every 18-frame window whole max 12.8–17.8 ms (the over-16.7 reads include the vsync-pacing wait, no missed vsync), shifted CPU avg 6.3–7.6 ms (CPU path ≈ 15–17 ms); the finger-lift frame is shifted now (was a 19–29 ms full redraw). Scroll-end repair in ≤512-row bands, whole max ≤ 15.6 ms (was one 23–31 ms frame). Menu→home Card peek on the GPU (page scaled into the card, round 5) with pipelined presents (round 6): 24–25 card frames, 0 missed, avg ~12 ms; its first frame 24–37 ms (Slint's full home render 13–24 ms + layer upload; accepted by the owner 2026-12-18, see known issues). Slides and the menu open stay on planes (25–26 frames, 0 missed). Left: app-damage copies need 64-byte app strides (protocol) |
 | GX9 | Files video through the GPU (zero copy from Venus after VN5) | done | 2026-12-18 | Pixel boot15 (kernel#76, neoui#94, files#25, neohw#39): landscape NV12 → neogpu `nv12_to_xrgb` + quarter turn into the shell's XRGB video buffer, scaled by the DPU plane; steady play 29.5–29.9 fps, 0–1 dropped (≤ 0.7 %), gpu 15–17 ms, zero copy every picture, conversion CPU 0; the controls drawn by Files with alpha over the video plane (protocol 1.27 `VIDEO_APP_OVER`, as Android SurfaceView). Open: the ~3 s after a tap while the controls show drop 4–6 pictures per 5 s (3–4 %), accepted by the owner 2026-12-18, see known issues |
 | GX10 | The Adreno 630 (OnePlus 6T) through the per-chip table | parked | — | later, outside the program's acceptance |
-| GX11 | The GPU starts at boot by itself: SYSSTART starts `GPUINIT.EXE`; after its LOAD_FIRMWARE the kernel starts the CP and turns DCVS and bandwidth voting on (until now `sh gpuinit` and the monitor's `gpu cp`, `gpu dcvs on`, `gpu dcvs bw on` by hand, so an installed phone had no GPU) | open | — | TBD (in work); the monitor commands stay for debugging |
+| GX11 | The GPU starts at boot by itself: SYSSTART starts `GPUINIT.EXE`; after its LOAD_FIRMWARE the kernel starts the CP and turns DCVS and bandwidth voting on (until now `sh gpuinit` and the monitor's `gpu cp`, `gpu dcvs on`, `gpu dcvs bw on` by hand, so an installed phone had no GPU) | done | 2026-12-18 | Pixel (kernel#78 7eb50a3f, neoui#96, neohw#40, build#104): the zap load is busy while the ADSP loads, GPUINIT retries, `cp running`, the GPU is up ~18 s after boot with DCVS and bandwidth voting on; no manual commands. In the release 2026-12-18-yakquill (installed on slot a 2026-12-18); the monitor commands stay for debugging |
 <!-- /stages -->
 
 ## Order and lanes

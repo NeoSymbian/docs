@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Mesa: OpenGL ES on the Adreno
 
-Part of [Hardware](README.md) · Status: active · Updated: 2026-12-19 · Neighbours: [gpu](gpu.md),
+Part of [Hardware](README.md) · Status: active · Updated: 2026-12-18 · Neighbours: [gpu](gpu.md),
 [the browser](../apps/browser/README.md)
 
 Started 2026-12-16 as the GL lane of the [GPU program](gpu.md).
@@ -132,6 +132,36 @@ NEOGLES alone and leaves out the browser's 17 MB JSSHELL test shell:
 Pass: each `neogles` run ends `NEOGLES: 57 cases, 57 ok, 0 failed` / `neogles: PASS (0 failed)` (`wronly`: 34 cases; with `nocache` 33);
 the warm `NEOGLES wr:` total well under the cold one; no SMMU fault, GPU hang or recovery in the kernel log.
 
+## GL4: inline video as NV12 textures (2026-12-18)
+
+Inline video on the GLES engine is drawn by WebRender from textures. The CPU converts no colours, and Venus's pictures
+are not copied (browser#33, servo#7):
+- **Venus's pictures where Venus wrote them.** With VENUSD 1.1 (venus.md VN5), the browser's Venus client takes
+  `SHARED` pictures: a chunk handle plus the NV12 layout. It holds each slot until the engine no longer reads it, then
+  sends `RELEASE`.
+  - Before each paint, the engine imports a new slot once: neodrm's prime fd from the chunk, then two
+    `EGL_EXT_image_dma_buf_import` images (R8 luma, GR88 chroma at the CbCr offset, Venus's stride).
+  - One shader then draws RGB into the player's texture: BT.709 from 720 rows, else BT.601, limited range.
+  - WebRender samples that texture as an external image, through an embedder handler added to Servo, so it never
+    waits on the script thread.
+- **Fallbacks.** VENUSD 1.0, software codecs and a failed import (logged once, `buffer import failed`) take the
+  copying `PICTURE`. On GLES their planes are uploaded as textures, so still no CPU conversion. SWGL keeps the BGRA
+  path. Full-screen video still takes `PICTURE` (a shortcut).
+- **Log, every 5 s:** `neowebe: video 5000 ms: N shown (F fps, Z zero-copy, U uploaded), H handed, D dropped; I imports
+  avg … ms, upload avg … ms, convert cpu avg … ms, gpu avg … ms`.
+
+**Pixel check** (image 7): RAM-boot, run `gpuinit`, install the engine, then open
+`http://192.168.3.20:8099/gl4/` (inline 720p30 H.264 with text to scroll). Pass:
+- `video on the GPU (Venus's buffers imported)`;
+- the 5-s lines show ≥ 25 fps, all zero-copy, 0 uploaded, and ≤ 2 % dropped;
+- then a 30-minute browse soak with no reset, SMMU fault or GPU hang, with the engine's and NEOWEB's RSS taken at 0,
+  15 and 30 min.
+
+**Result (2026-12-18):** inline 720p 28.6 fps, 2 dropped per 5 s, 144/144 zero-copy. The 30-minute browse soak
+ran on the release candidate: 31 cycles (video page, flings, site loads), 0 phone resets, the engine's heap between 200
+and 350 MB, inline 720p ~30 fps; `stdtest smp` 7 ok three times after. The engine itself is not yet steady: see the
+address-bar crash and the handle growth in [known issues](../known-issues.md).
+
 ## Stages
 
 <!-- stages -->
@@ -140,8 +170,8 @@ the warm `NEOGLES wr:` total well under the cold one; no SMMU fault, GPU hang or
 | GL0 | Spike: a static freedreno + GLES + EGL build for the user side; the P.I.P.S. gaps listed and shimmed | done | 2026-12-16 | libneomesa.a links into egltest.elf, 14.9 MB at -Os; fork/mesa neosymbian b257eb2..18905f9 (local) |
 | GL1 | `neodrm` over uAPI v1; `NEOGL.EXE` draws a triangle into a buffer and reads it back | done | 2026-12-17 | Pixel: NEOGL (surfaceless EGL, GLES 3.2) → GL_RENDERER FD615, a triangle into a 64×64 buffer read back 4096/4096 right, 0 GL errors, 0 SMMU faults; neodrm fixed (SYNCOBJ_IN/OUT flags, relative timeouts); fork/mesa `neosymbian` 78eec60 not published yet |
 | GL2 | Robustness: a dEQP-GLES3 functional subset, shader compile cost, a shader cache on C: | done | 2026-12-17 | Pixel (image 5, mesa d55b12e = gl2 f359123): NEOGLES 57/57 ok cold and warm, 33/33 with no cache, no thread panic, no SMMU fault, no GPU hang; WebRender's 33 programs compile in 4.57 s cold → 0.79 s warm (avg 138.5 → 24.0 ms), 4.23 s with no cache; the cache holds 4 files, 2.3 MB. Fixes: neodrm handle-reuse race, one shader-cache thread on Symbian (an on-demand second thread panicked KERN-EXEC 0 at `eglTerminate`), a 300 s watchdog. Mesa in `neo apps` (build#101) waits for the toolchain image (meson etc.) to be published |
-| GL3 | The browser on OpenGL ES: WebRender's GL path into a scanned-out buffer, SWGL as fallback | done | 2026-12-19 | Closed at ~30 fps by the owner's decision of 2026-12-18; 60 fps moves to GL5. Pixel (engine gl14, NEOWEB gl15 TBD): `renderer gles (FD615)`, scroll 28–33 fps; background painting stopped by protocol 1.13 Visible (gl13); without a GPU the engine falls back to SWGL (checked). The ~400 ms read-back stall at a scroll-direction change: fix in test (gl15, see known issues). WB9 site set: TBD |
-| GL4 | Inline video as NV12 textures; memory, power, a 30-minute soak | done | 2026-12-19 | Pixel: inline 720p 28.6 fps, 2 dropped per 5 s, 144/144 pictures zero copy; the program's 30-min mixed soak passed (gpu.md, "The 30-minute mixed soak"); browse soak and RSS: TBD |
+| GL3 | The browser on OpenGL ES: WebRender's GL path into a scanned-out buffer, SWGL as fallback | done | 2026-12-18 | Closed at ~30 fps by the owner's decision of 2026-12-18; 60 fps moves to GL5. Pixel (release 2026-12-18-yakquill: engine gl18, NEOWEB gl15; browser#32, servo#7, mesa#1): `renderer gles (FD615)`; scroll 28–37 fps, and gl15 keeps the GPU path through the toolbar's show/hide (no read-back stall); the WB9 site set loads (Wikipedia, DuckDuckGo, GitHub, Stack Overflow, BBC); background painting stopped by protocol 1.13 Visible; without a GPU the engine falls back to SWGL. Open: an engine crash on ~1 in 15 address-bar taps and handle growth per site load (known issues) |
+| GL4 | Inline video as NV12 textures; memory, power, a 30-minute soak | done | 2026-12-18 | Pixel (browser#33, servo#7): inline 720p 28.6 fps, 2 dropped per 5 s, 144/144 pictures zero copy; on the release candidate inline 720p ~30 fps and a 30-min browse soak, 31 cycles, 0 phone resets, engine heap 200–350 MB; `stdtest smp` 7 ok ×3; the program's 30-min mixed soak passed (gpu.md, "The 30-minute mixed soak") |
 | GL5 | 60 fps scrolling; CSS animations on the compositor; no animation of off-screen images; the Mesa null call | open | — | (1) 60 fps scroll. (2) transform/opacity keyframes as WebRender property bindings with no scene build: Wikipedia's `@mw-pulsating-dot-pulse` makes Servo rebuild the scene on every tick, ~17 ms each. (3) Servo's `update_active_image_animation_frames` animates any image that has a box, on screen or not. (4) When a heap BO map fails, Mesa's `fd_bo_map_os_mmap` calls a missing `funcs->offset`; for now the engine checks for a dead GPU at start and falls back to SWGL. (5) Cached-coherent GPU buffers in `d_gpu` (`d_gpu.cpp:721` allows write-combined only, so `glReadPixels` reads uncached memory at ~20 MB/s) |
 <!-- /stages -->
 
