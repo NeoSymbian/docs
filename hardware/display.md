@@ -552,6 +552,12 @@ Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from 
   setup came with the first picture. Turning to landscape now makes the set and the GPU ready (files `6ae730b`).
   Left: the convert and the turn are two passes through an 8 MB upright buffer; one fused shader would halve the
   GPU's memory traffic (neogpu).
+- **Pixel run 6 (2026-12-18, boot6):** steady state passes with DCVS on: portrait 720p and 1080p on the plane 29.9–30.0
+  fps, 0 dropped, all zero copy; landscape on the GPU 29.9–30.1 fps, 0 dropped, all zero copy, `own 0`, `gpu` 16–19
+  ms. The start still dropped 45–48 pictures: the set made at the turn failed (`-4`): the channel holds 8 buffers
+  (the shell's 2, the app's 3) and the clip's last NV12 set waited for a later frame to be freed. The shell now frees
+  a set off screen at once (neoui `0c3f8e1`), and Files makes the GPU's set ready whenever landscape waits on the CPU
+  (the controls, a pause, the end), trying again a second after a refusal (files `437b639`).
 - **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
 
 ## Stages
