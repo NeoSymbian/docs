@@ -1,13 +1,32 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Known issues
 
-Part of [the docs](README.md) · Status: active · Updated: 2026-12-16
+Part of [the docs](README.md) · Status: active · Updated: 2026-12-18
 
 Open problems seen on the phone, on QEMU or in CI. This page owns each issue's disposition (open, fixed and when, the
 fix). Fixed and obsolete entries move to [history/known-issues-fixed.md](history/known-issues-fixed.md), listed under
 [Fixed](#fixed) at the bottom. Kernel findings also have an ID in the [kernel issue register](kernel/issues.md), which
 keeps the source evidence and closure tests and links back here for the status; the
 [modernization roadmap](kernel/modernization.md) orders that work.
+
+## Phone: landscape video drops a few pictures while the player's controls show (2026-12-18)
+
+**Status:** open, accepted by the owner when GX9 was closed.
+- **What happens:** in landscape (the GPU convert + turn path), the ~3 s after a tap while Files' controls show drop
+  4–6 pictures per 5 s (3–4 %); steady play is 29.5–29.9 fps with 0–1 dropped, and portrait drops none.
+- **Why (likely):** each controls redraw (PRESENT) and each video picture (VIDEO_SHOW) is its own display commit; one
+  arriving while the other is in flight waits in the shell's `settle()` for up to a vsync.
+- **Tried:** deferring plane-only flushes (neoui 8c051bb, boot14) made it far worse (7–13 fps) and was reverted.
+- **Next (if wanted):** commit a pending PRESENT and VIDEO_SHOW together in one display commit.
+
+## Phone: the first frame of the menu→home peek misses a vsync (2026-12-18)
+
+**Status:** open, accepted by the owner when GX8 was closed.
+- **What happens:** the first frame of the bottom-edge menu→home swipe takes 24–37 ms; the other card frames fit (0 missed).
+- **Why:** that frame has Slint redraw the whole home screen (the peek's target, 13–24 ms on the Pixel) and upload the
+  layers before the GPU composes the card.
+- **Next (if wanted):** draw the first frames from a cached picture of home and render the real one in bands over the
+  next frames (neoui `gx8e` round 7 notes in neoui#95).
 
 ## Phone: the video controls' glyphs come late on the engine's first page (2026-12-16)
 

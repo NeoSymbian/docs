@@ -35,8 +35,8 @@ Started 2026-12-16 as the display lane of the [GPU program](gpu.md). It replaces
   `d_display`, and stays on after: DP1 showed that a flip (SRC0_ADDR + CTL_FLUSH) latches at the next autorefresh
   frame, so no per-frame kick is needed. When SYSSTART closes the channel, the driver points VIG0 back at the
   splash buffer, so the kernel console and direct-draw clients keep working.
-- **Video:** Venus NV12 goes to a VIG pipe, which scales and converts colour. That needs Venus's linear NV12
-  ([venus.md](venus.md) VN5).
+- **Video:** Venus NV12 goes to a VIG pipe, which scales and converts colour. Venus's linear NV12 pictures come
+  by chunk handle, importable as they are ([venus.md](venus.md#vn5-pictures-for-the-display-and-the-gpu)).
 
 ## DP0 facts: the SDM670 display processor
 
@@ -609,7 +609,7 @@ Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from 
 | DP2 | Vsync and a swapchain: the frame interrupt, flips under autorefresh, the `d_display` LDD, the `virt` PDD, `e32::display`; neoui paces on vsync | done | 2026-12-17 | Pixel: NEODISP1 9/9, vsync 16.70 ms (0 outliers), presents 120/120 at 15.6 ms; frame IRQ = pp_done (kernel#68, e32-rs#24); neoui paces on vsync since DP4 (neoui#87, #88) |
 | DP3 | Planes: several SSPPs, alpha, z, crop, position | done | 2026-12-17 | Pixel: 4 planes (VIG0 + DMA0–2: z, crop, position, alpha) latch under autorefresh, no underruns; the owner's photos of the hardware and CPU pictures match. LM_0's MISR differs across pipe types (bits not on the panel): an exact check needs an INTF/DSI MISR or writeback (kernel#70) |
 | DP4 | The neoui compositor on planes and protocol 1.26 (zero-copy app buffers, PRESENT/RELEASED) | done | 2026-12-17 | Pixel (kernel#72 #73, neoui#87 #88): fades, home slides and the shade as plane stacks, 0 render frames during them; with the commit queue armed from pp_done (the latch is at rd_ptr, ~3 ms later) 13 scripted transition windows had **0 missed vsyncs**, build+commit avg 0.1–0.6 ms; protocol 1.26 apps (Settings) scanned out with no copy; the owner saw no glitches. Left: the back-edge peek is still drawn by the CPU (GX8) |
-| DP5 | A video plane: VIG NV12 scaling and colour conversion; Files full screen (software decoder first, Venus after VN5) | active | 2026-12-18 | built (kernel `dp5`, neoui `dp5` VIDEO_PLANE, files `dp5`), Pixel run next; exit: 1080p30, conversion CPU ≈ 0, ≤ 1 % dropped |
+| DP5 | A video plane: VIG NV12 scaling and colour conversion; Files full screen (software decoder first, Venus after VN5) | done | 2026-12-18 | Pixel boot15 (kernel#76, neoui#94, files#25): Venus NV12 straight onto VIG1 (zero copy, the DPU scales and converts); portrait gate720 29.7 fps, 0 dropped, also with the controls up; h264-1080 29.9 fps, 0 dropped (boot6); the controls drawn by Files with alpha on its own plane above the video (protocol 1.27 `VIDEO_APP_OVER`); the clip end keeps its last picture. Landscape goes through the GPU: GX9 |
 <!-- /stages -->
 
 ## Risks
