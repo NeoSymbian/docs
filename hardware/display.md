@@ -496,6 +496,109 @@ ok; 0); boot framebuffer back: 0`.
 - **DP4b, apps:** protocol 1.26. The front app's display buffer is a plane over the shell's while nothing of the
   shell's covers it (`neoui: app buffer on a plane (no copy)` / `app plane off`).
 
+## DP5 facts: the video plane
+
+Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from Files' software decoder (owner,
+2026-12-18); Venus's linear NV12 (VN5) plugs in at Files' `plane::fill_nv12`. Not yet run on the Pixel.
+
+- **The pipe:** VIG1 (`0x0ae07000`, CTL flush bit 1, CTL_LAYER bits 3–5, VBIF xin 4) carries the one video plane
+  of a stack; plane 0 stays on VIG0, the other planes on DMA0–2.
+- **NV12 fetch:** SRC_FORMAT `0x0192923f` (2 planes, chroma 4:2:0, 8 bits), UNPACK `0x0201`, SRC0 = Y, SRC1 = Cb Cr,
+  YSTRIDE0 = Y stride | UV stride << 16. The pixel extension (REQ_PIXELS) is the crop's size, halved for C1C2.
+- **Scaling, QSEED3 v1.3 at +0xa00:** phase step = 2^21 × src / dst (Cb Cr half of it), initial phases 0, preload
+  `0x03040304`, sizes at +0xa40/+0xa44/+0xa48; bilinear (Linux's defaults, as facts). The driver allows 1/4 to 20×
+  and lines up to 2560 pixels.
+- **Colour, 10-bit CSC at +0x1a00:** BT.601 or BT.709 limited range (plane flag), pre-bias −64/−512/−512,
+  pre-clamp 64–940 / 64–960, post-clamp 0–1023; the matrix is S4.9.
+- **The interface (`neo_display.h`):** `KNeoDisplayCapVideo` (0x40); `KNeoDisplayFormatNv12`; a buffer may have its
+  own height (`iHeight`) and be write-combined (`KNeoDisplayBufferWc`: no cache cleaning at commit);
+  `TNeoDisplayPlane` gains `iDstWidth`/`iDstHeight`, read when Commit's a2 is the plane's size (64; 0 = DP4's 56).
+- **Diagnosis:** the monitor's `dpu pipes` (read-only while the LDD drives) prints the flush, underruns, VBIF errors
+  and both VIGs' scaler and CSC registers.
+- **Protocol 1.26 `VIDEO_PLANE`** ([protocol.md](../neoui-shell/protocol.md#protocol-126-app-buffers)): the shell
+  makes three write-combined buffers per app and shows one over the app while nothing of the shell's is over it.
+- **Files:** portrait playback with the controls hidden goes NV12 → the plane (the CPU only copies the planes); a
+  refusal (`KErrNotReady`: a toast, the shade, a transition) puts the CPU back for a second. Its 5 s log gains
+  `files: video path plane (DP5, NV12 on VIG1): fill … ms, gpu … ms, show … ms`.
+- **Pixel run 1 (2026-12-18, boot2):** 720p portrait on the plane 29.5–29.9 fps with 0–3 dropped per 5 s, the
+  picture right; 1080p portrait failed (6–14 fps): Files copied each picture three times on the CPU (VENUSD's
+  PICTURE into its heap, the Cb Cr split for the software path, then `fill_nv12` into the write-combined buffer,
+  whose two-byte Cb Cr stores took 14 ms at 720p).
+- **Zero copy (VN5, round 2):** a Venus picture (NeoVideo 1.1 `SHARED`) goes to the plane where Venus wrote it:
+  `VIDEO_SHARE` hands its chunk to the shell, which imports it (`ENeoDisplayBufferImport`, NV12, `iHeight` = the CbCr
+  offset / stride: 1088 at 1080p) and shows the crop; no kernel change. The picture goes back to VENUSD (`RELEASE`)
+  once the shell's `Released` comes (the next picture on screen). Files holds at most 6 Venus pictures (VENUSD has
+  about 7 at 720p, 9 at 1080p) so a DECODE never waits on its own RELEASE. The copy stays for the software decoders
+  and a VENUSD 1.0, with whole-row stores into the write-combined buffer. The 5 s line gains `zero copy N of M`.
+- **Pixel run 3 (2026-12-18, boot3):** GX9's import works (`gpu 3-11 ms`, no `GPU failed`), but no picture was
+  zero copy: VENUSD allocated exactly the firmware's minimum of pictures, Files held 3 in the pre-roll and the
+  DECODE waited for ever; Files' 2 s watchdog started a second decoder thread, and the old one, failed over to
+  software once VENUSD gave Venus to the new session, kept feeding the queue. Fixed by VENUSD from neohw gl6 (6
+  pictures beyond the minimum), a replaced worker stopping at its next turn, and 10 s of patience before a clip's
+  first picture. `plane refused (-18)` after `video plane off` was the volume overlay: the expected transient.
+- **Pixel run 4 (2026-12-18, boot4):** 720p portrait zero copy 151 of 151 at 29.9–30.0 fps, 0 dropped. Landscape
+  showed no `path` line, but the GPU path most likely ran: the shell logged `video plane off` at the pause (only a
+  shown video picture turns it on), and `convert 12 ms (own 3)` is the GPU path's shape (the CPU's landscape path
+  is `own` ≈ `convert`); the debug output lost lines there (one cut mid-line), `video plane on` and the set's lines
+  among them. Its 3 ms of CPU were the import and unmap of Venus's chunk per picture: the GPU now keeps each chunk
+  imported until its session closes. 1080p portrait was zero copy for only about two thirds of the pictures: the
+  likely cause is the shell holding all three video buffers (one on screen, one asked for, one until the next frame),
+  when Files drew the picture on the CPU; the picture now waits up to 100 ms for a buffer. Boot5's lines carry the
+  path in the fps line (`raw Plane`, `raw Gpu`), a `files: video path now …` line with the reason at each change,
+  and `copied: cpu path N, no free buffer N, not shared N` per window.
+- **Pixel run 5 (2026-12-18, boot5):** 720p portrait zero copy 150 of 150, 0 dropped; 1080p landscape on the GPU path
+  zero copy 147 of 147 at 29.3 fps with `own 0`, but `gpu 22 ms` a picture (the GPU at 180 MHz, DCVS off), and the
+  window of the switch dropped 41 pictures: the shell's 3 × 8 MB XRGB set stalled the UI thread 413 ms and the GPU's
+  setup came with the first picture. Turning to landscape now makes the set and the GPU ready (files `6ae730b`).
+  Left: the convert and the turn are two passes through an 8 MB upright buffer; one fused shader would halve the
+  GPU's memory traffic (neogpu).
+- **Pixel run 6 (2026-12-18, boot6):** steady state passes with DCVS on: portrait 720p and 1080p on the plane 29.9–30.0
+  fps, 0 dropped, all zero copy; landscape on the GPU 29.9–30.1 fps, 0 dropped, all zero copy, `own 0`, `gpu` 16–19
+  ms. The start still dropped 45–48 pictures: the set made at the turn failed (`-4`): the channel holds 8 buffers
+  (the shell's 2, the app's 3) and the clip's last NV12 set waited for a later frame to be freed. The shell now frees
+  a set off screen at once (neoui `0c3f8e1`), and Files makes the GPU's set ready whenever landscape waits on the CPU
+  (the controls, a pause, the end), trying again a second after a refusal (files `437b639`).
+- **Pixel run 7 (2026-12-18, boot7):** the turn's warm-up works, but the controls forced the CPU path (~14 fps under
+  them: Slint drew the picture under the controls, which the video plane would hide), and a clip's end left the view
+  black (a picture not yet due when the clock stopped; files `b8604cd`). The owner chose an **overlay**: the shell
+  copies the front app's pixels in the video's rectangle into two write-combined buffers (only where the app's damage
+  touches it) and commits them as an ARGB plane over the video plane, black see-through (neoui `c7e356e`; kernel
+  `69ed964c`: 12 buffers a channel, for the shell's 2, an app's 3, a video set's 3 and the overlay's 2). Files keeps
+  the plane or the GPU while the controls show; the CPU draws only when paused, after a refusal and on GPU failure
+  (files `522faf0`).
+- **Pixel run 8 (2026-12-18, boot10):** portrait passes with the overlay (29.7 fps, 0 dropped, a tap mid-window,
+  zero copy 149 of 149) and a clip's end keeps its picture under the controls. Landscape regressed: 20.5 and 18.9 fps
+  (34 and 55 dropped), `gpu` 16–20 ms, `present` 3–4 ms: the overlay was a fourth full-screen plane (1080×1920) all
+  the time, and a fill waited on the UI thread for its buffer to leave the screen (Files' VIDEO_SHOW waited with it).
+  The shell now counts the app's opaque pixels per row and commits only bands of such rows as planes (none while the
+  controls hide), and puts a fill off to a later frame instead of waiting (neoui `f0ff1b6`).
+- **Pixel run 9 (2026-12-18, boot11):** landscape still dropped (22.1 and 20.3 fps, 37 and 48 dropped): turned, the
+  controls cross every panel row (the header and the bottom bar are strips down the panel's edges), so the row bands
+  were one 1080×1920 band, and a redraw's damage at two edges made one bounding box: 46 fills of 2 MP in 5 s, 899 ms
+  of the UI thread. The overlay now works in 32-pixel tiles: a redraw recounts and copies only its tiles (see-through
+  tiles into clear ones not at all), the planes are rectangles around the opaque tiles' groups (the cheapest merged
+  down to the planes left), and its screen-sized buffers stay 10 s after the video plane goes, so a turn makes none
+  (neoui `4b38cde`).
+- **Pixel run 10 (2026-12-18, boot12):** the rectangles were right (`[(32,0,608,1920), (928,0,1056,1920)]`), but filling
+  them cost 1–2 s of every 5 on the UI thread (2–14 Mpx at 2–8 px/µs: the CPU reading the app's uncached display
+  buffer), and landscape dropped 16–56 pictures a window. **Redone the Android way (the owner's decision), as
+  SurfaceView under its window:** the app's own buffer, already scanned out on its plane, goes *over* the video plane
+  as premultiplied ARGB8888 (protocol 1.27 `VIDEO_APP_OVER`); Files' window is see-through while the plane shows,
+  so only the controls (with their translucent backgrounds) are drawn over the picture. Nothing is copied, read or
+  keyed; the overlay buffers, tiles and bands are gone (neoui `f0aa51c`, files `dp5`). The 12-buffer cap stays: a
+  turn makes the GPU's set while the last set may still be on screen (2 + 3 + 3 + 3).
+- **Pixel run 13 (2026-12-18, boot13):** portrait passes (29.7 fps, 0 dropped, zero copy 149/149, the controls'
+  translucent rounds over the moving picture). Landscape with the controls up on the GPU path showed a white field
+  under them, and its tap window dropped 5 of ~150. Slint turned through neoapp's writer leaves the view see-through
+  (files' `see_through` test), so the white was either the app's buffer or the GPU's video set: a probe logged both
+  (neoui `8c051bb`).
+- **Pixel run 14 (2026-12-18, boot14):** the white field didn't come back in the same sequence (the probe read
+  `app 00000000` over the picture every time, controls up or hidden); likely a one-off of the first GPU import of
+  pictures the display had imported. Deferring a plane-only flush while the last commit was in flight (instead of
+  waiting) starved landscape's GPU path (7.1 and 13.5 fps, 58 and 81 dropped): reverted with the probe (neoui
+  `f3a358f`, the sources of `f0aa51c`). boot13's 3–5 drops in a landscape tap window stay open.
+- **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
+
 ## Stages
 
 <!-- stages -->
@@ -506,7 +609,7 @@ ok; 0); boot framebuffer back: 0`.
 | DP2 | Vsync and a swapchain: the frame interrupt, flips under autorefresh, the `d_display` LDD, the `virt` PDD, `e32::display`; neoui paces on vsync | done | 2026-12-17 | Pixel: NEODISP1 9/9, vsync 16.70 ms (0 outliers), presents 120/120 at 15.6 ms; frame IRQ = pp_done (kernel#68, e32-rs#24); neoui paces on vsync since DP4 (neoui#87, #88) |
 | DP3 | Planes: several SSPPs, alpha, z, crop, position | done | 2026-12-17 | Pixel: 4 planes (VIG0 + DMA0–2: z, crop, position, alpha) latch under autorefresh, no underruns; the owner's photos of the hardware and CPU pictures match. LM_0's MISR differs across pipe types (bits not on the panel): an exact check needs an INTF/DSI MISR or writeback (kernel#70) |
 | DP4 | The neoui compositor on planes and protocol 1.26 (zero-copy app buffers, PRESENT/RELEASED) | done | 2026-12-17 | Pixel (kernel#72 #73, neoui#87 #88): fades, home slides and the shade as plane stacks, 0 render frames during them; with the commit queue armed from pp_done (the latch is at rd_ptr, ~3 ms later) 13 scripted transition windows had **0 missed vsyncs**, build+commit avg 0.1–0.6 ms; protocol 1.26 apps (Settings) scanned out with no copy; the owner saw no glitches. Left: the back-edge peek is still drawn by the CPU (GX8) |
-| DP5 | A video plane: VIG NV12 scaling and colour conversion; Files full screen (after VN5) | open | — | exit: 1080p30 from Venus, conversion CPU ≈ 0, ≤ 1 % dropped |
+| DP5 | A video plane: VIG NV12 scaling and colour conversion; Files full screen (software decoder first, Venus after VN5) | done | 2026-12-18 | Pixel boot15 (kernel#76, neoui#94, files#25): Venus NV12 straight onto VIG1 (zero copy, the DPU scales and converts); portrait gate720 29.7 fps, 0 dropped, also with the controls up; h264-1080 29.9 fps, 0 dropped (boot6); the controls drawn by Files with alpha on its own plane above the video (protocol 1.27 `VIDEO_APP_OVER`); the clip end keeps its last picture. Landscape goes through the GPU: GX9 |
 <!-- /stages -->
 
 ## Risks

@@ -47,6 +47,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 1.24 | 2026-12-07 | **C10/D13 (neoui#78, open):** `SETTINGS_INFO` kind 16 `INFO_MOBILE_DATA` (paged singleton, Settings only, advertised as info bit 16): the bearer and v4 address from NeoNet STATUS, the v6 address from STATUS6, the monthly usage from USAGE. No new opcodes | [Protocol 1.24](#protocol-124-c10) |
 | 1.25 | 2026-12-16 | **Store ST13 (neoui `st13-system`, open):** `SETTINGS_ACTION` 15 `UPDATE_HOLD` and 16 `UPDATE_RELEASE`, NEOINST only: it closes an app while it swaps the app's files. Advertised as action bits 15–16. No new opcodes | [Protocol 1.25](#protocol-125-store-st13) |
 | 1.26 | 2026-12-17 | **DP4b (neoui `dp4`, open):** app buffers: `SURFACE_BUFFERS` 48, `PRESENT` 49, `VIDEO_PLANE` 50 (reserved), event 30 `Released` (only to 1.26 clients). The shell scans the front app's buffer out as a display plane with no copy when it can. Old clients keep `SURFACE` + `DAMAGE` | [Protocol 1.26](#protocol-126-app-buffers) |
+| 1.27 | 2026-12-18 | **DP5 (neoui `dp5`, open):** `VIDEO_SHOW` flag 2 `VIDEO_APP_OVER`: the app's buffer has alpha (premultiplied ARGB8888; neoapp's pixel writer keeps it, a see-through window background leaves 0). The shell stacks the app's display plane over the video plane as Android's SurfaceView under its window: a player's controls with their translucent backgrounds over the moving picture, no copy. No new opcodes | [Protocol 1.26](#protocol-126-app-buffers) |
 
 ## Opcodes (app → shell)
 
@@ -91,7 +92,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 47 | `SHELL_VERSION` | 1.22 | built: no arguments → `features << 16 \| major << 8 \| minor` (`ipc::ShellVersion`; 15 feature bits, so it stays positive), for any app: a publisher's way to learn the shell reads 1.22 and what it draws. Bit 0 `SHELL_CALL_KEYS`: the shell draws a Call card's Answer and Reject (set since W2, neoui#70; the shell answers `0x1_0116`). An older shell answers `KErrNotSupported` |
 | 48 | `SURFACE_BUFFERS` | 1.26 | built (DP4b): `[count, format, index]` → the handle of buffer `index` ([1.26](#protocol-126-app-buffers)) |
 | 49 | `PRESENT` | 1.26 | built (DP4b): `[index, x \| y << 16, w \| h << 16]` → 0 at once; event 30 gives the buffer back |
-| 50 | `VIDEO_PLANE` | 1.26 | reserved (DP5): a video buffer on its own plane; `KErrNotSupported` until then |
+| 50 | `VIDEO_PLANE` | 1.26 | (DP5) a video buffer on the display's video plane over the app: sub-ops `VIDEO_BUFFERS`, `VIDEO_SHOW`, `VIDEO_OFF`, `VIDEO_SHARE` (a decoder's own picture, no copy) |
 | 51 | — | — | next free |
 
 ## AppEvent kinds (shell → app)
@@ -549,7 +550,31 @@ shell copies from.
 - **Zero-copy:** while nothing of the shell's lies over the app (no toast, banner, HUD, island, edge hint or touch
   rings, no shade or dialog, no transition), the front app's display buffer is a plane over the shell's (DMA pipe):
   nothing is copied. Otherwise the shell copies the presented rectangle as with `DAMAGE`.
-- `VIDEO_PLANE` (50) is reserved for DP5 (a video buffer on a VIG pipe); `KErrNotSupported`.
+- `VIDEO_PLANE` (50, DP5; an older shell answers `KErrNotSupported`): the sub-op is arg 0's low byte.
+  - `VIDEO_BUFFERS` (1) `| format << 8 | index << 16, w | h << 16` → buffer `index`'s chunk handle (index 0 makes
+    the set of 3, replacing an earlier one). Format 1 XRGB8888, 2 NV12 (`h` lines of Y, then `h / 2` of Cb Cr);
+    lines `video_stride` bytes (a multiple of 64); physically contiguous, write-combined (write in order, never
+    read). `KErrNotSupported` without a video plane (NV12) or planes.
+  - `VIDEO_SHOW` (2) `| flags << 8 | index << 16, x | y << 16, w | h << 16` → 0: the whole buffer shows over the app
+    at that surface rectangle, scaled (flag 1: BT.709). The shell holds it until `Released { index: 0x80 | i }`.
+    `KErrNotReady`: no plane now (something of the shell's over the app, a transition, not in front): the app
+    draws the frame itself and tries again later. (1.27) Flag 2 `VIDEO_APP_OVER`: the app's buffer has alpha and goes over
+    the video instead (its controls over the moving picture): the shell commits the app's buffer as a premultiplied
+    ARGB8888 plane above the video plane (neoapp's pixel writer keeps the alpha; a window with a see-through background
+    leaves 0 where nothing is drawn), and paints its own buffer black under the rest of the app's area. Only while the app's buffer is a
+    display plane (`PRESENT`, scanned out): else `KErrNotReady`. A shell before 1.27 ignores the flag (the video then
+    covers that part of the app).
+  - `VIDEO_OFF` (3): no video plane.
+  - `VIDEO_SHARE` (4) `| index << 16`, a chunk handle (as a handle argument), des8 of a `VideoShare` (24 bytes:
+    stride, lines, crop x, y, w, h; u32 LE) → 0: an NV12 picture of the app's own (a hardware decoder's buffer,
+    VN5's `SHARED`: contiguous, written by a device, nothing to clean) becomes video buffer `index` with no copy: the
+    shell opens the chunk and imports it into NeoDisplay (`lines` rows of Y from byte 0, then Cb Cr); `VIDEO_SHOW`
+    shows its crop. It comes back with `Released` like a set's buffer (the shell frees the import then); the app
+    keeps the picture unchanged until then. The first one replaces a set; a set replaces the shared ones.
+    `KErrInUse` while the shell holds `index`; `KErrArgument` for a bad layout (stride a multiple of 64, the rest
+    even, the crop inside); the display's import errors otherwise.
+  - Handles: what the shell completes `VIDEO_BUFFERS` with is the client thread's; `neoapp` makes it the process's
+    (`process_owned`), since an app's GPU imports it on another thread (GX9's `KErrBadHandle`, 2026-12-18).
 - `SURFACE` after `SURFACE_BUFFERS` ends the buffers (the app writes pixels itself: `raw_target`); `DAMAGE` keeps
   working on the surface. `neoapp` asks for 3 buffers on its first visible frame, brings each up to date with the
   newest picture before drawing into it, and handles `Released` itself (`next_event` never returns it).
