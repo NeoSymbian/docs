@@ -530,6 +530,12 @@ Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from 
   once the shell's `Released` comes (the next picture on screen). Files holds at most 6 Venus pictures (VENUSD has
   about 7 at 720p, 9 at 1080p) so a DECODE never waits on its own RELEASE. The copy stays for the software decoders
   and a VENUSD 1.0, with whole-row stores into the write-combined buffer. The 5 s line gains `zero copy N of M`.
+- **Pixel run 3 (2026-12-18, boot3):** GX9's import works (`gpu 3-11 ms`, no `GPU failed`), but no picture was
+  zero copy: VENUSD allocated exactly the firmware's minimum of pictures, Files held 3 in the pre-roll and the
+  DECODE waited for ever; Files' 2 s watchdog started a second decoder thread, and the old one, failed over to
+  software once VENUSD gave Venus to the new session, kept feeding the queue. Fixed by VENUSD from neohw gl6 (6
+  pictures beyond the minimum), a replaced worker stopping at its next turn, and 10 s of patience before a clip's
+  first picture. `plane refused (-18)` after `video plane off` was the volume overlay: the expected transient.
 - **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
 
 ## Stages
