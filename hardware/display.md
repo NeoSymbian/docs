@@ -546,6 +546,12 @@ Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from 
   when Files drew the picture on the CPU; the picture now waits up to 100 ms for a buffer. Boot5's lines carry the
   path in the fps line (`raw Plane`, `raw Gpu`), a `files: video path now …` line with the reason at each change,
   and `copied: cpu path N, no free buffer N, not shared N` per window.
+- **Pixel run 5 (2026-12-18, boot5):** 720p portrait zero copy 150 of 150, 0 dropped; 1080p landscape on the GPU path
+  zero copy 147 of 147 at 29.3 fps with `own 0`, but `gpu 22 ms` a picture (the GPU at 180 MHz, DCVS off), and the
+  window of the switch dropped 41 pictures: the shell's 3 × 8 MB XRGB set stalled the UI thread 413 ms and the GPU's
+  setup came with the first picture. Turning to landscape now makes the set and the GPU ready (files `6ae730b`).
+  Left: the convert and the turn are two passes through an 8 MB upright buffer; one fused shader would halve the
+  GPU's memory traffic (neogpu).
 - **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
 
 ## Stages
