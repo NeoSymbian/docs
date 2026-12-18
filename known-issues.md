@@ -9,6 +9,15 @@ fix). Fixed and obsolete entries move to [history/known-issues-fixed.md](history
 keeps the source evidence and closure tests and links back here for the status; the
 [modernization roadmap](kernel/modernization.md) orders that work.
 
+## Phone: the first frame of the menu→home peek misses a vsync (2026-12-18)
+
+**Status:** open, accepted by the owner when GX8 was closed.
+- **What happens:** the first frame of the bottom-edge menu→home swipe takes 24–37 ms; the other card frames fit (0 missed).
+- **Why:** that frame has Slint redraw the whole home screen (the peek's target, 13–24 ms on the Pixel) and upload the
+  layers before the GPU composes the card.
+- **Next (if wanted):** draw the first frames from a cached picture of home and render the real one in bands over the
+  next frames (neoui `gx8e` round 7 notes in neoui#95).
+
 ## Phone: the video controls' glyphs come late on the engine's first page (2026-12-16)
 
 **Status:** open, found in WB10l.
