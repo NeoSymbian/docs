@@ -132,6 +132,31 @@ NEOGLES alone and leaves out the browser's 17 MB JSSHELL test shell:
 Pass: each `neogles` run ends `NEOGLES: 57 cases, 57 ok, 0 failed` / `neogles: PASS (0 failed)` (`wronly`: 34 cases; with `nocache` 33);
 the warm `NEOGLES wr:` total well under the cold one; no SMMU fault, GPU hang or recovery in the kernel log.
 
+## GL4: inline video as NV12 textures (2026-12-18)
+
+Inline video on the GLES engine is drawn by WebRender from textures. The CPU converts no colours, and Venus's pictures
+are not copied (browser#33, servo#7):
+- **Venus's pictures where Venus wrote them.** With VENUSD 1.1 (venus.md VN5), the browser's Venus client takes
+  `SHARED` pictures: a chunk handle plus the NV12 layout. It holds each slot until the engine no longer reads it, then
+  sends `RELEASE`.
+  - Before each paint, the engine imports a new slot once: neodrm's prime fd from the chunk, then two
+    `EGL_EXT_image_dma_buf_import` images (R8 luma, GR88 chroma at the CbCr offset, Venus's stride).
+  - One shader then draws RGB into the player's texture: BT.709 from 720 rows, else BT.601, limited range.
+  - WebRender samples that texture as an external image, through an embedder handler added to Servo, so it never
+    waits on the script thread.
+- **Fallbacks.** VENUSD 1.0, software codecs and a failed import (logged once, `buffer import failed`) take the
+  copying `PICTURE`. On GLES their planes are uploaded as textures, so still no CPU conversion. SWGL keeps the BGRA
+  path. Full-screen video still takes `PICTURE` (a shortcut).
+- **Log, every 5 s:** `neowebe: video 5000 ms: N shown (F fps, Z zero-copy, U uploaded), H handed, D dropped; I imports
+  avg … ms, upload avg … ms, convert cpu avg … ms, gpu avg … ms`.
+
+**Pixel check** (image 7, waiting for the phone): RAM-boot, run `gpuinit`, install the engine, then open
+`http://192.168.3.20:8099/gl4/` (inline 720p30 H.264 with text to scroll). Pass:
+- `video on the GPU (Venus's buffers imported)`;
+- the 5-s lines show ≥ 25 fps, all zero-copy, 0 uploaded, and ≤ 2 % dropped;
+- then a 30-minute browse soak with no reset, SMMU fault or GPU hang, with the engine's and NEOWEB's RSS taken at 0,
+  15 and 30 min.
+
 ## Stages
 
 <!-- stages -->
@@ -141,7 +166,7 @@ the warm `NEOGLES wr:` total well under the cold one; no SMMU fault, GPU hang or
 | GL1 | `neodrm` over uAPI v1; `NEOGL.EXE` draws a triangle into a buffer and reads it back | done | 2026-12-17 | Pixel: NEOGL (surfaceless EGL, GLES 3.2) → GL_RENDERER FD615, a triangle into a 64×64 buffer read back 4096/4096 right, 0 GL errors, 0 SMMU faults; neodrm fixed (SYNCOBJ_IN/OUT flags, relative timeouts); fork/mesa `neosymbian` 78eec60 not published yet |
 | GL2 | Robustness: a dEQP-GLES3 functional subset, shader compile cost, a shader cache on C: | done | 2026-12-17 | Pixel (image 5, mesa d55b12e = gl2 f359123): NEOGLES 57/57 ok cold and warm, 33/33 with no cache, no thread panic, no SMMU fault, no GPU hang; WebRender's 33 programs compile in 4.57 s cold → 0.79 s warm (avg 138.5 → 24.0 ms), 4.23 s with no cache; the cache holds 4 files, 2.3 MB. Fixes: neodrm handle-reuse race, one shader-cache thread on Symbian (an on-demand second thread panicked KERN-EXEC 0 at `eglTerminate`), a 300 s watchdog. Mesa in `neo apps` (build#101) waits for the toolchain image (meson etc.) to be published |
 | GL3 | The browser on OpenGL ES: WebRender's GL path into a scanned-out buffer, SWGL as fallback | open | — | exit: the WB9 sites render; 60 fps scrolling |
-| GL4 | Inline video as NV12 textures; memory, power, a 30-minute soak | open | — | exit: inline 720p ≥ 25 fps |
+| GL4 | Inline video as NV12 textures; memory, power, a 30-minute soak | active | 2026-12-18 | built (browser#33, servo#7: Venus NV12 imported with EGL dma-buf, planes uploaded otherwise); Pixel run pending. exit: inline 720p ≥ 25 fps, ≤ 2 % dropped, 30-min soak |
 <!-- /stages -->
 
 ## Risks
