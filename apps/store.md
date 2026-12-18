@@ -71,7 +71,8 @@ From the console (owner, 2026-11-18):
   - The web console uses HTTPS only.
   - The phone uses plain HTTP for `/v1` and `/dl` until NEOSTORE ships with HTTPS ([ST7](#phases), NS14). Until
     then a Cloudflare configuration rule turns off Always Use HTTPS for those two paths.
-- **NS12 Old apps must be redistributable.**
+- **NS12 Old apps must be redistributable.** *Replaced by NS22 (owner, 2026-12-16;
+  [store-classic.md](store-classic.md)): unmodified originals that are public on archive.org, credited, non-commercial.*
   - Only freeware and open-source apps whose licence allows redistribution, or apps whose author gave permission.
   - Each release records its licence and the proof.
 
@@ -134,6 +135,22 @@ Revised from the console (owner, 2026-12-16, second round):
     2010 default), no package has properties (`PropertyL` gives `KErrNotFound`), and nothing is in ROM, preinstalled
     or an augmentation.
   - The release has no USIF, so build carries minimal USIF headers (`toolchain/shims/usif/`) for SWI's own headers.
+- **NS25 Install without questions, like Android (ST23; owner, 2026-12-17, console).** The Pixel run of the classic
+  wave (ST22) showed the flow asked in some places and not others, while one global drive setting broke apps.
+  - **One tap.** Get downloads, checks and installs. NeoStore never asks where to install.
+  - **NeoStore picks the drive**, in this order:
+    1. a package that names a fixed drive for its files (not `!:`) goes where it says;
+    2. `.npk` apps (ours and new ones) go on C:;
+    3. a SIS goes on C: when its files or its EXE name a `C:\` path (it would look for its data there), or when it
+       is small (under 10 MB) and C: has room;
+    4. otherwise, or when C: would drop under 200 MB free, on E:.
+  - **Move to C: / E:** sits in the app's ⋮ menu, for those who care. The "install drive" setting goes away.
+  - **The permission sheet lists only what the package asks for** (the E32 headers' capabilities, NS07), never the
+    whole user set. With none, or only NetworkServices and LocalServices, there is no sheet: it installs straight
+    away. ReadUserData, WriteUserData, Location and UserEnvironment still need one tap on Accept; reviewed system
+    capabilities show on that same sheet.
+  - A SIS's own option choices, language and FileText dialogs stay: they are the package's questions, not ours.
+    The drive row leaves that sheet.
 
 For the implementation (2026-11-18):
 - **The repo:** `NeoSymbian/store`, laid out like `phone` and `files`.
@@ -500,8 +517,9 @@ confirmation of `nsstore` database backup coverage remain open.
    - the store's detached approval record and, for `.npk`, `META/SIGNATURE` are valid;
    - the key and UID belong to this vendor;
    - `[requires]` is met.
-4. **Consent.** The capability sheet ([`consent`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-118ab796bc7a), NS07). For a SIS, also its language, drive and option
-   choices and its FileText dialogs ([`sis-options`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-04c8824816e0)).
+4. **Consent** (NS25: only the capabilities asked for; no sheet for none or only NetworkServices and
+   LocalServices; the drive is NeoStore's pick, never asked). The capability sheet ([`consent`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-118ab796bc7a), NS07). For a SIS, also its language and
+   option choices and its FileText dialogs ([`sis-options`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-04c8824816e0)).
 5. **Copy.** NEOINST `INSTALL` writes to a temporary name, then renames. On any error it rolls back, and nothing is
    left half-installed ([`install-error`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-beaa08ab6295)). For E: it also writes `\sys\hash\` entries, as SWI did.
 6. **Register.**
@@ -604,7 +622,7 @@ From the canvas (the full table is on [`spec-map`](https://claude.ai/artifact/Rs
 - **Updates:** the count badge on the tab, Update all, then the installed list. [`updates`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-cde1c41781a7),
   [`updates-empty`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-78a528d3f9f8), [`library`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-413d62f4389a), [`uninstall`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-5c5159a21e52).
 - **Ratings:** [`rate`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-614f282e5550), [`reviews`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-b8a64fe52686), [`review-mine`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-f215389ade3e).
-- **Menu and settings:** auto-update on Wi-Fi, mobile data, install drive, show Classic apps, server, device key.
+- **Menu and settings:** auto-update on Wi-Fi, mobile data, show Classic apps (no install drive since NS25), server, device key.
   [`menu`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2b5f6bf2f828), [`settings`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-2d739b3f8410).
 - **Side-load:** an `.npk` opened in Files. It shows a "Not from NeoStore" warning and gets user capabilities only.
   [`sideload`](https://claude.ai/artifact/RsLEm6u3dCW6Q88R7LkhtZ#artboard-808545ab7c45).
@@ -631,6 +649,8 @@ From the canvas (the full table is on [`spec-map`](https://claude.ai/artifact/Rs
 Each phase ends with host tests, and for the phone, the QEMU `virt` CI (neoui's `virt-taps` workflow) and the Pixel.
 
 NeoSymbian's own apps as store packages (NS18, ST12–ST16) are in [store-system-apps.md](store-system-apps.md).
+The classic S60 catalogue, reports and compatibility grades (NS22–NS24, ST20–ST22) are in
+[store-classic.md](store-classic.md).
 
 | Phase | Work | Repos | Gate | Boards |
 |---|---|---|---|---|
@@ -705,6 +725,7 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 | ST9 | SisRegistry compatibility | done | 2026-12-16 | NS21 (owner, 2026-12-16): the 2010 client from its sources, fshell `swi` as the old client, the read set. Built: store#12 (SISREG's read set, `inst-core` `swreg`, the SISREGT test), oss.FCL.sf.mw.appinstall#1 (the client starts `SISREG.EXE`), fshell#2 (`swi` lists without SWI's launcher), build#95 (`sisregistryclient` from its `.mmp`: 179 of 216 exports real, the rest install-side stubs; `swi.exe`; USIF shim headers). QEMU `virt`: after NEOINST installs X-plore and Frozen Bubble, `swi list`, `swi list -v`, `swi list -m`, `swi -u` show both (name, vendor, UID), an unknown UID fails with -1; SISREGT 45 ok, 0 failed (UIDs, packages, IsInstalled, the SID queries, entries opened by UID, package and names; Version 1.64.0 and 0.94.0, Language, drives, Size, Sids, all 8 and 26 files, Property, Removable). Pixel RAM boot (2026-12-16, `DISK_C=1`): `swi` lists the two packages already on C:, SISREGT 45 ok, 0 failed, Classic apps shows both and Frozen Bubble runs; no PlatSec refusals. Left: an app on E: through the new client's SID checker on the phone (none was on E:; virt-tested in ST7 with the shim), install and uninstall through `swi` (NEOINST's), a third-party app that reads the registry |
 | ST10 | Links from Files and Settings | done | 2026-12-16 | with ST7 (NS17). Pixel (2026-12-16): Files' Install opens NEOSTORE's side-load sheet; Settings → Apps lists the installed packages and uninstalls X-plore (its files and its Classic apps tile go). Left: the "Install apps from files" switch (NS17, later) |
 | ST11 | STOREGET on the shared certificate store | open | 2026-12-16 | needs browser WB6's certificates; HTTPS itself ships in ST7 |
+| ST23 | Install without questions: NeoStore picks the drive, only real permissions | open | 2026-12-17 | NS25 (owner, 2026-12-17). Found in the ST22 Pixel run: the consent sheet lists all six user capabilities for every package; Sky Force on E: looks for its data on C:; Angry Birds names E: for its reg file |
 <!-- /stages -->
 
 ## Not doing
@@ -715,6 +736,5 @@ The design (39 screen and web boards, the prototype, 5 spec sheets) is done, on 
 - **OCSP and the Symbian Signed trust chain:** the servers are gone and the roots expired. The certificate is shown;
   trust comes from store review.
 - **User accounts on the phone** and syncing ratings across devices (NS03).
-- **Hosting old apps without redistribution rights** (NS12).
 - **Copying the 2010 SWI or Ovi Store client code:** the 2010 sources (EPL) are reference for formats and behaviour
   only.
