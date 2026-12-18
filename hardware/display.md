@@ -587,6 +587,12 @@ Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from 
   so only the controls (with their translucent backgrounds) are drawn over the picture. Nothing is copied, read or
   keyed; the overlay buffers, tiles and bands are gone (neoui `f0aa51c`, files `dp5`). The 12-buffer cap stays: a
   turn makes the GPU's set while the last set may still be on screen (2 + 3 + 3 + 3).
+- **Pixel run 13 (2026-12-18, boot13):** portrait passes (29.7 fps, 0 dropped, zero copy 149/149, the controls'
+  translucent rounds over the moving picture). Landscape with the controls up on the GPU path showed a white field
+  under them, and its tap window dropped 5 of ~150. Slint turned through neoapp's writer leaves the view see-through
+  (files' `see_through` test), so the white is either the app's buffer or the GPU's video set: a probe logs both at
+  one point every 2 s. Drops: each PRESENT and VIDEO_SHOW flushed alone, and one while the last commit was in flight
+  waited for it with the app's next IPC behind it; such a flush now goes at a later loop turn (neoui `8c051bb`).
 - **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
 
 ## Stages
