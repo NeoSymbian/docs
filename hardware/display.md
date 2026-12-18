@@ -566,6 +566,12 @@ Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from 
   `69ed964c`: 12 buffers a channel, for the shell's 2, an app's 3, a video set's 3 and the overlay's 2). Files keeps
   the plane or the GPU while the controls show; the CPU draws only when paused, after a refusal and on GPU failure
   (files `522faf0`).
+- **Pixel run 8 (2026-12-18, boot10):** portrait passes with the overlay (29.7 fps, 0 dropped, a tap mid-window,
+  zero copy 149 of 149) and a clip's end keeps its picture under the controls. Landscape regressed: 20.5 and 18.9 fps
+  (34 and 55 dropped), `gpu` 16–20 ms, `present` 3–4 ms: the overlay was a fourth full-screen plane (1080×1920) all
+  the time, and a fill waited on the UI thread for its buffer to leave the screen (Files' VIDEO_SHOW waited with it).
+  The shell now counts the app's opaque pixels per row and commits only bands of such rows as planes (none while the
+  controls hide), and puts a fill off to a later frame instead of waiting (neoui `f0ff1b6`).
 - **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
 
 ## Stages
