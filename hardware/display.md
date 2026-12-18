@@ -572,6 +572,13 @@ Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from 
   the time, and a fill waited on the UI thread for its buffer to leave the screen (Files' VIDEO_SHOW waited with it).
   The shell now counts the app's opaque pixels per row and commits only bands of such rows as planes (none while the
   controls hide), and puts a fill off to a later frame instead of waiting (neoui `f0ff1b6`).
+- **Pixel run 9 (2026-12-18, boot11):** landscape still dropped (22.1 and 20.3 fps, 37 and 48 dropped): turned, the
+  controls cross every panel row (the header and the bottom bar are strips down the panel's edges), so the row bands
+  were one 1080×1920 band, and a redraw's damage at two edges made one bounding box: 46 fills of 2 MP in 5 s, 899 ms
+  of the UI thread. The overlay now works in 32-pixel tiles: a redraw recounts and copies only its tiles (see-through
+  tiles into clear ones not at all), the planes are rectangles around the opaque tiles' groups (the cheapest merged
+  down to the planes left), and its screen-sized buffers stay 10 s after the video plane goes, so a turn makes none
+  (neoui `4b38cde`).
 - **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
 
 ## Stages
