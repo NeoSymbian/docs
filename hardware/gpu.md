@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # GPU: the Adreno 615
 
-Part of [Hardware](README.md) · Status: active · Updated: 2026-12-18 · Neighbours: [display](display.md) (the DPU),
+Part of [Hardware](README.md) · Status: done · Updated: 2026-12-18 · Neighbours: [display](display.md) (the DPU),
 [gpu-mesa](gpu-mesa.md) (OpenGL ES), [venus](venus.md), [smooth-ui](../neoui-shell/smooth-ui.md)
 
 Started 2026-12-16. This replaces smooth-ui's parked S6. The program has three documents:

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Display: the SDM670 display processor (DPU)
 
-Part of [Hardware](README.md) · Status: active · Updated: 2026-12-16 · Neighbours: [gpu](gpu.md),
+Part of [Hardware](README.md) · Status: done · Updated: 2026-12-18 · Neighbours: [gpu](gpu.md),
 [smooth-ui](../neoui-shell/smooth-ui.md) (S5 moved here)
 
 Started 2026-12-16 as the display lane of the [GPU program](gpu.md). It replaces smooth-ui's S5.

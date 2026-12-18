@@ -43,6 +43,6 @@ collects them.
 | Files | [NeoSymbian/files](https://github.com/NeoSymbian/files) | NEOFILES |
 | Clock, Calendar | [NeoSymbian/datetime](https://github.com/NeoSymbian/datetime) | NEOCLOCK, NEOCAL, DTSRV |
 | Web browser | [NeoSymbian/browser](https://github.com/NeoSymbian/browser) (Servo and its dependencies: forks on branch `neosymbian`) | NEOWEB, NEOWEBE |
-| NeoStore | [NeoSymbian/store](https://github.com/NeoSymbian/store) | `neostore` server live. NEOSTORE, NEOINST and SISREGSRV planned. |
+| NeoStore | [NeoSymbian/store](https://github.com/NeoSymbian/store) | `neostore` server live. NEOSTORE, NEOINST and SISREGSRV run on the phone (ST7, ST9); the `.npk` format is next. |
 
 The apps pin e32, neoui and Slint by git rev; the pins must match neoui's `symbian/Cargo.toml`.
