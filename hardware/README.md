@@ -22,8 +22,8 @@ The hub for everything that drives the phone's hardware. Target: **Pixel 3a XL (
 | [gnss.md](gnss.md) | GNSS: GNSSD.EXE, QMI LOC, XTRA over Wi-Fi | active (paused before a first fix) |
 | [gnss-research.md](gnss-research.md) | Why the satellites show no signal yet, and the first-fix plan | research |
 | [venus.md](venus.md) | Venus: hardware video decode (VN0–VN6) for the browser and Files | active |
-| [gpu.md](gpu.md) | The Adreno 615 GPU: kernel driver, `neogpu`, its users (GX0–GX10) | active |
-| [display.md](display.md) | The display processor: vsync, swapchain, planes (DP0–DP5) | active |
+| [gpu.md](gpu.md) | The Adreno 615 GPU: kernel driver, `neogpu`, its users (GX0–GX11; GX10 parked) | done |
+| [display.md](display.md) | The display processor: vsync, swapchain, planes (DP0–DP5) | done |
 | [gpu-mesa.md](gpu-mesa.md) | Mesa OpenGL ES and the browser on it (GL0–GL5) | active |
 | [bluetooth.md](bluetooth.md) | Bluetooth: the Rust host stack and the 2010 facade | plan |
 | [keystore.md](keystore.md) | KEYSTORE.EXE: the device key; Wi-Fi keys and browser passwords sealed (WB10e) | active |
@@ -50,7 +50,7 @@ Also: [../developer-tools/debug-access.md](../developer-tools/debug-access.md) (
 |---|---|---|---|---|---|
 | CPU, GIC, timer, cpufreq | `arm64` port, `qcom_cpufreq.cpp` | 0x4e19 device list | — | 8 cores, GICv3, virtual timer | 2026-11-10 |
 | Storage | `qcom_sdhci.cpp`, `qcom_fat16.cpp`, `qcom_bootctrl.cpp` | 0x4e09 slot info | — | eMMC, C:/E:, ROFS, A/B slots | installed |
-| Display | `qcom_dsi.cpp`, `bv/panel_sofef00.cpp` | display HAL | neoui (`screen.rs`) | ABL framebuffer; brightness, on/off ([below](#d2-display-brightness-screen-off-wake-done-2026-11-11)) | 2026-11-11 |
+| Display | `qcom_dsi.cpp`, `bv/panel_sofef00.cpp`, the DPU and Adreno drivers ([display.md](display.md), [gpu.md](gpu.md)) | display HAL, `d_display`, `d_gpu` | neoui (`screen.rs`), GPUINIT | vsync, planes, the GPU (2026-12-18); brightness, on/off ([below](#d2-display-brightness-screen-off-wake-done-2026-11-11)) | 2026-11-11 |
 | Touch, keys | `bv/a64_touch.cpp` (RMI4), `bv/a64_keys.cpp` (PMIC) | — | neoui | 5 fingers; power/volume keys | 2026-11-17 |
 | Battery, TSENS | `qcom_battery.cpp`, `qcom_tsens.cpp`, `qcom_spmi.cpp` | 0x4e1a | neoui (status bar, Settings, Dev tools) | read-only telemetry; no charger control; charger watchdog off after ABL ([checked](verification/charger-2026-11-20.md)) | 2026-11-20 |
 | Haptics | `bv/a64_haptics.cpp` | 0x4e27 | MODEMD (ring, SMS), neoui | bounded pulses | yes |

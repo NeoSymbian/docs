@@ -24,7 +24,7 @@ settings, notifications, home pages, widgets) and 2026-11-27 (finished plans mov
 | [settings-store.md](settings-store.md) | The settings store: typed keys, the registry, the file, `SETTING_GET`/`SET`/`WATCH` | done |
 | [system-time.md](system-time.md) | The shell's system time: Date & time, network time, time zones with summer time | done |
 | [design-system.md](design-system.md) | Tokens, layout, glyphs, digits, app tiles, components | done |
-| [smooth-ui.md](smooth-ui.md) | 60 fps: input pacing, layers, CPU placement, FP/NEON, DPU, GPU | active |
+| [smooth-ui.md](smooth-ui.md) | 60 fps: input pacing, layers, CPU placement, FP/NEON, DPU, GPU | done |
 | [history/](history/) | Finished plans kept as written: [step-0.md](history/step-0.md) (who is calling), [settings-plans.md](history/settings-plans.md) (SE1–SE4), [navigation-v1.md](history/navigation-v1.md) (Five places and G1) | record |
 
 Elsewhere: [../user-side/legacy.md](../user-side/legacy.md) (old S60 apps through LEGACY.EXE; their key pads are drawn

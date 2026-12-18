@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Roadmap: EKA2 on the Pixel 3a XL, to a daily phone with a Rust UI
 
-Part of [the docs](README.md) · Status: active · Updated: 2026-12-07
+Part of [the docs](README.md) · Status: active · Updated: 2026-12-18
 
 **Goal:** a daily phone: calls, SMS, mobile data, Wi-Fi, a touch UI, and a battery that lasts a day.
 
@@ -32,7 +32,7 @@ board below, so check the board when they differ.
 
 | # | Outcome | Owning stage | State | Next gate / blocker |
 |---|---|---|---|---|
-| 1 | Mobile data over LTE | [C10a–C10e](hardware/modem.md#c10-mobile-data), [D13](neoui-shell/settings-data.md) | active | NEONET + rmnet, IPv4 and IPv6, all of D13 (decided 2026-12-07); C10e needs the SIM; C11 (VoLTE) is go/no-go after it |
+| 1 | Mobile data over LTE | [C10a–C10e](hardware/modem.md#c10-mobile-data), [D13](neoui-shell/settings-data.md) | active | C10a–C10d done 2026-12-08 (NEONET + rmnet, IPv4 and IPv6, all of D13); C10e's SIM run passed on IPv4, IPv6 and call/SMS during data left (needs a SIM); C11 (VoLTE) is go/no-go after it |
 | 2 | A day on battery | [D8](hardware/README.md), [D2](hardware/README.md), [C12](hardware/modem.md) | open / active | Suspend and resume, overnight idle (D8); fuel policy and thermal shutdown (D2) |
 | 3 | Calls that hold up | [C7](hardware/modem.md) | done | Its exit test, a 24-hour run, was never done |
 | 4 | Install a big system image | [FS7](storage/filesystem.md) | active | Step 2: `fastboot flash system_b` on the inactive slot (owner's OK) |
@@ -40,14 +40,15 @@ board below, so check the board when they differ.
 | 6 | Top panel: control centre, lock screen | [TP7–TP9](neoui-shell/top-panel.md) | done | Built in the finishing plan's W1–W2, Pixel-verified 2026-12-02 |
 | 7 | Settings complete | [LG0–LG2, V3](neoui-shell/settings.md), [D11](neoui-shell/settings-data.md) | active | LG0–LG3 done (W4–W6); left: V3 canvas sync, the SIM PIN change test on a spare SIM (owner) |
 | 8 | Media: background play, video | [TP3](neoui-shell/top-panel.md), [FA9 M1b, FA12, FA12b](apps/files/README.md) | active (TP3, FA9 M1b done) | FA12b step 1: check files `fb90512` on the Pixel ([video-sync.md](apps/files/video-sync.md)) |
-| 9 | Browser services | [WB6](apps/browser/README.md) | active | Certificate store, cookie rule, saved passwords |
+| 9 | Browser services | [WB6](apps/browser/README.md), [WB10](apps/browser/wb10-round.md) | active | Certificate store, cookie rule, saved passwords; WB10b/d/e/f/k left; the engine's address-bar crash and handle growth ([known issues](known-issues.md)) |
 | 10 | Old S60 apps | [L1, L2, L5](user-side/legacy.md) | active | The explicit guest handshake; X-plore copy and rename |
-| 11 | Smoothness | [S5](neoui-shell/smooth-ui.md), [M4](kernel/README.md) | open / active | Display processor (vsync, planes); tickless idle and a CPU governor |
+| 11 | Smoothness | [DP0–DP5](hardware/display.md), [GX0–GX11](hardware/gpu.md), [GL0–GL4](hardware/gpu-mesa.md), [M4](kernel/README.md) | done / active | GPU + display program done 2026-12-18 (release 2026-12-18-yakquill): vsync and planes, the shell on planes and the GPU, video with no copy, the browser on OpenGL ES at ~30 fps, the GPU starting at boot. Left: tickless idle and a CPU governor (M4) |
+| 11a | GPU follow-ups | [GL5](hardware/gpu-mesa.md), [GX10](hardware/gpu.md) | open / parked | GL5: 60 fps browser scrolling, CSS animations on the compositor, no animation of off-screen images; cached-coherent GPU buffers; GX10 (the 6T's Adreno 630) parked |
 | 12 | Bluetooth | [B0](hardware/bluetooth.md) | open | GENI UART and HCI: a valid version answer after a cold boot |
 | 13 | GNSS first fix | [GN3, GN5](hardware/gnss.md) | parked | Paused by the owner; GN3's phone re-test first |
 | 14 | The OnePlus 6T | [OP14](hardware/devices/fajita.md) | open | OP0–OP13 done: installed in slot b (2026-12-05), Sailfish kept on slot a; left: OP14 (USB-C headphones) |
 | 15 | Release readiness | [NEK0–NEK7](kernel/modernization.md#neo-epoc-delivery) | open | NEK0 qualifies test gates that fail when a guest omits results (KRN-022) |
-| 16 | NeoStore | [ST0–ST2, ST6](apps/store.md) | open / active | SIS first (NS13, 2026-12-16): ST0 checks, then ST6 runtime SIS installs, then the `.npk` line. ST1 has one verified release and two deferred. ST2 website live, console OAuth pending. |
+| 16 | NeoStore | [ST0–ST11](apps/store.md), [ST12–ST16](apps/store-system-apps.md), [ST17–ST19](apps/store-ci-publishing.md) | active | Done by 2026-12-17: ST0, ST2, ST7–ST10 (the NeoStore app installs and rates apps on the phone, SisRegistry, links from Files and Settings), ST12, ST14, ST16 (all 13 built-in apps signed on Dev). Next: ST13 + ST15 (system updates in NeoStore), ST3–ST5 (`.npk`), ST17–ST19 (publishing from CI), ST11 |
 
 ## The board
 
@@ -329,8 +330,8 @@ board below, so check the board when they differ.
 | S2 | Retained layers and a CPU compositor | ✅ done | 2026-11-08 | home swipe at budget; fades and scrolling 1–4 ms over | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
 | S3 | CPU placement and clocks | ✅ done | 2026-11-08 | kernel S3a–S3d; gold 300 → 1996 MHz under touch | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
 | S4 | FP/NEON for user code, ARMv8 build | ✅ done | 2026-11-25 | kernel#19 (WB1); US4: home renders in 32 ms, was 68–72 | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
-| S5 | Display processor: vsync, planes | 🔵 active | 2026-12-16 | moved to hardware/display.md DP0–DP5 (panel: command mode) | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
-| S6 | Adreno 615 GPU | 🔵 active | 2026-12-16 | moved to hardware/gpu.md GX0–GX10 and hardware/gpu-mesa.md GL0–GL4 | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
+| S5 | Display processor: vsync, planes | ✅ done | 2026-12-18 | done as hardware/display.md DP0–DP5 (vsync, planes, a video plane) | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
+| S6 | Adreno 615 GPU | ✅ done | 2026-12-18 | done as hardware/gpu.md GX0–GX11 and hardware/gpu-mesa.md GL0–GL4; follow-up GL5 (60 fps browser) | [neoui-shell/smooth-ui](neoui-shell/smooth-ui.md) |
 | TP0 | Docs and canvas boards | ✅ done | 2026-11-21 | canvas version 67; this folder | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 | TP1 | Status bar v2 and the shade's first stop | ✅ done | 2026-11-26 | neoui#50; Pixel run on image 33 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
 | TP2 | Cards; Phone and Messages post their own | ✅ done | 2026-11-27 | TP2a neoui#51 (protocol 1.18); TP2b neoui#61, phone#12 | [neoui-shell/top-panel](neoui-shell/top-panel.md) |
