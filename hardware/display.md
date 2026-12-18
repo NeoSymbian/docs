@@ -536,6 +536,16 @@ Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from 
   software once VENUSD gave Venus to the new session, kept feeding the queue. Fixed by VENUSD from neohw gl6 (6
   pictures beyond the minimum), a replaced worker stopping at its next turn, and 10 s of patience before a clip's
   first picture. `plane refused (-18)` after `video plane off` was the volume overlay: the expected transient.
+- **Pixel run 4 (2026-12-18, boot4):** 720p portrait zero copy 151 of 151 at 29.9–30.0 fps, 0 dropped. Landscape
+  showed no `path` line, but the GPU path most likely ran: the shell logged `video plane off` at the pause (only a
+  shown video picture turns it on), and `convert 12 ms (own 3)` is the GPU path's shape (the CPU's landscape path
+  is `own` ≈ `convert`); the debug output lost lines there (one cut mid-line), `video plane on` and the set's lines
+  among them. Its 3 ms of CPU were the import and unmap of Venus's chunk per picture: the GPU now keeps each chunk
+  imported until its session closes. 1080p portrait was zero copy for only about two thirds of the pictures: the
+  likely cause is the shell holding all three video buffers (one on screen, one asked for, one until the next frame),
+  when Files drew the picture on the CPU; the picture now waits up to 100 ms for a buffer. Boot5's lines carry the
+  path in the fps line (`raw Plane`, `raw Gpu`), a `files: video path now …` line with the reason at each change,
+  and `copied: cpu path N, no free buffer N, not shared N` per window.
 - **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
 
 ## Stages
