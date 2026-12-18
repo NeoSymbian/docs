@@ -77,7 +77,7 @@ The user side of the hardware is a set of daemons, one per driver area, built fr
 | `AUDIOD.EXE` | 0xE0003003 | APR (ADSP ring 2), AudioMem, the mixer, routes, amps, the jack, the call voice path | NeoAudio (`neoaudio`) |
 | `WIFID.EXE` | 0xE0004002 | the Wi-Fi firmware (WLFW over NeoHub), MSA, board data, scan, join, the WPA2 supplicant, saved networks | NeoWifi (`wifi-ipc`) |
 | `GNSSD.EXE` | 0xE0003004 | the LOC client (NeoHub, client port 0x28), fix sessions, XTRA download and inject | NeoLocation (`loc`) |
-| `VENUSD.EXE` | 0xE0003005 | Venus bring-up: its firmware from `vendor_a` through HAL 0x4e2c (VN1–VN2); the HFI driver from VN4 | — (one-shot today) |
+| `VENUSD.EXE` | 0xE0003005 | Venus: its firmware from `vendor_a` through HAL 0x4e2c (VN1–VN2), the HFI driver (VN4), decode sessions and the NeoVideo server (VN5–VN6) | started on demand by its clients (the browser, Files) |
 | `NEONET.EXE` | 0xE0004001 | the IP stack (smoltcp) on the Wi-Fi link | NeoNet (`net`) |
 | `KEYSTORE.EXE` | 0xE0003006 | the device key (`C:\private\e0003006\key`); seals and unseals clients' secrets, AES-256-GCM; started on demand by its clients ([keystore.md](keystore.md)) | NeoKeyStore (`keystore-ipc`) |
 
