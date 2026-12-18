@@ -47,6 +47,7 @@ work that has been designed but not built**, so that two designs can't pick the 
 | 1.24 | 2026-12-07 | **C10/D13 (neoui#78, open):** `SETTINGS_INFO` kind 16 `INFO_MOBILE_DATA` (paged singleton, Settings only, advertised as info bit 16): the bearer and v4 address from NeoNet STATUS, the v6 address from STATUS6, the monthly usage from USAGE. No new opcodes | [Protocol 1.24](#protocol-124-c10) |
 | 1.25 | 2026-12-16 | **Store ST13 (neoui `st13-system`, open):** `SETTINGS_ACTION` 15 `UPDATE_HOLD` and 16 `UPDATE_RELEASE`, NEOINST only: it closes an app while it swaps the app's files. Advertised as action bits 15–16. No new opcodes | [Protocol 1.25](#protocol-125-store-st13) |
 | 1.26 | 2026-12-17 | **DP4b (neoui `dp4`, open):** app buffers: `SURFACE_BUFFERS` 48, `PRESENT` 49, `VIDEO_PLANE` 50 (reserved), event 30 `Released` (only to 1.26 clients). The shell scans the front app's buffer out as a display plane with no copy when it can. Old clients keep `SURFACE` + `DAMAGE` | [Protocol 1.26](#protocol-126-app-buffers) |
+| 1.27 | 2026-12-18 | **DP5 (neoui `dp5`, open):** `VIDEO_SHOW` flag 2 `VIDEO_APP_OVER`: the app's buffer has alpha (premultiplied ARGB8888; neoapp's pixel writer keeps it, a see-through window background leaves 0). The shell stacks the app's display plane over the video plane as Android's SurfaceView under its window: a player's controls with their translucent backgrounds over the moving picture, no copy. No new opcodes | [Protocol 1.26](#protocol-126-app-buffers) |
 
 ## Opcodes (app → shell)
 
@@ -557,7 +558,12 @@ shell copies from.
   - `VIDEO_SHOW` (2) `| flags << 8 | index << 16, x | y << 16, w | h << 16` → 0: the whole buffer shows over the app
     at that surface rectangle, scaled (flag 1: BT.709). The shell holds it until `Released { index: 0x80 | i }`.
     `KErrNotReady`: no plane now (something of the shell's over the app, a transition, not in front): the app
-    draws the frame itself and tries again later.
+    draws the frame itself and tries again later. (1.27) Flag 2 `VIDEO_APP_OVER`: the app's buffer has alpha and goes over
+    the video instead (its controls over the moving picture): the shell commits the app's buffer as a premultiplied
+    ARGB8888 plane above the video plane (neoapp's pixel writer keeps the alpha; a window with a see-through background
+    leaves 0 where nothing is drawn), and paints its own buffer black under the rest of the app's area. Only while the app's buffer is a
+    display plane (`PRESENT`, scanned out): else `KErrNotReady`. A shell before 1.27 ignores the flag (the video then
+    covers that part of the app).
   - `VIDEO_OFF` (3): no video plane.
   - `VIDEO_SHARE` (4) `| index << 16`, a chunk handle (as a handle argument), des8 of a `VideoShare` (24 bytes:
     stride, lines, crop x, y, w, h; u32 LE) → 0: an NV12 picture of the app's own (a hardware decoder's buffer,

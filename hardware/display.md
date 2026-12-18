@@ -579,6 +579,14 @@ Built 2026-12-18 (kernel `dp5`, neoui `dp5`, files `dp5`), first on frames from 
   tiles into clear ones not at all), the planes are rectangles around the opaque tiles' groups (the cheapest merged
   down to the planes left), and its screen-sized buffers stay 10 s after the video plane goes, so a turn makes none
   (neoui `4b38cde`).
+- **Pixel run 10 (2026-12-18, boot12):** the rectangles were right (`[(32,0,608,1920), (928,0,1056,1920)]`), but filling
+  them cost 1–2 s of every 5 on the UI thread (2–14 Mpx at 2–8 px/µs: the CPU reading the app's uncached display
+  buffer), and landscape dropped 16–56 pictures a window. **Redone the Android way (the owner's decision), as
+  SurfaceView under its window:** the app's own buffer, already scanned out on its plane, goes *over* the video plane
+  as premultiplied ARGB8888 (protocol 1.27 `VIDEO_APP_OVER`); Files' window is see-through while the plane shows,
+  so only the controls (with their translucent backgrounds) are drawn over the picture. Nothing is copied, read or
+  keyed; the overlay buffers, tiles and bands are gone (neoui `f0aa51c`, files `dp5`). The 12-buffer cap stays: a
+  turn makes the GPU's set while the last set may still be on screen (2 + 3 + 3 + 3).
 - **Open:** VIG1's clock and QoS stay as ABL left them; the colour and scaler setup is unverified on the panel.
 
 ## Stages
