@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Mesa: OpenGL ES on the Adreno
 
-Part of [Hardware](README.md) · Status: active · Updated: 2026-12-17 · Neighbours: [gpu](gpu.md),
+Part of [Hardware](README.md) · Status: active · Updated: 2026-12-18 · Neighbours: [gpu](gpu.md),
 [the browser](../apps/browser/README.md)
 
 Started 2026-12-16 as the GL lane of the [GPU program](gpu.md).
@@ -150,12 +150,17 @@ are not copied (browser#33, servo#7):
 - **Log, every 5 s:** `neowebe: video 5000 ms: N shown (F fps, Z zero-copy, U uploaded), H handed, D dropped; I imports
   avg … ms, upload avg … ms, convert cpu avg … ms, gpu avg … ms`.
 
-**Pixel check** (image 7, waiting for the phone): RAM-boot, run `gpuinit`, install the engine, then open
+**Pixel check** (image 7): RAM-boot, run `gpuinit`, install the engine, then open
 `http://192.168.3.20:8099/gl4/` (inline 720p30 H.264 with text to scroll). Pass:
 - `video on the GPU (Venus's buffers imported)`;
 - the 5-s lines show ≥ 25 fps, all zero-copy, 0 uploaded, and ≤ 2 % dropped;
 - then a 30-minute browse soak with no reset, SMMU fault or GPU hang, with the engine's and NEOWEB's RSS taken at 0,
   15 and 30 min.
+
+**Result (2026-12-18):** inline 720p 28.6 fps, 2 dropped per 5 s, 144/144 zero-copy. The 30-minute browse soak
+ran on the release candidate: 31 cycles (video page, flings, site loads), 0 phone resets, the engine's heap between 200
+and 350 MB, inline 720p ~30 fps; `stdtest smp` 7 ok three times after. The engine itself is not yet steady: see the
+address-bar crash and the handle growth in [known issues](../known-issues.md).
 
 ## Stages
 
@@ -165,8 +170,9 @@ are not copied (browser#33, servo#7):
 | GL0 | Spike: a static freedreno + GLES + EGL build for the user side; the P.I.P.S. gaps listed and shimmed | done | 2026-12-16 | libneomesa.a links into egltest.elf, 14.9 MB at -Os; fork/mesa neosymbian b257eb2..18905f9 (local) |
 | GL1 | `neodrm` over uAPI v1; `NEOGL.EXE` draws a triangle into a buffer and reads it back | done | 2026-12-17 | Pixel: NEOGL (surfaceless EGL, GLES 3.2) → GL_RENDERER FD615, a triangle into a 64×64 buffer read back 4096/4096 right, 0 GL errors, 0 SMMU faults; neodrm fixed (SYNCOBJ_IN/OUT flags, relative timeouts); fork/mesa `neosymbian` 78eec60 not published yet |
 | GL2 | Robustness: a dEQP-GLES3 functional subset, shader compile cost, a shader cache on C: | done | 2026-12-17 | Pixel (image 5, mesa d55b12e = gl2 f359123): NEOGLES 57/57 ok cold and warm, 33/33 with no cache, no thread panic, no SMMU fault, no GPU hang; WebRender's 33 programs compile in 4.57 s cold → 0.79 s warm (avg 138.5 → 24.0 ms), 4.23 s with no cache; the cache holds 4 files, 2.3 MB. Fixes: neodrm handle-reuse race, one shader-cache thread on Symbian (an on-demand second thread panicked KERN-EXEC 0 at `eglTerminate`), a 300 s watchdog. Mesa in `neo apps` (build#101) waits for the toolchain image (meson etc.) to be published |
-| GL3 | The browser on OpenGL ES: WebRender's GL path into a scanned-out buffer, SWGL as fallback | open | — | exit: the WB9 sites render; 60 fps scrolling |
-| GL4 | Inline video as NV12 textures; memory, power, a 30-minute soak | active | 2026-12-18 | built (browser#33, servo#7: Venus NV12 imported with EGL dma-buf, planes uploaded otherwise); Pixel run pending. exit: inline 720p ≥ 25 fps, ≤ 2 % dropped, 30-min soak |
+| GL3 | The browser on OpenGL ES: WebRender's GL path into a scanned-out buffer, SWGL as fallback | done | 2026-12-18 | Closed at ~30 fps by the owner's decision of 2026-12-18; 60 fps moves to GL5. Pixel (release 2026-12-18-yakquill: engine gl18, NEOWEB gl15; browser#32, servo#7, mesa#1): `renderer gles (FD615)`; scroll 28–37 fps, and gl15 keeps the GPU path through the toolbar's show/hide (no read-back stall); the WB9 site set loads (Wikipedia, DuckDuckGo, GitHub, Stack Overflow, BBC); background painting stopped by protocol 1.13 Visible; without a GPU the engine falls back to SWGL. Open: an engine crash on ~1 in 15 address-bar taps and handle growth per site load (known issues) |
+| GL4 | Inline video as NV12 textures; memory, power, a 30-minute soak | done | 2026-12-18 | Pixel (browser#33, servo#7): inline 720p 28.6 fps, 2 dropped per 5 s, 144/144 pictures zero copy; on the release candidate inline 720p ~30 fps and a 30-min browse soak, 31 cycles, 0 phone resets, engine heap 200–350 MB; `stdtest smp` 7 ok ×3; the program's 30-min mixed soak passed (gpu.md, "The 30-minute mixed soak") |
+| GL5 | 60 fps scrolling; CSS animations on the compositor; no animation of off-screen images; the Mesa null call | open | — | (1) 60 fps scroll. (2) transform/opacity keyframes as WebRender property bindings with no scene build: Wikipedia's `@mw-pulsating-dot-pulse` makes Servo rebuild the scene on every tick, ~17 ms each. (3) Servo's `update_active_image_animation_frames` animates any image that has a box, on screen or not. (4) When a heap BO map fails, Mesa's `fd_bo_map_os_mmap` calls a missing `funcs->offset`; for now the engine checks for a dead GPU at start and falls back to SWGL. (5) Cached-coherent GPU buffers in `d_gpu` (`d_gpu.cpp:721` allows write-combined only, so `glReadPixels` reads uncached memory at ~20 MB/s) |
 <!-- /stages -->
 
 ## Risks

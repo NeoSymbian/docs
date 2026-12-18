@@ -9,6 +9,21 @@ fix). Fixed and obsolete entries move to [history/known-issues-fixed.md](history
 keeps the source evidence and closure tests and links back here for the status; the
 [modernization roadmap](kernel/modernization.md) orders that work.
 
+## Phone: the browser engine crashes on about 1 in 15 address-bar taps (2026-12-18)
+
+**Status:** open; the engine restarts by itself.
+- **What happens:** on the GPU path, about one tap in 15 on the address bar kills NEOWEBE; NEOWEB starts it again.
+- **Where:** Mesa's `hash_table_search` on a freed submit table (pc +96110), after the sequence `Buffers off` →
+  read-back → Resize.
+- **Tried:** engines gl18 and gl19; neither fixes it.
+
+## Phone: the browser engine's handles grow by ~250–700 per site load (2026-12-18)
+
+**Status:** open, parked.
+- **What happens:** each site load leaves 250–700 more open handles in NEOWEBE.
+- **Not the cause:** GPU buffer objects and threads (counted).
+- **Next:** the diagnostic engine gl17-diag on browser branch `gl17-diag`.
+
 ## Phone: landscape video drops a few pictures while the player's controls show (2026-12-18)
 
 **Status:** open, accepted by the owner when GX9 was closed.
@@ -169,6 +184,7 @@ parked on this.
 ## Fixed
 
 These moved to [history/known-issues-fixed.md](history/known-issues-fixed.md), in their old order:
+- [Phone: the browser stalls ~400 ms when a scroll changes direction (2026-12-18)](history/known-issues-fixed.md#phone-the-browser-stalls-400-ms-when-a-scroll-changes-direction-2026-12-18): fixed 2026-12-18 (gl15).
 - [Phone: the modem crashes under CPU load at boot; restarts fail; Wi-Fi doesn't come back (2026-11-21)](history/known-issues-fixed.md#phone-the-modem-crashes-under-cpu-load-at-boot-restarts-fail-wi-fi-doesnt-come-back-2026-11-21): fixed 2026-11-22; three small follow-ups are open in [hardware/modem.md](hardware/modem.md).
 - [Phone: ESock_DIP crashes and the phone reboots (cross-thread sockets) (2026-11-20)](history/known-issues-fixed.md#phone-esock_dip-crashes-and-the-phone-reboots-cross-thread-sockets-2026-11-20): fixed 2026-11-21.
 - [Phone: Wi-Fi drops after a few minutes, `reason 4` (2026-11-18)](history/known-issues-fixed.md#phone-wi-fi-drops-after-a-few-minutes-reason-4-2026-11-18): fixed 2026-11-19.

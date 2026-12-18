@@ -24,7 +24,7 @@ The hub for everything that drives the phone's hardware. Target: **Pixel 3a XL (
 | [venus.md](venus.md) | Venus: hardware video decode (VN0–VN6) for the browser and Files | active |
 | [gpu.md](gpu.md) | The Adreno 615 GPU: kernel driver, `neogpu`, its users (GX0–GX10) | active |
 | [display.md](display.md) | The display processor: vsync, swapchain, planes (DP0–DP5) | active |
-| [gpu-mesa.md](gpu-mesa.md) | Mesa OpenGL ES and the browser on it (GL0–GL4) | active |
+| [gpu-mesa.md](gpu-mesa.md) | Mesa OpenGL ES and the browser on it (GL0–GL5) | active |
 | [bluetooth.md](bluetooth.md) | Bluetooth: the Rust host stack and the 2010 facade | plan |
 | [keystore.md](keystore.md) | KEYSTORE.EXE: the device key; Wi-Fi keys and browser passwords sealed (WB10e) | active |
 | [battery.md](battery.md) | PM660 battery telemetry, its history, the charger watchdog | done |
