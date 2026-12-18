@@ -35,8 +35,8 @@ Started 2026-12-16 as the display lane of the [GPU program](gpu.md). It replaces
   `d_display`, and stays on after: DP1 showed that a flip (SRC0_ADDR + CTL_FLUSH) latches at the next autorefresh
   frame, so no per-frame kick is needed. When SYSSTART closes the channel, the driver points VIG0 back at the
   splash buffer, so the kernel console and direct-draw clients keep working.
-- **Video:** Venus NV12 goes to a VIG pipe, which scales and converts colour. That needs Venus's linear NV12
-  ([venus.md](venus.md) VN5).
+- **Video:** Venus NV12 goes to a VIG pipe, which scales and converts colour. Venus's linear NV12 pictures come
+  by chunk handle, importable as they are ([venus.md](venus.md#vn5-pictures-for-the-display-and-the-gpu)).
 
 ## DP0 facts: the SDM670 display processor
 
