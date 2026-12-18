@@ -1,13 +1,25 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Known issues
 
-Part of [the docs](README.md) · Status: active · Updated: 2026-12-18
+Part of [the docs](README.md) · Status: active · Updated: 2026-12-19
 
 Open problems seen on the phone, on QEMU or in CI. This page owns each issue's disposition (open, fixed and when, the
 fix). Fixed and obsolete entries move to [history/known-issues-fixed.md](history/known-issues-fixed.md), listed under
 [Fixed](#fixed) at the bottom. Kernel findings also have an ID in the [kernel issue register](kernel/issues.md), which
 keeps the source evidence and closure tests and links back here for the status; the
 [modernization roadmap](kernel/modernization.md) orders that work.
+
+## Phone: the browser stalls ~400 ms when a scroll changes direction (2026-12-18)
+
+**Status:** fix in test (gl15, NEOWEB-only).
+- **What happens:** on the GPU path, each scroll-direction change (the toolbar shows or hides) stalls the page for
+  365–420 ms (gl14); scrolling in one direction runs at 28–33 fps.
+- **Why:** a toolbar row change turns the GPU page buffers off, waits 300 ms and reads the page back with
+  `glReadPixels`; the staging buffer is write-combined (`d_gpu.cpp:721` allows nothing else), so the 8.8 MB read runs
+  from uncached memory at ~20 MB/s.
+- **Fix in test:** gl15 (NEOWEB only, engine stays gl14) re-creates the GPU page with the new rows at once, with no
+  `Buffers off`, no wait and no read-back; the old path stays as the fallback. Cached-coherent GPU buffers, the real
+  fix for read-backs, are in [GL5](hardware/gpu-mesa.md#stages).
 
 ## Phone: landscape video drops a few pictures while the player's controls show (2026-12-18)
 
