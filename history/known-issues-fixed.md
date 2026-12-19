@@ -1,10 +1,25 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Known issues: fixed
 
-Part of [the docs](../README.md) · Status: record · Updated: 2026-12-18
+Part of [the docs](../README.md) · Status: record · Updated: 2026-12-19
 
 Issues that were fixed or became obsolete, moved here from [known-issues.md](../known-issues.md) on 2026-11-27 as
 they were written. Open issues stay there. Kernel findings map to the [kernel issue register](../kernel/issues.md).
+
+## Phone: the browser engine crashes on about 1 in 15 address-bar taps (2026-12-18)
+
+**Status:** fixed 2026-12-19 (mesa#3, in release 2026-12-19-owlshell): 40 address-bar open/close cycles (each with a
+Resize) on the Pixel, and the engine never restarted (the same process since boot); before, 1 tap in ~15 killed it.
+- **What happens:** on the GPU path, about one tap in 15 on the address bar kills NEOWEBE; NEOWEB starts it again.
+- **Where:** Mesa's `hash_table_search` on a freed submit table (pc +96110), after the sequence `Buffers off` →
+  read-back → Resize.
+- **Tried:** engines gl18 and gl19; neither fixes it (they assumed two threads).
+- **Why:** on one thread: recording that a batch uses a buffer can force the buffer's writer batch to submit, and that
+  submit also submits what the writer depends on, which can be the batch being recorded. msm submits at once, so that
+  batch's rings and submit were freed, and the recording then attached the buffer to the freed ring.
+- **Fix:** the tracking functions stop once their batch is submitted (draw and clear already retried on a fresh
+  batch; compute now does too; a query resumes only into a live batch). A trap logs `freedreno: stale submit` with a
+  stack and aborts if a buffer is ever attached to a destroyed submit.
 
 ## Phone: the browser stalls ~400 ms when a scroll changes direction (2026-12-18)
 
