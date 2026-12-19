@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Known issues
 
-Part of [the docs](README.md) · Status: active · Updated: 2026-12-18
+Part of [the docs](README.md) · Status: active · Updated: 2026-12-19
 
 Open problems seen on the phone, on QEMU or in CI. This page owns each issue's disposition (open, fixed and when, the
 fix). Fixed and obsolete entries move to [history/known-issues-fixed.md](history/known-issues-fixed.md), listed under
@@ -9,39 +9,51 @@ fix). Fixed and obsolete entries move to [history/known-issues-fixed.md](history
 keeps the source evidence and closure tests and links back here for the status; the
 [modernization roadmap](kernel/modernization.md) orders that work.
 
-## Phone: the browser engine crashes on about 1 in 15 address-bar taps (2026-12-18)
+## Phone: the browser engine keeps painting while the address bar's edit view covers the page (2026-12-19)
 
-**Status:** open; the engine restarts by itself.
-- **What happens:** on the GPU path, about one tap in 15 on the address bar kills NEOWEBE; NEOWEB starts it again.
-- **Where:** Mesa's `hash_table_search` on a freed submit table (pc +96110), after the sequence `Buffers off` →
-  read-back → Resize.
-- **Tried:** engines gl18 and gl19; neither fixes it.
+**Status:** open.
+- **What happens:** with the address bar open (suggestions and keyboard over the page), the engine paints Wikipedia
+  at 15–20 fps and reads every frame back (`NEOWEB gave no page path`, copy 12–13 ms each), driven by the page's
+  `@mw-pulsating-dot-pulse` animation. Nothing of it is visible, so it only costs power.
+- **Next:** treat a covered page like a hidden one (protocol 1.13 `Visible(false)`), or pause its animations.
 
 ## Phone: the browser engine's handles grow by ~250–700 per site load (2026-12-18)
 
-**Status:** open, parked.
+**Status:** open.
 - **What happens:** each site load leaves 250–700 more open handles in NEOWEBE.
 - **Not the cause:** GPU buffer objects and threads (counted).
-- **Next:** the diagnostic engine gl17-diag on browser branch `gl17-diag`.
+- **Fixed on the way (2026-12-19, mesa#3):** Mesa's shader disk cache leaked a mutex and a condition variable on every
+  write.
+- **Next:** since browser#34 the engine logs `neowebe: handles N fds T (sock S pipe P file F other O)` every 30 s;
+  the diagnostic build (feature `neodiag`, in release 2026-12-19-owlshell) adds live mutexes, condition variables,
+  semaphores, maps and threads. On 2026-12-19, through 40 address-bar open/close cycles with no new site, the engine
+  held 4230–4353 handles, 1049–1099 mutexes and 182–199 condition variables; a 20-site load run is still to do.
 
 ## Phone: landscape video drops a few pictures while the player's controls show (2026-12-18)
 
-**Status:** open, accepted by the owner when GX9 was closed.
+**Status:** open, better since neoui#97 (2026-12-19).
 - **What happens:** in landscape (the GPU convert + turn path), the ~3 s after a tap while Files' controls show drop
-  4–6 pictures per 5 s (3–4 %); steady play is 29.5–29.9 fps with 0–1 dropped, and portrait drops none.
+  1–6 pictures per 5 s (mostly 1–3; before neoui#97: 4–6); steady play is 29.9 fps with 0 dropped, and portrait drops
+  none.
 - **Why (likely):** each controls redraw (PRESENT) and each video picture (VIDEO_SHOW) is its own display commit; one
   arriving while the other is in flight waits in the shell's `settle()` for up to a vsync.
 - **Tried:** deferring plane-only flushes (neoui 8c051bb, boot14) made it far worse (7–13 fps) and was reverted.
-- **Next (if wanted):** commit a pending PRESENT and VIDEO_SHOW together in one display commit.
+- **Done (neoui#97):** while the video plays, a controls PRESENT waits up to 34 ms for the next picture, and both go
+  in one display commit. In the drop windows the shell draws nothing (`redrew 0 px`).
+- **Next:** the rest is in Files: `picked late max 26–30 ms` while the controls show (−6 to −9 ms in steady play), so
+  its own loop is busy drawing the turned controls. Time its UI render per turn, or hand the next picture to the
+  converter before drawing the controls.
 
 ## Phone: the first frame of the menu→home peek misses a vsync (2026-12-18)
 
-**Status:** open, accepted by the owner when GX8 was closed.
+**Status:** open, mostly fixed by neoui#97 (2026-12-19): 1 vsync missed in 1 of 10 swipes (before: 7 of 9).
 - **What happens:** the first frame of the bottom-edge menu→home swipe takes 24–37 ms; the other card frames fit (0 missed).
 - **Why:** that frame has Slint redraw the whole home screen (the peek's target, 13–24 ms on the Pixel) and upload the
   layers before the GPU composes the card.
-- **Next (if wanted):** draw the first frames from a cached picture of home and render the real one in bands over the
-  next frames (neoui `gx8e` round 7 notes in neoui#95).
+- **Done (neoui#97):** the peek shows a cached picture of home (refused when older than 30 s, after a settings
+  change or a new clock minute) and draws nothing during the card; home is redrawn whole on the first frame after
+  the peek. Card frames report 8.8–10.7 ms to commit.
+- **Left:** one swipe in 10 still misses at frame 1 (25 ms); the GPU card's own `layer` step (10–17 ms) is the limit.
 
 ## Phone: the video controls' glyphs come late on the engine's first page (2026-12-16)
 
@@ -184,6 +196,7 @@ parked on this.
 ## Fixed
 
 These moved to [history/known-issues-fixed.md](history/known-issues-fixed.md), in their old order:
+- [Phone: the browser engine crashes on about 1 in 15 address-bar taps (2026-12-18)](history/known-issues-fixed.md#phone-the-browser-engine-crashes-on-about-1-in-15-address-bar-taps-2026-12-18): fixed 2026-12-19 (mesa#3).
 - [Phone: the browser stalls ~400 ms when a scroll changes direction (2026-12-18)](history/known-issues-fixed.md#phone-the-browser-stalls-400-ms-when-a-scroll-changes-direction-2026-12-18): fixed 2026-12-18 (gl15).
 - [Phone: the modem crashes under CPU load at boot; restarts fail; Wi-Fi doesn't come back (2026-11-21)](history/known-issues-fixed.md#phone-the-modem-crashes-under-cpu-load-at-boot-restarts-fail-wi-fi-doesnt-come-back-2026-11-21): fixed 2026-11-22; three small follow-ups are open in [hardware/modem.md](hardware/modem.md).
 - [Phone: ESock_DIP crashes and the phone reboots (cross-thread sockets) (2026-11-20)](history/known-issues-fixed.md#phone-esock_dip-crashes-and-the-phone-reboots-cross-thread-sockets-2026-11-20): fixed 2026-11-21.
